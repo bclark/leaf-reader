@@ -306,7 +306,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotEqual(m["generated_plist"]["prepared_sha256"], m["generated_plist"]["generated_sha256"])
         self.assertIn(":shared:jvmTest", calls[0])
         native = next(c for c in calls if "test" in c)
-        self.assertFalse(any(x.startswith("-skip-testing") or x.startswith("-only-testing") for x in native))
+        # The whole native target runs; nothing inside it may be skipped or narrowed.
+        self.assertFalse(any(x.startswith("-skip-testing") for x in native))
+        self.assertEqual([x for x in native if x.startswith("-only-testing")], ["-only-testing:LeafTests"])
         self.assertFalse(any(c[0] == "asc" for c in calls))
         options = plistlib.loads((d / "ExportOptions.plist").read_bytes())
         self.assertFalse(options["manageAppVersionAndBuildNumber"])

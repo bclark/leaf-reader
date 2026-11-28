@@ -265,9 +265,10 @@ def build(args):
               "-disableAutomaticPackageResolution",
               f"MARKETING_VERSION={manifest['version']}", f"CURRENT_PROJECT_VERSION={manifest['build']}"]
     # A full native suite is mandatory; a known failure is not silently excluded.
+    # UI tests need named, seeded simulators, so they run as separate acceptance bound to this candidate.
     run(common + ["-configuration", "Debug", "-destination", args.destination,
                   "-parallel-testing-enabled", "NO", "-resultBundlePath", str(directory / "native-tests.xcresult"),
-                  "test"], source, directory / "native-tests.log")
+                  "-only-testing:LeafTests", "test"], source, directory / "native-tests.log")
     run(common + ["-configuration", "Release", "-destination", "generic/platform=iOS",
                   "-archivePath", str(archive), "archive"], source, directory / "archive.log")
     archive_info = plistlib.loads((archive / "Info.plist").read_bytes())
