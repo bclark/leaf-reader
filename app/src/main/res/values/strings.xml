@@ -126,6 +126,7 @@
     <string name="jellyfin_search">Search Jellyfin</string>
     <string name="jellyfin_add_to_leaf">Add to Leaf</string>
     <string name="jellyfin_remove_from_leaf">Remove from Leaf</string>
+    <string name="jellyfin_shelf_back">Back to library</string>
     <string name="jellyfin_saved_shelf">Added from Jellyfin</string>
     <string name="jellyfin_in_leaf">In Leaf</string>
     <string name="jellyfin_browse_unread">Unread</string>
