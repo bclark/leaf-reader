@@ -573,7 +573,7 @@ private const val MESH_VERT_COUNT = (MESH_COLS + 1) * (MESH_ROWS + 1) * 2
 
 
 /** Single-page cylindrical bend: unmodified artwork on both faces, with a soft cast shadow. */
-private fun DrawScope.drawCurlTurn(
+internal fun DrawScope.drawCurlTurn(
     topBitmap: Bitmap,
     bottomBitmap: Bitmap?,
     draw: PageDraw,
@@ -592,8 +592,12 @@ private fun DrawScope.drawCurlTurn(
     val top = draw.top
     if (w <= 0f || h <= 0f) return
 
+    val apex = left + computeSinglePageCurlX(
+        if (isPeelingFromRight) 1f else 0f, w, t, isPeelingFromRight, back = false,
+    )
+
     if (bottomBitmap != null && !bottomBitmap.isRecycled && bottomDraw != null) {
-        drawIntoCanvas { canvas ->
+        fun DrawScope.drawUnderPage() = drawIntoCanvas { canvas ->
             canvas.nativeCanvas.drawBitmap(
                 bottomBitmap, Rect(0, 0, bottomBitmap.width, bottomBitmap.height),
                 android.graphics.RectF(bottomDraw.left, bottomDraw.top,
@@ -601,11 +605,23 @@ private fun DrawScope.drawCurlTurn(
                 meshPaint,
             )
         }
+
+        if (bottomDraw == draw) {
+            drawUnderPage()
+        } else {
+            // Continue the fold through the margins so a differently sized page does not flash.
+            val leading = left.coerceAtLeast(0f)
+            val trailing = (size.width - left - w).coerceAtLeast(0f)
+            val edge = (if (isPeelingFromRight) apex + trailing * (1f - t) - leading * t
+                else apex - leading * (1f - t) + trailing * t).coerceIn(0f, size.width)
+            if (isPeelingFromRight) {
+                if (edge < size.width) clipRect(left = edge) { drawUnderPage() }
+            } else if (edge > 0f) {
+                clipRect(right = edge) { drawUnderPage() }
+            }
+        }
     }
 
-    val apex = left + computeSinglePageCurlX(
-        if (isPeelingFromRight) 1f else 0f, w, t, isPeelingFromRight, back = false,
-    )
     val shadowWidth = (w * 0.06f).coerceAtLeast(4f)
     val shadowAlpha = (0.20f * kotlin.math.sin(t * kotlin.math.PI.toFloat())).coerceAtLeast(0f)
     val shadowStart = if (isPeelingFromRight) apex else (apex - shadowWidth).coerceAtLeast(left)
