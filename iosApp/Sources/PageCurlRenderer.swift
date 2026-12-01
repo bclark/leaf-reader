@@ -383,7 +383,7 @@ final class PageCurlRenderer {
         isPeelingFromRight: Bool,
         clearColor: MTLClearColor = MTLClearColor(red: 20.0 / 255.0, green: 25.0 / 255.0, blue: 28.0 / 255.0, alpha: 1.0)
     ) {
-        guard isAvailable, let queue = commandQueue else { return }
+        guard isAvailable, let queue = commandQueue, viewportSize.width > 0 else { return }
         guard let topTex = texture(for: topImage) else { return }
         let bottomTex = bottomImage.flatMap { texture(for: $0) }
 
@@ -402,32 +402,52 @@ final class PageCurlRenderer {
         let left = Float(draw.left)
         let top = Float(draw.top)
 
-        // 1. Draw underneath page revealed by the curl
-        if let bottomTex = bottomTex {
-            let bDraw = bottomDraw ?? draw
-            drawFlatQuad(
-                encoder: encoder,
-                texture: bottomTex,
-                rect: CGRect(
-                    x: CGFloat(bDraw.left),
-                    y: CGFloat(bDraw.top),
-                    width: CGFloat(bDraw.scaledWidth),
-                    height: CGFloat(bDraw.scaledHeight)
-                ),
-                viewportSize: viewportSize
-            )
-        }
-
         // A broad radius lets the sheet bend gradually instead of forming a tight roll.
         let r = max(w * 0.30, 1.0)
+        let distance = (w + r) * t
+        let bend = r * sin(min(distance / r, Float.pi / 2))
+        let xFold = isPeelingFromRight ? left + w - distance : left + distance
+        let thetaMax = distance / r
+        let xApex = min(max(isPeelingFromRight ? xFold + bend : xFold - bend, left), left + w)
+
+        if let bottomTex {
+            let bDraw = bottomDraw ?? draw
+            let usesSameFrame = bDraw.left == draw.left && bDraw.top == draw.top
+                && bDraw.scaledWidth == draw.scaledWidth && bDraw.scaledHeight == draw.scaledHeight
+            let fullTarget = MTLScissorRect(x: 0, y: 0, width: targetTexture.width, height: targetTexture.height)
+            var reveal = fullTarget
+            if !usesSameFrame {
+                // Continue the fold through the empty margins. The incoming page must
+                // not flash in those margins before the turn reveals them.
+                let viewportWidth = Float(viewportSize.width)
+                let leading = max(left, 0)
+                let trailing = max(viewportWidth - left - w, 0)
+                let edge = isPeelingFromRight
+                    ? xApex + trailing * (1 - t) - leading * t
+                    : xApex - leading * (1 - t) + trailing * t
+                let fraction = min(max(edge / viewportWidth, 0), 1)
+                let boundary = Int((fraction * Float(fullTarget.width)).rounded())
+                reveal.x = isPeelingFromRight ? boundary : 0
+                reveal.width = isPeelingFromRight ? fullTarget.width - boundary : boundary
+            }
+            if reveal.width > 0 {
+                if !usesSameFrame { encoder.setScissorRect(reveal) }
+                drawFlatQuad(
+                    encoder: encoder,
+                    texture: bottomTex,
+                    rect: CGRect(
+                        x: CGFloat(bDraw.left),
+                        y: CGFloat(bDraw.top),
+                        width: CGFloat(bDraw.scaledWidth),
+                        height: CGFloat(bDraw.scaledHeight)
+                    ),
+                    viewportSize: viewportSize
+                )
+                if !usesSameFrame { encoder.setScissorRect(fullTarget) }
+            }
+        }
 
         if isPeelingFromRight {
-            // Carry the broad bend past the page edge so it clears fully at completion.
-            let xFold = left + w - (w + r) * t
-            let sMax = max((left + w) - xFold, 0.0)
-            let thetaMax = sMax / r
-            let xApex = min(max(xFold + r * sin(min(thetaMax, Float.pi / 2.0)), left), left + w)
-
             // Drop shadow onto underneath page to the right of the apex
             let shadowWidth = max(w * 0.06, 4.0)
             let shadowAlpha = max(0.20 * sin(t * Float.pi), 0.0)
@@ -496,12 +516,6 @@ final class PageCurlRenderer {
             }
 
         } else {
-            // Peeling from Left edge to Right
-            let xFold = left + (w + r) * t
-            let sMax = max(xFold - left, 0.0)
-            let thetaMax = sMax / r
-            let xApex = min(max(xFold - r * sin(min(thetaMax, Float.pi / 2.0)), left), left + w)
-
             // Drop shadow onto underneath page to the left of the apex
             let shadowWidth = max(w * 0.06, 4.0)
             let shadowAlpha = max(0.20 * sin(t * Float.pi), 0.0)
