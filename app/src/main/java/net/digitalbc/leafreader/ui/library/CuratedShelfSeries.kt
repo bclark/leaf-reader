@@ -6,15 +6,23 @@ import net.digitalbc.leafreader.data.jellyfin.JellyfinSeriesGroup
 
 private val numberedIssueTitle = Regex("""^(.+?)\s+#(\d+(?:\.\d+)?)(?=$|[\s.(])""")
 
-/** Keep server series identifiers authoritative. Older catalogues may only expose numbered titles. */
+private fun JellyfinCatalogueEntry.runFolder() = folder?.takeIf {
+    it.id == item.parentId && it.id != it.libraryId
+}
+
+/** Match Browse Jellyfin: explicit series IDs, then verified run folders, then metadata. */
 internal fun curatedShelfSeries(entries: List<JellyfinCatalogueEntry>): List<JellyfinSeriesGroup> =
     entries.sortedBy { it.item.name.lowercase() }.groupBy { entry ->
-        JellyfinSeries.key("", "", "", entry)?.let { "metadata:$it" }
+        val metadata = JellyfinSeries.key("", "", "", entry)?.let { "metadata:$it" }
+        metadata?.takeIf { !entry.seriesId.isNullOrBlank() }
+            ?: entry.runFolder()?.let { "folder:${it.libraryId.length}:${it.libraryId}:${it.id}" }
+            ?: metadata
             ?: numberedIssueTitle.find(entry.item.name.trim())?.groupValues?.get(1)?.let { "title:${it.lowercase()}" }
             ?: "issue:${entry.item.id}"
     }.map { (key, issues) ->
         val first = issues.first()
         val name = when {
+            key.startsWith("folder:") -> first.runFolder()!!.name
             key.startsWith("metadata:") -> first.item.seriesName!!.trim()
             key.startsWith("title:") -> numberedIssueTitle.find(first.item.name.trim())!!.groupValues[1]
             else -> first.item.name
