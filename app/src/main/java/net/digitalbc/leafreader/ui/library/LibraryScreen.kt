@@ -207,6 +207,7 @@ fun LibraryScreen(
     onOpenJellyfin: () -> Unit = {},
     onConnectJellyfin: () -> Unit = onOpenMenu,
     catalogue: JellyfinCatalogueViewModel? = null,
+    settings: net.digitalbc.leafreader.data.settings.AppSettings? = null,
 ) {
     val comics by viewModel.comics.collectAsStateWithLifecycle()
     val preparedLocalRows by viewModel.libraryRows.collectAsStateWithLifecycle()
@@ -227,8 +228,14 @@ fun LibraryScreen(
     val isEditMode by viewModel.isEditMode.collectAsStateWithLifecycle()
     val selectedComicIds by viewModel.selectedComicIds.collectAsStateWithLifecycle()
 
+    val shelfRevision = settings?.jellyfinShelfChanges?.collectAsStateWithLifecycle()?.value
+    val onlyAdded = settings?.onlyAddedJellyfin == true
+    val shelf = remember(settings, catalogue?.positionScope, shelfRevision, onlyAdded) {
+        if (onlyAdded) settings?.jellyfinShelf().orEmpty() else emptyList()
+    }
+    val shelfIds = remember(shelf) { shelf.map { it.item.id }.toSet() }
     val catalogueState = catalogue?.state?.collectAsStateWithLifecycle()?.value
-        ?.takeIf { it.accountScope == catalogue.positionScope }
+        ?.takeIf { !onlyAdded && it.accountScope == catalogue.positionScope }
     val readableDownloads by viewModel.readableComics.collectAsStateWithLifecycle()
     val jellyfinDetail by viewModel.jellyfinDetail.collectAsStateWithLifecycle()
     val jellyfinBrowser by viewModel.jellyfinBrowser.collectAsStateWithLifecycle()
@@ -260,15 +267,28 @@ fun LibraryScreen(
         if (viewModel.confirmDownloadRemoval) pendingRemoteRemoval = items.toList()
         else { viewModel.removeRemoteSelection(items, copyFailure); remoteSelecting = false; remoteSelected = emptyMap() }
     }
-    val remoteMode = viewModel.hasJellyfinConfig && catalogue != null &&
+    val remoteMode = !onlyAdded && viewModel.hasJellyfinConfig && catalogue != null &&
         (currentFilter != LibraryFilter.OFFLINE) && !isEditMode && !recentlyAdded
     val downloadedCopies by viewModel.downloadedCopies.collectAsStateWithLifecycle()
     val representedLocalIds = if (remoteMode && (currentFilter == LibraryFilter.SERIES || isSearchOpen))
         catalogueState?.entries.orEmpty().mapNotNull { downloadedCopies[it.item.id]?.id }.toSet() else emptySet()
-    val readableIds = (if (downloadedOnly) readableDownloads.map { it.id } else comics.map { it.id }).toSet() - representedLocalIds
+    val shelfCopies = remember(downloadedCopies, shelfIds) { shelfIds.mapNotNull { downloadedCopies[it] }.map { it.id }.toSet() }
+    val visibleShelf = remember(shelf, downloadedCopies, unreadOnly, searchQuery) {
+        shelf.filter { entry ->
+            val copy = downloadedCopies[entry.item.id]
+            (!unreadOnly || (copy?.isUnread ?: (entry.played == false))) &&
+                (entry.item.name.contains(searchQuery, true) ||
+                    entry.item.seriesName?.contains(searchQuery, true) == true ||
+                    entry.folder?.name?.contains(searchQuery, true) == true)
+        }.sortedBy { it.item.name.lowercase() }
+    }.takeIf { !downloadedOnly && !recentlyAdded && !isEditMode &&
+        currentFilter in listOf(LibraryFilter.ALL, LibraryFilter.SERIES) }.orEmpty()
+    val readableIds = (if (downloadedOnly) readableDownloads else comics).filter {
+        !onlyAdded || downloadedOnly || it.source != "jellyfin"
+    }.map { it.id }.toSet() - representedLocalIds
     val displayedLocalItems: List<LibraryItem> = when {
         remoteMode && currentFilter != LibraryFilter.READING_LISTS && !downloadedOnly && !isSearchOpen -> emptyList()
-        downloadedOnly || (remoteMode && isSearchOpen) -> libraryItems.mapNotNull { item ->
+        downloadedOnly || onlyAdded || (remoteMode && isSearchOpen) -> libraryItems.mapNotNull { item ->
             when (item) {
                 is LibraryItem.SingleComic -> item.takeIf { it.comic.id in readableIds }
                 is LibraryItem.SeriesStack -> item.issues.filter { it.id in readableIds }.takeIf { it.isNotEmpty() }?.let {
@@ -311,11 +331,13 @@ fun LibraryScreen(
             })
     }
 
+    LaunchedEffect(viewModel, viewModel.jellyfinBrowsePositionKey(null)) {
+        if (viewModel.hasJellyfinConfig) viewModel.refreshDownloadedJellyfinItems()
+    }
     LaunchedEffect(catalogue, viewModel.jellyfinBrowsePositionKey(null), currentFilter,
-        catalogueState?.library?.id, catalogueState?.launchFailure, catalogueState?.browsingSaved, catalogueState?.collection?.id, searchQuery, downloadedOnly, unreadOnly, recentlyAdded) {
-        if (!recentlyAdded && viewModel.hasJellyfinConfig && catalogue != null) {
+        catalogueState?.library?.id, catalogueState?.launchFailure, catalogueState?.browsingSaved, catalogueState?.collection?.id, searchQuery, downloadedOnly, unreadOnly, recentlyAdded, onlyAdded) {
+        if (!onlyAdded && !recentlyAdded && viewModel.hasJellyfinConfig && catalogue != null) {
             catalogue.ensure()
-            viewModel.refreshDownloadedJellyfinItems()
             if (catalogueState?.library != null) {
                 val target = if (downloadedOnly && currentFilter !in listOf(LibraryFilter.SERIES, LibraryFilter.READING_LISTS)) JellyfinCatalogueView.DOWNLOADED else when (currentFilter) {
                     LibraryFilter.ALL -> JellyfinCatalogueView.ALL
@@ -329,12 +351,12 @@ fun LibraryScreen(
         }
     }
     val catalogueLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(catalogueLifecycle, catalogue) {
+    DisposableEffect(catalogueLifecycle, catalogue, onlyAdded) {
         viewModel.refreshLibraryPreferences()
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshLibraryPreferences()
-                if (viewModel.hasJellyfinConfig) catalogue?.onForeground()
+                if (!onlyAdded && viewModel.hasJellyfinConfig) catalogue?.onForeground()
             }
         }
         catalogueLifecycle.lifecycle.addObserver(observer)
@@ -405,18 +427,22 @@ fun LibraryScreen(
         searchQuery.isBlank() && !isSearchOpen && currentFilter !in listOf(LibraryFilter.READING_LISTS, LibraryFilter.OFFLINE) && !isEditMode
     val continueRemoteReachable = currentFilter != LibraryFilter.OFFLINE && catalogueState?.canContinueRemote == true
     val continueEntries = catalogueState?.indexedEntries.orEmpty()
+    val continueLocalCopies = remember(readableDownloads, onlyAdded, downloadedOnly, shelfCopies) {
+        readableDownloads.filter { !onlyAdded || downloadedOnly || it.source != "jellyfin" || it.id in shelfCopies }
+    }
     val projectedContinue by androidx.compose.runtime.key(catalogueState?.accountScope, catalogueState?.library?.id) {
-        produceState<List<ContinueReading>>(emptyList(), readableDownloads, downloadedCopies,
+        produceState<List<ContinueReading>>(emptyList(), continueLocalCopies, downloadedCopies,
             continueEntries, continueRemoteReachable, missingContinueIds, missingContinueCopies) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                continueReading(readableDownloads.filterNot { it.id in missingContinueCopies }, continueEntries,
+                continueReading(continueLocalCopies.filterNot { it.id in missingContinueCopies }, continueEntries,
                     downloadedCopies, continueRemoteReachable, missingContinueIds)
             }
         }
     }
     // Apply safety removals immediately while the background projection catches up.
     val continueCandidates = projectedContinue.filter { candidate ->
-        candidate.local?.let { it.id !in missingContinueCopies } ?: (continueRemoteReachable &&
+        candidate.local?.let { it.id !in missingContinueCopies && (!onlyAdded || downloadedOnly ||
+            it.source != "jellyfin" || it.id in shelfCopies) } ?: (continueRemoteReachable &&
             candidate.remote?.item?.id !in missingContinueIds)
     }
     val continueFailureMessage = androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_continue_failed)
@@ -732,15 +758,20 @@ fun LibraryScreen(
             }
         }
 
+        if (viewModel.hasJellyfinConfig && !isEditMode && !remoteSelecting && !isSearchOpen) {
+            TextButton(onClick = onOpenJellyfin, modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp)) {
+                Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.jellyfin_browse))
+            }
+        }
         androidx.compose.material3.pulltorefresh.PullToRefreshBox(
             isRefreshing = !recentlyAdded && catalogueState?.refreshing == true,
-            onRefresh = { if (!recentlyAdded && viewModel.hasJellyfinConfig) catalogue?.refresh() },
+            onRefresh = { if (!onlyAdded && !recentlyAdded && viewModel.hasJellyfinConfig) catalogue?.refresh() },
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) {
             Box(Modifier.matchParentSize().halftone(LeafSecondary, alpha = 0.05f))
 
             val gridKey = listOf(viewModel.jellyfinBrowsePositionKey(null),
-                if (remoteMode) catalogueState?.library?.id.orEmpty() else "", currentFilter.name,
+                if (remoteMode) catalogueState?.library?.id.orEmpty() else "", onlyAdded.toString(), currentFilter.name,
                 searchQuery, downloadedOnly.toString(), unreadOnly.toString(), recentlyAdded.toString(), remoteSeries.orEmpty(), catalogueState?.collection?.id.orEmpty())
                 .joinToString(":") { "${it.length}:$it" }
             val targetView = when (currentFilter) {
@@ -956,7 +987,19 @@ fun LibraryScreen(
                     )
                 }
 
-                if (rowsReady && displayedLocalItems.isEmpty() && !remoteMode) {
+                if (rowsReady && visibleShelf.isNotEmpty()) {
+                    item(key = "curated-shelf", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.jellyfin_saved_shelf),
+                            style = MaterialTheme.typography.titleMedium)
+                    }
+                    items(visibleShelf, key = { "curated:${it.item.id}" }) { entry ->
+                        val copy = downloadedCopies[entry.item.id]
+                        ComicCard(remote = entry, columns = actualColumns, remoteCoverWidthPx = remoteCoverWidthPx,
+                            remoteDownloaded = copy != null, onClick = { viewModel.openJellyfinDetail(entry.item) },
+                            loadRemoteCover = { viewModel.loadJellyfinCover(it, remoteCoverWidthPx) })
+                    }
+                }
+                if (rowsReady && displayedLocalItems.isEmpty() && visibleShelf.isEmpty() && !remoteMode) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         if (unreadOnly) {
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1005,6 +1048,7 @@ fun LibraryScreen(
                             Text(
                                 if (recentlyAdded) androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_no_local_additions)
                                 else if (downloadedOnly) androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_offline_empty)
+                                else if (onlyAdded) androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.jellyfin_shelf_empty)
                                 else "No comics yet. Tap LOAD COMIC to add a CBZ, CBR, or PDF.",
                                 fontFamily = Archivo,
                                 fontSize = 13.sp,

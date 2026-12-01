@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -732,6 +733,21 @@ fun MenuScreen(
                             )
                         }
                         OchreBadge("CONNECTED")
+                    }
+                    var onlyAdded by remember(jellyfinConnected) { mutableStateOf(settings.onlyAddedJellyfin) }
+                    Text(stringResource(R.string.jellyfin_visibility), style = MaterialTheme.typography.titleSmall)
+                    listOf(false to R.string.jellyfin_show_all, true to R.string.jellyfin_show_only_added).forEach { (curated, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                                .selectable(selected = onlyAdded == curated, role = Role.RadioButton) {
+                                    settings.onlyAddedJellyfin = curated
+                                    onlyAdded = curated
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.RadioButton(selected = onlyAdded == curated, onClick = null)
+                            Text(stringResource(label), modifier = Modifier.padding(start = 12.dp))
+                        }
                     }
                     val refreshedAt = catalogueRefreshAt()
                     if (refreshedAt > 0L) {
