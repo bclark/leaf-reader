@@ -93,7 +93,9 @@ fun AppNavHost() {
                     navController.navigate(Routes.DRIVE)
                 },
                 onConnectJellyfin = { navController.navigate("menu?section=jellyfin") },
-                onOpenJellyfin = { navController.navigate(Routes.JELLYFIN) { launchSingleTop = true } },
+                onOpenJellyfin = { query ->
+                    navController.navigate("${Routes.JELLYFIN}?q=${Uri.encode(query)}") { launchSingleTop = true }
+                },
                 settings = app.settings,
             )
         }
@@ -136,13 +138,16 @@ fun AppNavHost() {
                 onBack = { navController.popBackStack() },
             )
         }
-        composable(Routes.JELLYFIN) {
+        composable(Routes.JELLYFIN + "?q={q}", arguments = listOf(
+            navArgument("q") { type = NavType.StringType; defaultValue = "" },
+        )) { entry ->
             val browserCatalogue: JellyfinCatalogueViewModel = viewModel(factory = JellyfinCatalogueViewModel.factory(app))
             val browserLibrary: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(app))
             net.digitalbc.leafreader.ui.library.ConnectedLibraryScreen(
                 catalogue = browserCatalogue,
                 library = browserLibrary,
                 settings = app.settings,
+                initialQuery = entry.arguments?.getString("q").orEmpty(),
                 onOpenComic = { navController.navigate(Routes.reader(it)) },
                 onBack = { navController.popBackStack() },
                 onOpenSettings = { navController.navigate("menu?section=jellyfin") },

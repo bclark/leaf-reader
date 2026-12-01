@@ -122,6 +122,7 @@
     <string name="jellyfin_show_all">Show everything</string>
     <string name="jellyfin_show_only_added">Only show what I add</string>
     <string name="jellyfin_browse">Browse Jellyfin</string>
+    <string name="jellyfin_search_server">Search Jellyfin instead</string>
     <string name="jellyfin_search">Search Jellyfin</string>
     <string name="jellyfin_add_to_leaf">Add to Leaf</string>
     <string name="jellyfin_remove_from_leaf">Remove from Leaf</string>
@@ -134,6 +135,7 @@
     <string name="jellyfin_shelf_empty">Browse Jellyfin and add the comics you want to see here.</string>
     <string name="jellyfin_browse_partial">Showing loaded comics. Unread counts may change as more load.</string>
     <string name="jellyfin_browse_saved">Showing saved Jellyfin results.</string>
+    <string name="jellyfin_browse_choose_library">Choose a Jellyfin library to search.</string>
     <string name="jellyfin_browse_no_books">No Jellyfin Books library available.</string>
     <string name="jellyfin_browse_no_matches">No matching comics.</string>
     <string name="jellyfin_browse_more">Load more</string>

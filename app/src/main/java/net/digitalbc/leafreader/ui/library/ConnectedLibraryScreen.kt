@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import net.digitalbc.leafreader.R
 import net.digitalbc.leafreader.data.jellyfin.JellyfinCatalogueView
 import net.digitalbc.leafreader.data.settings.AppSettings
@@ -28,6 +29,7 @@ fun ConnectedLibraryScreen(
     catalogue: JellyfinCatalogueViewModel,
     library: LibraryViewModel,
     settings: AppSettings,
+    initialQuery: String = "",
     onOpenComic: (Long) -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -37,12 +39,18 @@ fun ConnectedLibraryScreen(
     val revision by settings.jellyfinShelfChanges.collectAsStateWithLifecycle()
     val booksLibrary = state.library?.takeIf { it.collectionType.equals("books", true) }
     val shelfIds = remember(catalogue.positionScope, revision) { settings.jellyfinShelf().map { it.item.id }.toSet() }
-    var query by rememberSaveable { mutableStateOf("") }
-    var search by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    var search by rememberSaveable { mutableStateOf(initialQuery) }
     var unread by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable(state.library?.id, search, unread) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(catalogue.positionScope) { if (settings.hasJellyfinConfig) catalogue.ensure() }
+    LaunchedEffect(query) {
+        if (query.trim() != search) {
+            delay(350)
+            search = query.trim()
+        }
+    }
     LaunchedEffect(booksLibrary?.id, search, unread) {
         if (booksLibrary != null) catalogue.browse(JellyfinCatalogueView.SERIES, search, unread)
     }
@@ -51,7 +59,7 @@ fun ConnectedLibraryScreen(
             onOpenComic = onOpenComic, onOpenLocal = onBack, onOpenSettings = onOpenSettings)
         return
     }
-    val current = booksLibrary != null && state.accountScope == catalogue.positionScope &&
+    val current = query.trim() == search && booksLibrary != null && state.accountScope == catalogue.positionScope &&
         state.view == JellyfinCatalogueView.SERIES && state.search == search && state.unreadOnly == unread
     val groups = if (current) state.seriesGroups else emptyList()
     val focus = LocalFocusManager.current
@@ -81,13 +89,18 @@ fun ConnectedLibraryScreen(
                 FilterChip(selected = unread, onClick = { unread = !unread },
                     label = { Text(stringResource(R.string.jellyfin_browse_unread)) })
             }
-            if (booksLibrary == null || state.libraries.size > 1) {
-                items(state.libraries.filter { it.collectionType.equals("books", true) }, key = { "library:${it.id}" }) { bookLibrary ->
+            val books = state.libraries.filter { it.collectionType.equals("books", true) }
+            if (booksLibrary == null && books.isNotEmpty()) {
+                item { Text(stringResource(R.string.jellyfin_browse_choose_library)) }
+            }
+            if (booksLibrary == null || books.size > 1) {
+                items(books, key = { "library:${it.id}" }) { bookLibrary ->
                     TextButton(onClick = { catalogue.chooseLibrary(bookLibrary) },
                         enabled = bookLibrary != state.library) { Text(bookLibrary.name) }
                 }
             }
-            if (state.loading || (state.indexing && groups.isEmpty())) item { CircularProgressIndicator(Modifier.size(28.dp)) }
+            if (state.loading || (booksLibrary != null && !current && state.launchFailure == null) ||
+                (state.indexing && groups.isEmpty())) item { CircularProgressIndicator(Modifier.size(28.dp)) }
             if (state.hasMore || state.indexing || (search.isBlank() && !state.indexComplete && state.library != null)) {
                 item { Text(stringResource(R.string.jellyfin_browse_partial), style = MaterialTheme.typography.bodySmall) }
             }
@@ -102,7 +115,7 @@ fun ConnectedLibraryScreen(
                 }
                 state.loaded && booksLibrary == null && state.libraries.none { it.collectionType.equals("books", true) } ->
                     item { Text(stringResource(R.string.jellyfin_browse_no_books)) }
-                current && state.loaded && !state.loading && !state.indexing && groups.isEmpty() ->
+                current && state.loaded && !state.loading && !state.indexing && !state.hasMore && groups.isEmpty() ->
                     item { Text(stringResource(R.string.jellyfin_browse_no_matches)) }
             }
             groups.forEach { group ->

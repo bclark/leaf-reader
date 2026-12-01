@@ -204,7 +204,7 @@ fun LibraryScreen(
     onOpenReadingList: (Long) -> Unit = {},
     onOpenMenu: () -> Unit,
     onOpenDrive: () -> Unit,
-    onOpenJellyfin: () -> Unit = {},
+    onOpenJellyfin: (String) -> Unit = {},
     onConnectJellyfin: () -> Unit = onOpenMenu,
     catalogue: JellyfinCatalogueViewModel? = null,
     settings: net.digitalbc.leafreader.data.settings.AppSettings? = null,
@@ -758,9 +758,12 @@ fun LibraryScreen(
             }
         }
 
-        if (viewModel.hasJellyfinConfig && !isEditMode && !remoteSelecting && !isSearchOpen) {
-            TextButton(onClick = onOpenJellyfin, modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp)) {
-                Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.jellyfin_browse))
+        if (viewModel.hasJellyfinConfig && !isEditMode && !remoteSelecting && (!isSearchOpen || onlyAdded)) {
+            TextButton(onClick = { onOpenJellyfin(if (isSearchOpen) searchQuery.trim() else "") },
+                modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp)) {
+                Text(androidx.compose.ui.res.stringResource(
+                    if (isSearchOpen) net.digitalbc.leafreader.R.string.jellyfin_search_server
+                    else net.digitalbc.leafreader.R.string.jellyfin_browse))
             }
         }
         androidx.compose.material3.pulltorefresh.PullToRefreshBox(
@@ -1347,7 +1350,7 @@ fun LibraryScreen(
                                     viewModel.downloadedOnly.value = false
                                     remoteSeries = null
                                     viewModel.setLibraryFilter(LibraryFilter.ALL)
-                                    onOpenJellyfin()
+                                    onOpenJellyfin("")
                                 } else {
                                     onConnectJellyfin()
                                 }
