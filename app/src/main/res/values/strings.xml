@@ -149,4 +149,9 @@
     <string name="jellyfin_browse_go">Go</string>
     <string name="jellyfin_browse_retry">Retry</string>
     <string name="jellyfin_browse_unavailable">Could not connect to Jellyfin.</string>
+    <string name="jellyfin_shelf_remove_series">Remove series from Leaf</string>
+    <plurals name="jellyfin_shelf_remove_notice">
+        <item quantity="one">Remove %1$s from this shelf? Jellyfin, downloads, and reading progress won’t change.</item>
+        <item quantity="other">Remove all %2$d saved comics in %1$s from this shelf? Jellyfin, downloads, and reading progress won’t change.</item>
+    </plurals>
 </resources>

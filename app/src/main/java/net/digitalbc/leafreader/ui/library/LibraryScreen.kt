@@ -162,6 +162,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.digitalbc.leafreader.data.db.ComicEntity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import net.digitalbc.leafreader.R
 import net.digitalbc.leafreader.data.db.ReadingListEntity
 import net.digitalbc.leafreader.data.library.CoverImageDecoder
 import net.digitalbc.leafreader.data.smb.SmbEntry
@@ -286,6 +289,29 @@ fun LibraryScreen(
     val shelfSeries = remember(visibleShelf) { curatedShelfSeries(visibleShelf) }
     var openedShelfSeries by rememberSaveable(catalogue?.positionScope) { mutableStateOf<String?>(null) }
     val activeShelfSeries = shelfSeries.firstOrNull { it.key == openedShelfSeries && !isSearchOpen }
+    val shelfScope = settings?.jellyfinShelfKey
+    var shelfRemoval by remember(shelfScope, onlyAdded) {
+        mutableStateOf<Pair<String, Set<String>>?>(null)
+    }
+    shelfRemoval?.let { (label, ids) ->
+        AlertDialog(
+            onDismissRequest = { shelfRemoval = null },
+            title = { Text(stringResource(R.string.jellyfin_remove_from_leaf)) },
+            text = { Text(pluralStringResource(R.plurals.jellyfin_shelf_remove_notice, ids.size, label, ids.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (settings != null && shelfScope != null && settings.onlyAddedJellyfin) {
+                        settings.removeFromJellyfinShelf(shelfScope, ids)
+                    }
+                    shelfRemoval = null
+                }) { Text(stringResource(R.string.jellyfin_remove_from_leaf)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { shelfRemoval = null }) { Text(stringResource(R.string.compact_cancel)) }
+            },
+        )
+    }
+
     val readableIds = (if (downloadedOnly) readableDownloads else comics).filter {
         !onlyAdded || downloadedOnly || it.source != "jellyfin"
     }.map { it.id }.toSet() - representedLocalIds
@@ -1010,6 +1036,14 @@ fun LibraryScreen(
                             Text(activeShelfSeries?.name ?: androidx.compose.ui.res.stringResource(
                                 net.digitalbc.leafreader.R.string.jellyfin_saved_shelf),
                                 style = MaterialTheme.typography.titleMedium)
+                            if (activeShelfSeries != null) {
+                                TextButton(onClick = {
+                                    // Remove the entire saved series, not just the unread/visible issues.
+                                    curatedShelfSeries(shelf).firstOrNull { it.key == activeShelfSeries.key }?.let { group ->
+                                        shelfRemoval = group.name to group.entries.map { it.item.id }.toSet()
+                                    }
+                                }) { Text(stringResource(R.string.jellyfin_shelf_remove_series)) }
+                            }
                         }
                     }
                     if (activeShelfSeries == null && !isSearchOpen) {
@@ -1029,6 +1063,8 @@ fun LibraryScreen(
                         val copy = downloadedCopies[entry.item.id]
                         ComicCard(remote = entry, columns = actualColumns, remoteCoverWidthPx = remoteCoverWidthPx,
                             remoteDownloaded = copy != null, onClick = { viewModel.openJellyfinDetail(entry.item) },
+                            onLongClick = { shelfRemoval = entry.item.name to setOf(entry.item.id) },
+                            onLongClickLabel = stringResource(R.string.jellyfin_remove_from_leaf),
                             loadRemoteCover = { viewModel.loadJellyfinCover(it, remoteCoverWidthPx) })
                     }
                 }
@@ -2155,6 +2191,7 @@ internal fun ComicCard(
     remoteDownloaded: Boolean = false,
     loadRemoteCover: (suspend (JellyfinItem) -> Bitmap?)? = null,
     remoteCoverWidthPx: Int = 400,
+    onLongClickLabel: String? = null,
 ) {
     require((comic == null) != (remote == null))
     val appearance = LocalLibraryAppearance.current
@@ -2181,7 +2218,7 @@ internal fun ComicCard(
     val details = if (collection) androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_collection_details)
         else listOfNotNull(sourceLabel, comic?.let { androidx.compose.ui.res.pluralStringResource(net.digitalbc.leafreader.R.plurals.library_page_count, it.pageCount, it.pageCount) }, sizeText.takeIf { it.isNotEmpty() }).joinToString(" · ")
     val availability = if (remote != null && !collection) androidx.compose.ui.res.stringResource(if (remoteDownloaded) net.digitalbc.leafreader.R.string.library_available_offline else net.digitalbc.leafreader.R.string.library_download_required) else ""
-    Column(Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button).semantics {
+    Column(Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel, role = Role.Button).semantics {
         contentDescription = listOf(title, details, availability).filter { it.isNotEmpty() }.joinToString(". ")
         if (!collection) stateDescription = readingLabel
         if (isEditMode) selected = isSelected

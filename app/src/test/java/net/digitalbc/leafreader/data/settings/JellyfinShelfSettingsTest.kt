@@ -53,4 +53,20 @@ class JellyfinShelfSettingsTest {
         settings.jellyfinServerId = "other"
         assertTrue(settings.jellyfinShelf().isEmpty())
     }
+    @Test fun removeFromLibraryIsScopedAndNeverTogglesAnAbsentIssueBackOn() {
+        fun entry(id: String) = issue.copy(item = issue.item.copy(id = id))
+        val scope = settings.jellyfinShelfKey
+        listOf("one", "two", "keep").forEach { settings.toggleJellyfinShelf(entry(it)) }
+        settings.jellyfinUserId = "other"
+        settings.toggleJellyfinShelf(entry("one"))
+        settings.removeFromJellyfinShelf(scope, setOf("one", "two"))
+        assertEquals("one", settings.jellyfinShelf().single().item.id)
+
+        settings.jellyfinUserId = "one"
+        val before = settings.jellyfinShelfChanges.value
+        settings.removeFromJellyfinShelf(scope, setOf("one", "two", "missing"))
+        settings.removeFromJellyfinShelf(scope, setOf("one", "two", "missing"))
+        assertEquals(before + 1, settings.jellyfinShelfChanges.value)
+        assertEquals("keep", AppSettings(prefs).jellyfinShelf().single().item.id)
+    }
 }

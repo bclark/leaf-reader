@@ -86,4 +86,10 @@
     <string name="library_recently_added">Agregados recientemente (cómics locales)</string>
     <string name="library_default_order">Mostrar el orden predeterminado</string>
     <string name="library_no_local_additions">No hay cómics locales para ordenar por fecha de adición.</string>
+    <string name="jellyfin_remove_from_leaf">Quitar de Leaf</string>
+    <string name="jellyfin_shelf_remove_series">Quitar serie de Leaf</string>
+    <plurals name="jellyfin_shelf_remove_notice">
+        <item quantity="one">¿Quitar %1$s de esta biblioteca? Jellyfin, las descargas y el progreso de lectura no cambiarán.</item>
+        <item quantity="other">¿Quitar los %2$d cómics guardados de %1$s de esta biblioteca? Jellyfin, las descargas y el progreso de lectura no cambiarán.</item>
+    </plurals>
 </resources>

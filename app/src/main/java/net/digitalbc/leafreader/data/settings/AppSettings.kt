@@ -141,7 +141,7 @@ class AppSettings internal constructor(private val prefs: android.content.Shared
             return id
         }
 
-    private val jellyfinShelfKey: String
+    internal val jellyfinShelfKey: String
         get() = listOf(jellyfinServerUrl, jellyfinServerId, jellyfinUserId)
             .joinToString(":") { "${it.length}:$it" }
 
@@ -170,6 +170,19 @@ class AppSettings internal constructor(private val prefs: android.content.Shared
             putStringSet("jellyfin_shelf:$jellyfinShelfKey",
                 next.map { JellyfinSnapshots.encode(it) }.toSet())
         }
+        jellyfinShelfChanges.value++
+    }
+
+    /** Membership only: never removes an archive, modifies progress, or re-adds a missing item. */
+    internal fun removeFromJellyfinShelf(expectedScope: String, itemIds: Set<String>) {
+        if (!hasJellyfinConfig || expectedScope != jellyfinShelfKey || itemIds.isEmpty()) return
+        val key = "jellyfin_shelf:$expectedScope"
+        val saved = prefs.getStringSet(key, emptySet()).orEmpty()
+        val remaining = saved.filterNot { snapshot ->
+            runCatching { JellyfinSnapshots.decode(snapshot).item.id in itemIds }.getOrDefault(false)
+        }
+        if (remaining.size == saved.size) return
+        prefs.edit { putStringSet(key, remaining.toSet()) }
         jellyfinShelfChanges.value++
     }
 
