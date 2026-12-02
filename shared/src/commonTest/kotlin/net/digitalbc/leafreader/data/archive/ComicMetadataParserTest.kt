@@ -5,6 +5,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ComicMetadataParserTest {
+    @Test fun readerTitleCleansCompactReleaseNamesAndStaleInferredSeries() {
+        assertEquals("Absolute Wonder Woman #26", ComicMetadataParser.readerTitle(
+            "AbsoluteWonderWoman026(2027)(Digital)(Shan-Empire).cbz", "AbsoluteWonderWoman026(Digital)(Shan-Empire)", null, false))
+        assertEquals("Absolute Superman #25", ComicMetadataParser.readerTitle(
+            "AbsoluteSuperman025(2026)(Digital)(Shan-Empire).cbz", null, null, false))
+    }
+
+    @Test fun readerTitlePreservesExplicitSeriesAndFractionalIssues() {
+        assertEquals("Saga #3.5", ComicMetadataParser.readerTitle("raw.cbz", "Saga", "3.5", false))
+        assertEquals("My Series (Special)", ComicMetadataParser.readerTitle("raw.cbz", "My Series (Special)", null, true))
+        assertEquals("My Series (Special)", ComicMetadataParser.readerTitle("raw.cbz", "My Series (Special)", null, false))
+    }
+
 
     @Test
     fun comicInfoDecodesEntitiesExactlyOnce() {

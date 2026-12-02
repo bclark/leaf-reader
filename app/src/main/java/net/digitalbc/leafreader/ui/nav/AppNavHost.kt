@@ -40,7 +40,7 @@ private object Routes {
 }
 
 @Composable
-fun AppNavHost() {
+fun AppNavHost(onShowSetup: (() -> Unit)? = null) {
     val navController = rememberNavController()
     val currentEntry by navController.currentBackStackEntryAsState()
     val app = LocalContext.current.applicationContext as ComicReaderApp
@@ -161,6 +161,7 @@ fun AppNavHost() {
                 app = app,
                 openJellyfinSetup = menuEntry.arguments?.getString("section") == "jellyfin",
                 catalogueRefreshAt = { catalogueState.refreshTimeFor(catalogueVm.positionScope) },
+                onShowSetup = onShowSetup,
                 onBack = {
                     if (connectedOnEntry != libraryVm.hasJellyfinConfig) {
                         if (!libraryVm.hasJellyfinConfig) libraryVm.ensureJellyfinLanding()

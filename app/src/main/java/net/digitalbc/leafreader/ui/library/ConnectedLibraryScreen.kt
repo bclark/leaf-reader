@@ -137,7 +137,7 @@ fun ConnectedLibraryScreen(
                     val inLeaf = entry.item.id in shelfIds
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).clickable { library.openJellyfinDetail(entry.item) }.padding(vertical = 8.dp)) {
+                        Column(Modifier.weight(1f).clickable { library.openJellyfinDetail(entry.item, entry) }.padding(vertical = 8.dp)) {
                             Text(entry.item.name, style = MaterialTheme.typography.bodyLarge)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(stringResource(when {

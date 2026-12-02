@@ -14,6 +14,7 @@ internal fun AppMenuScreen(
     onboardingConnecting: Boolean? = null,
     onboardingFailure: Boolean = false,
     onJellyfinConnected: () -> Unit = {},
+    onShowSetup: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val amoled by app.amoledTheme.collectAsState()
@@ -46,6 +47,7 @@ internal fun AppMenuScreen(
         onboardingConnecting = onboardingConnecting,
         onboardingFailure = onboardingFailure,
         onJellyfinConnected = onJellyfinConnected,
+        onShowSetup = onShowSetup,
         onBack = onBack,
     )
 }

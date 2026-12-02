@@ -3,6 +3,7 @@ package net.digitalbc.leafreader.ui.menu
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
@@ -11,6 +12,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
@@ -31,6 +34,7 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +46,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -128,14 +139,21 @@ fun MenuScreen(
     onboardingConnecting: Boolean? = null,
     onboardingFailure: Boolean = false,
     onJellyfinConnected: () -> Unit = {},
+    onShowSetup: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val menuScroll = rememberScrollState()
     var jellyfinOffset by remember { mutableStateOf<Int?>(null) }
+    var scrolledToJellyfin by rememberSaveable(openJellyfinSetup) { mutableStateOf(false) }
     LaunchedEffect(openJellyfinSetup, jellyfinOffset) {
-        if (openJellyfinSetup) jellyfinOffset?.let { menuScroll.scrollTo(it) }
+        if (openJellyfinSetup && !scrolledToJellyfin) jellyfinOffset?.let {
+            menuScroll.scrollTo(it)
+            scrolledToJellyfin = true
+        }
     }
     var smbHost by remember { mutableStateOf(settings.smbHost) }
     var smbShare by remember { mutableStateOf(settings.smbShare) }
@@ -145,6 +163,8 @@ fun MenuScreen(
     var smbValid by remember { mutableStateOf<Boolean?>(null) }
     var smbStatusMessage by remember { mutableStateOf<String?>(null) }
 
+    val jellyfinUsernameFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val jellyfinPasswordFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var jellyfinUrl by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(settings.jellyfinServerUrl) }
     var jellyfinAllowHttp by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(settings.jellyfinAllowInsecureHttp) }
     var jellyfinUsername by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(settings.jellyfinUsername) }
@@ -188,6 +208,23 @@ fun MenuScreen(
                 jellyfinStatusMessage = "✕ ${err?.message ?: "Connection failed"}"
             }
         }
+    }
+
+    val isJellyfinHttp = jellyfinUrl.trim().startsWith("http://", ignoreCase = true)
+    val validJellyfinAddress = remember(jellyfinUrl) {
+        jellyfinUrl.isNotBlank() && runCatching {
+            val config = JellyfinServerConfig(jellyfinUrl, allowInsecureHttp = true)
+            val uri = java.net.URI(config.baseUrl)
+            require(!uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null)
+        }.isSuccess
+    }
+    val canConnect = !connecting && validJellyfinAddress && jellyfinUsername.isNotBlank() && jellyfinPassword.isNotEmpty()
+    fun requestConnection() {
+        if (!canConnect) return
+        keyboard?.hide()
+        focusManager.clearFocus()
+        if (isJellyfinHttp && !jellyfinAllowHttp) showJellyfinHttpConfirmDialog = true
+        else connectToJellyfin(jellyfinAllowHttp)
     }
 
     var showLicensesDialog by remember { mutableStateOf(false) }
@@ -287,7 +324,7 @@ fun MenuScreen(
             ) {
                 Box(
                     Modifier
-                        .size(38.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Cream.copy(alpha = 0.14f))
                         .clickable(onClick = ::leaveMenu),
@@ -299,15 +336,17 @@ fun MenuScreen(
                     )
                 }
                 Spacer(Modifier.size(14.dp))
-                OchreBadge("MENU")
+                Text(stringResource(R.string.jellyfin_browse_settings), fontFamily = Archivo,
+                    fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Cream)
             }
         }
 
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.matchParentSize().halftone(LeafSecondary, alpha = 0.05f))
 
             Column(
                 Modifier
+                    .widthIn(max = 840.dp)
                     .fillMaxSize()
                     .verticalScroll(menuScroll)
                     .navigationBarsPadding()
@@ -315,49 +354,59 @@ fun MenuScreen(
                     .padding(top = 16.dp, bottom = 28.dp),
             ) {
 
-            Spacer(Modifier.size(28.dp))
-
-            // ---- Theme ---------------------------------------------------------------
-            SectionLabel("APPEARANCE")
-            Spacer(Modifier.size(10.dp))
-            AppearanceChoice(
-                title = "App theme",
-                options = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
-                selected = themeMode,
-                onSelect = onSetThemeMode,
-            )
-            Spacer(Modifier.size(12.dp))
-            if (themeMode != ThemeMode.LIGHT) {
-                ToggleRow(
-                    title = "AMOLED Black",
-                    subtitle = "Use a true-black background when the app is in dark mode.",
-                    checked = amoledTheme,
-                    onCheckedChange = onSetAmoledTheme,
-                )
-                Spacer(Modifier.size(12.dp))
-            }
-            AppearanceChoice(
-                title = "App icon",
-                options = listOf(LauncherIcon.LIGHT to "Light", LauncherIcon.DARK to "Dark"),
-                selected = launcherIcon,
-                onSelect = { icon ->
-                    runCatching { onSetLauncherIcon(icon) }.onFailure {
-                        Toast.makeText(context, "Could not change app icon. Please try again.", Toast.LENGTH_SHORT).show()
+                if (booleanResource(R.bool.enable_external_tips)) {
+                    Text(
+                        stringResource(R.string.support_leaf_description),
+                        fontFamily = Archivo,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.size(12.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .comicShadow(offset = 4.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Crimson)
+                            .clickable(
+                                onClickLabel = stringResource(R.string.support_leaf_kofi_cd),
+                                onClick = { openKofi() },
+                            )
+                            .padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Favorite, contentDescription = null, tint = Cream, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(10.dp))
+                        Text(
+                            stringResource(R.string.support_leaf_kofi_button).uppercase(),
+                            fontFamily = Anton,
+                            fontSize = 15.sp,
+                            letterSpacing = 0.5.sp,
+                            color = Cream,
+                        )
                     }
-                },
-            )
-            Text(
-                "Your launcher controls themed icons and may take a moment to refresh the illustration.",
-                fontFamily = Archivo,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        "ko-fi.com/bryanclark",
+                        fontFamily = Archivo,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier
+                            .clickable(
+                                onClickLabel = stringResource(R.string.support_leaf_kofi_cd),
+                                onClick = { openKofi() },
+                            )
+                            .padding(top = 2.dp),
+                    )
+                }
+            if (booleanResource(R.bool.enable_external_tips)) Spacer(Modifier.size(28.dp))
 
-            Spacer(Modifier.size(32.dp))
-
-            // ---- Reading -------------------------------------------------------------
-            SectionLabel("READING")
+            Text(stringResource(R.string.settings_reading), style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.size(10.dp))
             Column(
                 Modifier
@@ -497,6 +546,7 @@ fun MenuScreen(
                     }
                 }
 
+            SettingsDisclosure("layouts", stringResource(R.string.settings_page_layouts), stringResource(R.string.settings_layouts_summary)) {
                 LayoutChoice("Portrait layout", portraitSpread, onSetPortraitSpread)
                 LayoutChoice("Landscape layout", landscapeSpread, onSetLandscapeSpread)
                 Text(
@@ -504,76 +554,7 @@ fun MenuScreen(
                     fontFamily = Archivo, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.size(32.dp))
-
-            // ---- Library -------------------------------------------------------------
-            SectionLabel("LIBRARY")
-            Spacer(Modifier.size(10.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    "Grid Columns",
-                    fontFamily = Archivo,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    "Choose how many comic covers appear per row on the library screen.",
-                    fontFamily = Archivo,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    var selectedColumns by remember { mutableIntStateOf(settings.libraryColumns) }
-                    listOf(2, 3, 4, 6).forEach { count ->
-                        val isSelected = selectedColumns == count
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(if (isSelected) Ochre else Color.Transparent)
-                                .clickable {
-                                    settings.libraryColumns = count
-                                    selectedColumns = count
-                                }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "$count COL",
-                                fontFamily = Archivo,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = if (isSelected) Ink else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
             }
-
-            Spacer(Modifier.size(32.dp))
-
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Text(stringResource(R.string.library_appearance), style = MaterialTheme.typography.titleMedium)
-                net.digitalbc.leafreader.ui.library.LibraryAppearanceControls(settings)
-            }
-            Spacer(Modifier.size(32.dp))
-
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
@@ -595,298 +576,323 @@ fun MenuScreen(
                     rightToLeft = it
                 })
             }
-
-            // ---- SMB Drive -----------------------------------------------------------
-            SectionLabel("SMB DRIVE")
-            Spacer(Modifier.size(10.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SmbField(
-                    label = "Host / IP (e.g. 192.168.1.50)",
-                    value = smbHost,
-                    onValueChange = { smbHost = it; smbValid = null; smbStatusMessage = null },
-                )
-                SmbField(
-                    label = "Share (e.g. comics or media/comics)",
-                    value = smbShare,
-                    onValueChange = { smbShare = it; smbValid = null; smbStatusMessage = null },
-                )
-                SmbField(
-                    label = "Username (optional)",
-                    value = smbUsername,
-                    onValueChange = { smbUsername = it; smbValid = null; smbStatusMessage = null },
-                )
-                SmbField(
-                    label = "Password (optional)",
-                    value = smbPassword,
-                    password = true,
-                    onValueChange = { smbPassword = it; smbValid = null; smbStatusMessage = null },
-                )
-
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Ochre)
-                        .clickable(enabled = !smbTesting) {
-                            settings.smbHost = smbHost
-                            settings.smbShare = smbShare
-                            settings.smbUsername = smbUsername
-                            settings.smbPassword = smbPassword
-                            smbTesting = true
-                            smbValid = null
-                            smbStatusMessage = "Testing connection…"
-                            scope.launch {
-                                val res = withContext(Dispatchers.IO) {
-                                    try { Result.success(SmbClient.testConnection(settings)) }
-                                    catch (error: CancellationException) { throw error }
-                                    catch (error: Exception) { Result.failure(error) }
-                                }
-                                smbTesting = false
-                                res.onSuccess {
-                                    smbValid = true
-                                    smbStatusMessage = "✓ Connection valid — saved"
-                                }.onFailure { err ->
-                                    smbValid = false
-                                    smbStatusMessage = "✕ ${SmbErrors.message(err)}"
-                                }
-                            }
-                        }
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (smbTesting) {
-                        CircularProgressIndicator(
-                            color = Ink,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.size(8.dp))
-                    }
-                    Text(
-                        if (smbTesting) "TESTING…" else "SAVE & TEST CONNECTION",
-                        fontFamily = Anton,
-                        fontSize = 14.sp,
-                        letterSpacing = 0.5.sp,
-                        color = Ink,
-                    )
-                }
-
-                smbStatusMessage?.let { status ->
-                    Text(
-                        status,
-                        fontFamily = Archivo,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = when (smbValid) {
-                            true -> Ochre
-                            false -> Crimson
-                            null -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
-            }
-
             Spacer(Modifier.size(32.dp))
-
-            // ---- Jellyfin Server -----------------------------------------------------
-            androidx.compose.foundation.layout.Box(Modifier.onGloballyPositioned {
-                jellyfinOffset = it.positionInParent().y.roundToInt()
-            }) { SectionLabel(stringResource(R.string.jellyfin_server_section)) }
-            Spacer(Modifier.size(10.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (jellyfinConnected) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+            if (onShowSetup != null) TextButton(onClick = onShowSetup, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.settings_show_setup), color = MaterialTheme.colorScheme.tertiary)
+            }
+            Text(stringResource(R.string.settings_connections), style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.size(8.dp))
+            Box(Modifier.onGloballyPositioned { jellyfinOffset = it.positionInParent().y.roundToInt() }) {
+                SettingsDisclosure("jellyfin", "Jellyfin",
+                    jellyfinStatusMessage ?: if (onboardingFailure) stringResource(R.string.onboarding_connection_error)
+                    else if (jellyfinConnected) listOf(settings.jellyfinServerName.ifBlank { settings.jellyfinServerUrl }, settings.jellyfinUsername)
+                        .filter { it.isNotBlank() }.joinToString(" · ")
+                    else stringResource(R.string.settings_jellyfin_summary),
+                    forceOpen = openJellyfinSetup || onboardingFailure,
+                    error = onboardingFailure || jellyfinStatusMessage?.startsWith("✕") == true) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            val serverDisplay = settings.jellyfinServerName.ifBlank { settings.jellyfinServerUrl }
+                        (jellyfinStatusMessage ?: if (onboardingFailure) stringResource(R.string.onboarding_connection_error) else null)?.let { status ->
                             Text(
-                                serverDisplay,
+                                status,
                                 fontFamily = Archivo,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                stringResource(R.string.jellyfin_connected_as, settings.jellyfinUsername),
-                                fontFamily = Archivo,
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (connecting) MaterialTheme.colorScheme.onSurfaceVariant else if (status.startsWith("✓")) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+                                modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                             )
-                        }
-                        OchreBadge("CONNECTED")
-                    }
-                    var onlyAdded by remember(jellyfinConnected) { mutableStateOf(settings.onlyAddedJellyfin) }
-                    Text(stringResource(R.string.jellyfin_visibility), style = MaterialTheme.typography.titleSmall)
-                    listOf(false to R.string.jellyfin_show_all, true to R.string.jellyfin_show_only_added).forEach { (curated, label) ->
-                        Row(
-                            Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                                .selectable(selected = onlyAdded == curated, role = Role.RadioButton) {
-                                    settings.onlyAddedJellyfin = curated
-                                    onlyAdded = curated
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            androidx.compose.material3.RadioButton(selected = onlyAdded == curated, onClick = null)
-                            Text(stringResource(label), modifier = Modifier.padding(start = 12.dp))
-                        }
-                    }
-                    val refreshedAt = catalogueRefreshAt()
-                    if (refreshedAt > 0L) {
-                        Text(
-                            stringResource(R.string.jellyfin_last_catalogue_refresh,
-                                java.text.DateFormat.getDateTimeInstance(
-                                    java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
-                                ).format(java.util.Date(refreshedAt))),
-                            fontFamily = Archivo,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .padding(top = 8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.15f))
-                            .border(1.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(4.dp))
-                            .clickable(role = Role.Button) {
-                                scope.launch {
-                                    repository?.disconnectJellyfin()
-                                    jellyfinConnected = false
-                                    jellyfinStatusMessage = "Disconnected from Jellyfin"
+                            if (!jellyfinConnected && !connecting && (onboardingFailure || status.startsWith("✕"))) {
+                                TextButton(onClick = { requestConnection() }, enabled = canConnect) {
+                                    Text(stringResource(R.string.jellyfin_retry), color = MaterialTheme.colorScheme.tertiary)
                                 }
                             }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(R.string.jellyfin_disconnect),
-                            fontFamily = Anton,
-                            fontSize = 13.sp,
-                            letterSpacing = 0.5.sp,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                } else {
-                    SmbField(
-                        label = stringResource(R.string.jellyfin_server_url_label),
-                        value = jellyfinUrl,
-                        onValueChange = {
-                            jellyfinUrl = it
-                            jellyfinStatusMessage = null
-                        },
-                    )
-
-                    val isHttp = remember(jellyfinUrl) {
-                        val trimmed = jellyfinUrl.trim()
-                        if (trimmed.isEmpty()) {
-                            false
-                        } else {
-                            runCatching {
-                                JellyfinServerConfig.normalizeUrl(trimmed).startsWith("http://", ignoreCase = true)
-                            }.getOrDefault(trimmed.startsWith("http://", ignoreCase = true))
                         }
-                    }
-                    if (isHttp) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.error.copy(alpha = 0.08f))
-                                .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f), RoundedCornerShape(4.dp))
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
+                        if (jellyfinConnected) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    val serverDisplay = settings.jellyfinServerName.ifBlank { settings.jellyfinServerUrl }
+                                    Text(
+                                        serverDisplay,
+                                        fontFamily = Archivo,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        stringResource(R.string.jellyfin_connected_as, settings.jellyfinUsername),
+                                        fontFamily = Archivo,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                OchreBadge("CONNECTED")
+                            }
+                            var onlyAdded by remember(jellyfinConnected) { mutableStateOf(settings.onlyAddedJellyfin) }
+                            Text(stringResource(R.string.jellyfin_visibility), style = MaterialTheme.typography.titleSmall)
+                            listOf(false to R.string.jellyfin_show_all, true to R.string.jellyfin_show_only_added).forEach { (curated, label) ->
+                                Row(
+                                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                                        .selectable(selected = onlyAdded == curated, role = Role.RadioButton) {
+                                            settings.onlyAddedJellyfin = curated
+                                            onlyAdded = curated
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    androidx.compose.material3.RadioButton(selected = onlyAdded == curated, onClick = null)
+                                    Text(stringResource(label), modifier = Modifier.padding(start = 12.dp))
+                                }
+                            }
+                            val refreshedAt = catalogueRefreshAt()
+                            if (refreshedAt > 0L) {
                                 Text(
-                                    stringResource(R.string.jellyfin_allow_insecure_title),
+                                    stringResource(R.string.jellyfin_last_catalogue_refresh,
+                                        java.text.DateFormat.getDateTimeInstance(
+                                            java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
+                                        ).format(java.util.Date(refreshedAt))),
                                     fontFamily = Archivo,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    stringResource(R.string.jellyfin_allow_insecure_summary),
-                                    fontFamily = Archivo,
-                                    fontSize = 10.5.sp,
-                                    color = MaterialTheme.colorScheme.error,
-                                    lineHeight = 14.sp,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Switch(
-                                checked = jellyfinAllowHttp,
-                                onCheckedChange = { jellyfinAllowHttp = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Ochre,
-                                    checkedTrackColor = LeafPrimary,
-                                ),
+
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .padding(top = 8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.15f))
+                                    .border(1.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(4.dp))
+                                    .clickable(role = Role.Button) {
+                                        scope.launch {
+                                            repository?.disconnectJellyfin()
+                                            jellyfinConnected = false
+                                            jellyfinStatusMessage = "Disconnected from Jellyfin"
+                                        }
+                                    }
+                                    .padding(vertical = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    stringResource(R.string.jellyfin_disconnect),
+                                    fontFamily = Anton,
+                                    fontSize = 13.sp,
+                                    letterSpacing = 0.5.sp,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        } else {
+                            SmbField(
+                                label = stringResource(R.string.jellyfin_server_url_label),
+                                value = jellyfinUrl,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { jellyfinUsernameFocus.requestFocus() }),
+                                onValueChange = {
+                                    jellyfinUrl = it
+                                    jellyfinStatusMessage = null
+                                },
                             )
+
+                            Text(stringResource(if (jellyfinUrl.isNotBlank() && !validJellyfinAddress) R.string.jellyfin_setup_invalid_url else R.string.jellyfin_setup_url_example),
+                                color = if (jellyfinUrl.isNotBlank() && !validJellyfinAddress) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall)
+                            val isHttp = remember(jellyfinUrl) {
+                                val trimmed = jellyfinUrl.trim()
+                                if (trimmed.isEmpty()) {
+                                    false
+                                } else {
+                                    runCatching {
+                                        JellyfinServerConfig.normalizeUrl(trimmed).startsWith("http://", ignoreCase = true)
+                                    }.getOrDefault(trimmed.startsWith("http://", ignoreCase = true))
+                                }
+                            }
+                            if (isHttp) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.08f))
+                                        .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f), RoundedCornerShape(4.dp))
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            stringResource(R.string.jellyfin_allow_insecure_title),
+                                            fontFamily = Archivo,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            stringResource(R.string.jellyfin_allow_insecure_summary),
+                                            fontFamily = Archivo,
+                                            fontSize = 10.5.sp,
+                                            color = MaterialTheme.colorScheme.error,
+                                            lineHeight = 14.sp,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = jellyfinAllowHttp,
+                                        onCheckedChange = { jellyfinAllowHttp = it },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Ochre,
+                                            checkedTrackColor = LeafPrimary,
+                                        ),
+                                    )
+                                }
+                            }
+
+                            SmbField(
+                                label = stringResource(R.string.jellyfin_username_label),
+                                value = jellyfinUsername,
+                                modifier = Modifier.focusRequester(jellyfinUsernameFocus),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { jellyfinPasswordFocus.requestFocus() }),
+                                onValueChange = {
+                                    jellyfinUsername = it
+                                    jellyfinStatusMessage = null
+                                },
+                            )
+
+                            SmbField(
+                                label = stringResource(R.string.jellyfin_password_label),
+                                value = jellyfinPassword,
+                                modifier = Modifier.focusRequester(jellyfinPasswordFocus),
+                                password = true,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { requestConnection() }),
+                                onValueChange = {
+                                    jellyfinPassword = it
+                                    jellyfinStatusMessage = null
+                                },
+                            )
+
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .padding(top = 4.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(if (canConnect || connecting) Ochre else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                                    .clickable(
+                                        role = Role.Button,
+                                        enabled = canConnect,
+                                    ) {
+                                        requestConnection()
+                                    }
+                                    .padding(vertical = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (connecting) {
+                                    CircularProgressIndicator(
+                                        color = Ink,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.size(8.dp))
+                                }
+                                Text(
+                                    if (connecting) stringResource(R.string.jellyfin_connecting) else stringResource(R.string.jellyfin_connect),
+                                    fontFamily = Anton,
+                                    fontSize = 14.sp,
+                                    letterSpacing = 0.5.sp,
+                                    color = Ink,
+                                )
+                            }
                         }
+
+
                     }
-
+                    if (repository != null) {
+                        ToggleRow(
+                            title = stringResource(R.string.compact_confirm_removal),
+                            subtitle = stringResource(R.string.compact_confirm_removal_body),
+                            checked = confirmDownloadRemoval,
+                            onCheckedChange = { confirmDownloadRemoval = it; settings.confirmDownloadRemoval = it },
+                        )
+                    }
+                }
+            }
+            SettingsDisclosure("smb", stringResource(R.string.settings_smb), smbStatusMessage ?: smbHost.ifBlank { stringResource(R.string.settings_smb_summary) }, error = smbValid == false) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     SmbField(
-                        label = stringResource(R.string.jellyfin_username_label),
-                        value = jellyfinUsername,
-                        onValueChange = {
-                            jellyfinUsername = it
-                            jellyfinStatusMessage = null
-                        },
+                        label = "Host / IP (e.g. 192.168.1.50)",
+                        value = smbHost,
+                        onValueChange = { smbHost = it; smbValid = null; smbStatusMessage = null },
                     )
-
                     SmbField(
-                        label = stringResource(R.string.jellyfin_password_label),
-                        value = jellyfinPassword,
+                        label = "Share (e.g. comics or media/comics)",
+                        value = smbShare,
+                        onValueChange = { smbShare = it; smbValid = null; smbStatusMessage = null },
+                    )
+                    SmbField(
+                        label = "Username (optional)",
+                        value = smbUsername,
+                        onValueChange = { smbUsername = it; smbValid = null; smbStatusMessage = null },
+                    )
+                    SmbField(
+                        label = "Password (optional)",
+                        value = smbPassword,
                         password = true,
-                        onValueChange = {
-                            jellyfinPassword = it
-                            jellyfinStatusMessage = null
-                        },
+                        onValueChange = { smbPassword = it; smbValid = null; smbStatusMessage = null },
                     )
 
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
                             .padding(top = 4.dp)
                             .clip(RoundedCornerShape(4.dp))
                             .background(Ochre)
-                            .clickable(
-                                role = Role.Button,
-                                enabled = !connecting && jellyfinUrl.isNotBlank() && jellyfinUsername.isNotBlank(),
-                            ) {
-                                if (isHttp && !jellyfinAllowHttp) {
-                                    showJellyfinHttpConfirmDialog = true
-                                } else {
-                                    connectToJellyfin(jellyfinAllowHttp)
+                            .clickable(enabled = !smbTesting) {
+                                settings.smbHost = smbHost
+                                settings.smbShare = smbShare
+                                settings.smbUsername = smbUsername
+                                settings.smbPassword = smbPassword
+                                smbTesting = true
+                                smbValid = null
+                                smbStatusMessage = "Testing connection…"
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        try { Result.success(SmbClient.testConnection(settings)) }
+                                        catch (error: CancellationException) { throw error }
+                                        catch (error: Exception) { Result.failure(error) }
+                                    }
+                                    smbTesting = false
+                                    res.onSuccess {
+                                        smbValid = true
+                                        smbStatusMessage = "✓ Connection valid — saved"
+                                    }.onFailure { err ->
+                                        smbValid = false
+                                        smbStatusMessage = "✕ ${SmbErrors.message(err)}"
+                                    }
                                 }
                             }
                             .padding(vertical = 12.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (connecting) {
+                        if (smbTesting) {
                             CircularProgressIndicator(
                                 color = Ink,
                                 strokeWidth = 2.dp,
@@ -895,39 +901,130 @@ fun MenuScreen(
                             Spacer(Modifier.size(8.dp))
                         }
                         Text(
-                            if (connecting) stringResource(R.string.jellyfin_connecting) else stringResource(R.string.jellyfin_connect),
+                            if (smbTesting) "TESTING…" else "SAVE & TEST CONNECTION",
                             fontFamily = Anton,
                             fontSize = 14.sp,
                             letterSpacing = 0.5.sp,
                             color = Ink,
                         )
                     }
-                }
 
-                (jellyfinStatusMessage ?: if (onboardingFailure) stringResource(R.string.onboarding_connection_error) else null)?.let { status ->
-                    Text(
-                        status,
-                        fontFamily = Archivo,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = if (status.startsWith("✓")) Ochre else MaterialTheme.colorScheme.error,
-                    )
+                    smbStatusMessage?.let { status ->
+                        Text(
+                            status,
+                            fontFamily = Archivo,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = when (smbValid) {
+                                true -> Ochre
+                                false -> Crimson
+                                null -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
                 }
             }
-
-            Spacer(Modifier.size(32.dp))
-
-            if (repository != null) {
-                // ---- Backup & Restore ----------------------------------------------------
-                ToggleRow(
-                title = stringResource(R.string.compact_confirm_removal),
-                subtitle = stringResource(R.string.compact_confirm_removal_body),
-                checked = confirmDownloadRemoval,
-                onCheckedChange = { confirmDownloadRemoval = it; settings.confirmDownloadRemoval = it },
-            )
             Spacer(Modifier.size(24.dp))
-            SectionLabel("BACKUP & RESTORE")
-                Spacer(Modifier.size(10.dp))
+            SettingsDisclosure("appearance", stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_summary)) {
+                AppearanceChoice(
+                    title = "App theme",
+                    options = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
+                    selected = themeMode,
+                    onSelect = onSetThemeMode,
+                )
+                Spacer(Modifier.size(12.dp))
+                if (themeMode != ThemeMode.LIGHT) {
+                    ToggleRow(
+                        title = "AMOLED Black",
+                        subtitle = "Use a true-black background when the app is in dark mode.",
+                        checked = amoledTheme,
+                        onCheckedChange = onSetAmoledTheme,
+                    )
+                    Spacer(Modifier.size(12.dp))
+                }
+                AppearanceChoice(
+                    title = "App icon",
+                    options = listOf(LauncherIcon.LIGHT to "Light", LauncherIcon.DARK to "Dark"),
+                    selected = launcherIcon,
+                    onSelect = { icon ->
+                        runCatching { onSetLauncherIcon(icon) }.onFailure {
+                            Toast.makeText(context, "Could not change app icon. Please try again.", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+                Text(
+                    "Your launcher controls themed icons and may take a moment to refresh the illustration.",
+                    fontFamily = Archivo,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            SettingsDisclosure("library", stringResource(R.string.settings_library_display), stringResource(R.string.settings_library_summary)) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "Grid Columns",
+                        fontFamily = Archivo,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        "Choose how many comic covers appear per row on the library screen.",
+                        fontFamily = Archivo,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        var selectedColumns by remember { mutableIntStateOf(settings.libraryColumns) }
+                        listOf(2, 3, 4, 6).forEach { count ->
+                            val isSelected = selectedColumns == count
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(if (isSelected) Ochre else Color.Transparent)
+                                    .clickable {
+                                        settings.libraryColumns = count
+                                        selectedColumns = count
+                                    }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "$count COL",
+                                    fontFamily = Archivo,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (isSelected) Ink else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text(stringResource(R.string.library_appearance), style = MaterialTheme.typography.titleMedium)
+                    net.digitalbc.leafreader.ui.library.LibraryAppearanceControls(settings)
+                }
+            }
+            if (repository != null) {
+            SettingsDisclosure("backup", stringResource(R.string.settings_backup), stringResource(R.string.settings_backup_summary)) {
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -989,107 +1086,16 @@ fun MenuScreen(
                         }
                     }
                 }
-                Spacer(Modifier.size(32.dp))
             }
-
-            // ---- About ---------------------------------------------------------------
-            SectionLabel("ABOUT")
-            Spacer(Modifier.size(16.dp))
-            LeafWordmark()
-            Spacer(Modifier.size(12.dp))
-            OchreBadge("VERSION $version")
-            Spacer(Modifier.size(14.dp))
-            Text(
-                "A comic reader for Android",
-                fontFamily = Archivo,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.size(14.dp))
-            Text(
-                "Leaf is an offline comic reader with whole-page reading, interactive 3D page curl, optional SMB and Jellyfin sources, and multi-format support.",
-                fontFamily = Archivo,
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.size(14.dp))
-            Text(
-                "Source: github.com/bclark/leaf-reader",
-                fontFamily = Archivo,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.clickable(onClick = openSource).padding(top = 2.dp),
-            )
-            Spacer(Modifier.size(8.dp))
-            Text(
-                "Forked with appreciation from Chika by Chakra.",
-                fontFamily = Archivo,
-                fontWeight = FontWeight.Medium,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.size(4.dp))
-            Text(
-                "Upstream: github.com/batunii/chika",
-                fontFamily = Archivo,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.clickable(onClick = openUpstream).padding(top = 2.dp),
-            )
-
-            Spacer(Modifier.size(14.dp))
-            Text(
-                "Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Leaf.",
-                fontFamily = Archivo,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.peppercarrot.com/"))) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text("Read Pepper&Carrot", fontFamily = Archivo)
             }
-            TextButton(
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.davidrevoy.com/"))) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text("David Revoy’s website", fontFamily = Archivo)
-            }
-            TextButton(
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://creativecommons.org/licenses/by/4.0/"))) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text("CC BY 4.0 license", fontFamily = Archivo)
-            }
-
-            Spacer(Modifier.size(18.dp))
-            LinkRow(stringResource(R.string.privacy_policy)) {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL)))
-            }
-            Spacer(Modifier.size(8.dp))
-            LinkRow("Open-source licenses & notices.") {
-                showLicensesDialog = true
-            }
-
-            Spacer(Modifier.size(24.dp))
-
-            if (booleanResource(R.bool.enable_external_tips)) {
-                // ---- Support Leaf --------------------------------------------------------
-                SectionLabel(stringResource(R.string.support_leaf_title))
-                Spacer(Modifier.size(10.dp))
+            SettingsDisclosure("support", stringResource(R.string.settings_support), stringResource(R.string.settings_support_summary)) {
                 Text(
-                    stringResource(R.string.support_leaf_description),
+                    "Support the upstream creator of Chika:",
                     fontFamily = Archivo,
                     fontWeight = FontWeight.Medium,
                     fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.size(12.dp))
                 Row(
@@ -1097,83 +1103,116 @@ fun MenuScreen(
                         .fillMaxWidth()
                         .comicShadow(offset = 4.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(Crimson)
-                        .clickable(
-                            onClickLabel = stringResource(R.string.support_leaf_kofi_cd),
-                            onClick = { openKofi() },
-                        )
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .border(1.5.dp, Ochre, RoundedCornerShape(4.dp))
+                        .clickable(onClick = openUpstream)
                         .padding(vertical = 14.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.Favorite, contentDescription = null, tint = Cream, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(10.dp))
                     Text(
-                        stringResource(R.string.support_leaf_kofi_button).uppercase(),
+                        "SUPPORT ORIGINAL PROJECT",
                         fontFamily = Anton,
                         fontSize = 15.sp,
                         letterSpacing = 0.5.sp,
-                        color = Cream,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Spacer(Modifier.size(6.dp))
                 Text(
-                    "ko-fi.com/bryanclark",
+                    "github.com/batunii/chika",
                     fontFamily = Archivo,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier
-                        .clickable(
-                            onClickLabel = stringResource(R.string.support_leaf_kofi_cd),
-                            onClick = { openKofi() },
-                        )
-                        .padding(top = 2.dp),
+                    modifier = Modifier.clickable(onClick = openUpstream).padding(top = 2.dp),
                 )
-                Spacer(Modifier.size(24.dp))
             }
-
-            // ---- Support Upstream ----------------------------------------------------
-            Text(
-                "Support the upstream creator of Chika:",
-                fontFamily = Archivo,
-                fontWeight = FontWeight.Medium,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.size(12.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .comicShadow(offset = 4.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(1.5.dp, Ochre, RoundedCornerShape(4.dp))
-                    .clickable(onClick = openUpstream)
-                    .padding(vertical = 14.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Default.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(10.dp))
+            SettingsDisclosure("about", stringResource(R.string.settings_about), stringResource(R.string.settings_about_summary)) {
+                LeafWordmark()
+                Spacer(Modifier.size(12.dp))
+                OchreBadge("VERSION $version")
+                Spacer(Modifier.size(14.dp))
                 Text(
-                    "SUPPORT ORIGINAL PROJECT",
-                    fontFamily = Anton,
-                    fontSize = 15.sp,
-                    letterSpacing = 0.5.sp,
+                    "A comic reader for Android",
+                    fontFamily = Archivo,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                Spacer(Modifier.size(14.dp))
+                Text(
+                    "Leaf is an offline comic reader with whole-page reading, interactive 3D page curl, optional SMB and Jellyfin sources, and multi-format support.",
+                    fontFamily = Archivo,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.size(14.dp))
+                Text(
+                    "Source: github.com/bclark/leaf-reader",
+                    fontFamily = Archivo,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.clickable(onClick = openSource).padding(top = 2.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    "Forked with appreciation from Chika by Chakra.",
+                    fontFamily = Archivo,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.size(4.dp))
+                Text(
+                    "Upstream: github.com/batunii/chika",
+                    fontFamily = Archivo,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable(onClick = openUpstream).padding(top = 2.dp),
+                )
+
+                Spacer(Modifier.size(14.dp))
+                Text(
+                    "Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Leaf.",
+                    fontFamily = Archivo,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.peppercarrot.com/"))) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("Read Pepper&Carrot", fontFamily = Archivo)
+                }
+                TextButton(
+                    onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.davidrevoy.com/"))) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("David Revoy’s website", fontFamily = Archivo)
+                }
+                TextButton(
+                    onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://creativecommons.org/licenses/by/4.0/"))) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("CC BY 4.0 license", fontFamily = Archivo)
+                }
+
+                Spacer(Modifier.size(18.dp))
+                LinkRow(stringResource(R.string.privacy_policy)) {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL)))
+                }
+                Spacer(Modifier.size(8.dp))
+                LinkRow("Open-source licenses & notices.") {
+                    showLicensesDialog = true
+                }
             }
-            Spacer(Modifier.size(6.dp))
-            Text(
-                "github.com/batunii/chika",
-                fontFamily = Archivo,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.clickable(onClick = openUpstream).padding(top = 2.dp),
-            )
         }
     }
 
@@ -1408,6 +1447,39 @@ fun MenuScreen(
 }
 
 @Composable
+private fun SettingsDisclosure(
+    key: String,
+    title: String,
+    summary: String,
+    forceOpen: Boolean = false,
+    error: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var expanded by rememberSaveable(key) { mutableStateOf(forceOpen) }
+    LaunchedEffect(forceOpen) { if (forceOpen) expanded = true }
+    val expandedLabel = stringResource(if (expanded) R.string.jellyfin_detail_expanded else R.string.jellyfin_detail_collapsed)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("settings.$key")
+            .semantics { stateDescription = expandedLabel }
+            .clickable(role = Role.Button) { expanded = !expanded }
+            .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(summary, style = MaterialTheme.typography.bodySmall,
+                    color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.ExpandMore, null, Modifier.rotate(if (expanded) 180f else 0f))
+        }
+        AnimatedVisibility(expanded) {
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        }
+        androidx.compose.material3.HorizontalDivider()
+    }
+}
+
+@Composable
 private fun <T> AppearanceChoice(
     title: String,
     options: List<Pair<T, String>>,
@@ -1458,10 +1530,15 @@ private fun SmbField(
     value: String,
     password: Boolean = false,
     onValueChange: (String) -> Unit,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+    modifier: Modifier = Modifier,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         label = { Text(label, fontFamily = Archivo, fontSize = 11.sp) },
         singleLine = true,
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
@@ -1474,19 +1551,7 @@ private fun SmbField(
             unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
             cursorColor = MaterialTheme.colorScheme.tertiary,
         ),
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        fontFamily = Archivo,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 9.sp,
-        letterSpacing = 2.5.sp,
-        color = MaterialTheme.colorScheme.tertiary,
+        modifier = modifier.fillMaxWidth(),
     )
 }
 
