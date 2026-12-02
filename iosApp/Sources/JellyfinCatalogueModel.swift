@@ -341,11 +341,51 @@ final class JellyfinCatalogueModel: ObservableObject {
 
     func groups(_ entries: [JellyfinBook]) -> [Group] {
         guard let scope, let libraryID else { return [] }
+        return Self.groupBooks(entries, connection: scope, libraryID: libraryID, folders: folders)
+    }
+
+    func shelfEntry(_ book: JellyfinBook) -> JellyfinShelfEntry {
+        JellyfinShelfEntry(book: book.withoutServerPath, libraryID: libraryID ?? "",
+            folderName: book.parentId.flatMap { folders[$0] })
+    }
+
+    /// Both Browse and the saved shelf use explicit series, verified run folders, metadata,
+    /// then a numbered-title fallback. A year in the title remains part of the run identity.
+    static func groupBooks(_ entries: [JellyfinBook], connection: JellyfinConnection,
+                           libraryID: String, folders: [String: String]) -> [Group] {
         let lookup = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return JellyfinSeries.shared.groupsWithFolders(server: scope.serverID, user: scope.userID, library: libraryID,
-            entries: entries.map(\.catalogueEntry), folders: folders).map {
-                Group(id: $0.key, name: $0.name, books: $0.entries.compactMap { lookup[$0.item.id] })
+        var result: [Group] = []
+        for group in JellyfinSeries.shared.groupsWithFolders(server: connection.serverID, user: connection.userID,
+            library: libraryID, entries: entries.map(\.catalogueEntry), folders: folders) {
+            let books = group.entries.compactMap { lookup[$0.item.id] }
+            if !group.key.hasPrefix("unsorted:") {
+                result.append(Group(id: group.key, name: group.name, books: books))
+                continue
             }
+            let inferred = Dictionary(grouping: books) { book in
+                numberedTitle(book.name).map { "title:" + $0.name.lowercased() } ?? "issue:" + book.id
+            }
+            for (key, values) in inferred {
+                let sorted = values.sorted {
+                    let left = $0.indexNumber ?? numberedTitle($0.name)?.issue ?? .infinity
+                    let right = $1.indexNumber ?? numberedTitle($1.name)?.issue ?? .infinity
+                    return left == right ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : left < right
+                }
+                guard let first = sorted.first else { continue }
+                result.append(Group(id: group.key + ":" + key,
+                    name: numberedTitle(first.name)?.name ?? first.name, books: sorted))
+            }
+        }
+        return result.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private static let numberedIssue = try! NSRegularExpression(pattern: #"^(.+?)\s+#(\d+(?:\.\d+)?)(?=$|[\s.(])"#)
+    private static func numberedTitle(_ title: String) -> (name: String, issue: Double)? {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let match = numberedIssue.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)),
+              let name = Range(match.range(at: 1), in: title), let number = Range(match.range(at: 2), in: title),
+              let issue = Double(title[number]), issue.isFinite else { return nil }
+        return (String(title[name]), issue)
     }
 
     private func validate(_ token: UUID, _ connection: JellyfinConnection, _ browser: JellyfinBrowserModel) throws {
@@ -366,4 +406,12 @@ final class JellyfinCatalogueModel: ObservableObject {
             message = (error as? LocalizedError)?.errorDescription ?? JellyfinError.response.localizedDescription
         }
     }
+}
+
+/// A sanitized, account-scoped shelf snapshot. Membership is independent of downloads/progress.
+struct JellyfinShelfEntry: Codable, Identifiable {
+    let book: JellyfinBook
+    let libraryID: String
+    let folderName: String?
+    var id: String { book.id }
 }

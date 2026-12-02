@@ -8,6 +8,7 @@ final class FirstLaunchOnboarding: ObservableObject {
     static let key = "leaf.firstLaunch.v1"
     @Published private(set) var step: Step
     private let defaults: UserDefaults
+    private var replaying = false
 
     init(defaults: UserDefaults = .standard, directory: URL? = nil) {
         self.defaults = defaults
@@ -53,18 +54,22 @@ final class FirstLaunchOnboarding: ObservableObject {
         }
     }
 
+    /// Replay in memory so an existing library and its completed launch marker are preserved.
+    func restart() { replaying = true; step = .welcome }
+
     func showJellyfin() { if !isComplete { save(.jellyfin) } }
     func showWelcome() { if !isComplete { save(.welcome) } }
 
     /// Only explicit skip or a confirmed import/connection calls this method.
     func finish() {
         guard !isComplete else { return }
+        replaying = false
         defaults.set(true, forKey: "leaf.jellyfin.onboardingChosen")
         save(.complete)
     }
 
     private func save(_ step: Step) {
-        defaults.set(step.rawValue, forKey: Self.key)
+        if !replaying { defaults.set(step.rawValue, forKey: Self.key) }
         self.step = step
     }
 }

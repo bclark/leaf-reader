@@ -45,6 +45,14 @@ public enum ComicMetadataStore {
         return base
     }
 
+    /// Reader identity uses the same structured/filename metadata as the library, without opening the archive.
+    static func readerTitle(for url: URL) -> String {
+        let metadata = get(url)
+        return ComicMetadataParser.shared.readerTitle(filename: url.lastPathComponent,
+            series: metadata?.series, issueNumber: metadata?.issueNumber.map { String($0) },
+            preserveSeries: metadata?.userModified == true)
+    }
+
     public static func get(_ url: URL) -> ComicMetadataRecord? {
         let filename = url.lastPathComponent
         lock.lock()
