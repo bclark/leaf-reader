@@ -38,6 +38,7 @@ struct FirstLaunchOnboardingView: View {
     }
 
     private func card(jellyfin: Bool) -> some View {
+        GeometryReader { geometry in
         ScrollView {
             VStack(spacing: 0) {
                 HStack {
@@ -124,7 +125,9 @@ struct FirstLaunchOnboardingView: View {
             .frame(maxWidth: 460)
             .padding(24)
             .frame(maxWidth: .infinity)
+            .frame(minHeight: geometry.size.height)
         }
         .background(settings.ground.ignoresSafeArea())
+        }
     }
 }

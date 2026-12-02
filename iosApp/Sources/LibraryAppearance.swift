@@ -92,7 +92,7 @@ struct LibraryReadingIndicator: View {
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(Leaf.ink).padding(6)
                         .background(Leaf.ochre, in: Circle()).padding(6)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 case .progress(let fraction):
                     GeometryReader { geometry in
                         Rectangle().fill(Leaf.ochre)

@@ -63,4 +63,18 @@ class CatalogueProjectionTest {
             view = JellyfinCatalogueView.LISTS, unreadOnly = true, entries = listOf(collection)), emptySet()).entries)
     }
 
+    @Test fun browseAndShelfInferTheSameNumberedSeriesAndKeepRunsSeparate() {
+        val rows = listOf("Example (2024) #10", "Example (2024) #2", "Example (2025) #1", "Standalone")
+            .mapIndexed { index, title -> JellyfinCatalogueEntry(
+                JellyfinItem("$index", title, false, container = "cbz"), "Book", false) }
+        val browse = CatalogueProjector().prepare(CatalogueState(accountScope = "account",
+            library = JellyfinView("books", "Comics", "books"),
+            view = JellyfinCatalogueView.SERIES, entries = rows + rows.first()), emptySet()).seriesGroups
+        val shelf = curatedShelfSeries(rows)
+        assertEquals(shelf.map { it.name to it.entries.map { entry -> entry.item.id } },
+            browse.map { it.name to it.entries.map { entry -> entry.item.id } })
+        assertEquals(listOf("1", "0"), browse.first { it.name == "Example (2024)" }.entries.map { it.item.id })
+        assertEquals(3, browse.size)
+    }
+
 }

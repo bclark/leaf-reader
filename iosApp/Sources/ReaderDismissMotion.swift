@@ -8,6 +8,7 @@ final class ReaderDismissMotion: ObservableObject {
     @Published private(set) var offset: CGSize = .zero
     @Published private(set) var committed = false
     private(set) var intent: Intent = .undecided
+    var reduceMotion = false
     private var eligible = false
     private var engaged = false
     private var origin: CGSize = .zero
@@ -64,6 +65,7 @@ final class ReaderDismissMotion: ObservableObject {
             return
         }
         committed = true
+        if reduceMotion { dismiss(); return }
         let slope = min(max(velocity.height > 0 ? velocity.width / velocity.height
                            : offset.width / max(offset.height, 1), -2), 2)
         let target = CGSize(width: offset.width + slope * height * 1.3,
@@ -73,6 +75,7 @@ final class ReaderDismissMotion: ObservableObject {
 
     private func springBack() {
         guard offset != .zero else { return }
+        if reduceMotion { offset = .zero; return }
         animate(to: .zero, duration: 0.55, spring: true, completion: {})
     }
 

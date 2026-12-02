@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -27,7 +28,13 @@ class OnboardingQaActivity : ComponentActivity() {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 ComicReaderTheme(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
                     amoled = intent.getBooleanExtra("amoled", false)) {
-                    FirstLaunchScreen(FirstLaunchUi(if (optional) FirstLaunchState.OPTIONAL_JELLYFIN else FirstLaunchState.WELCOME,
+                    if (intent.getBooleanExtra("interactive", false)) {
+                        androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            net.digitalbc.leafreader.ui.onboarding.FirstLaunchHost(application as net.digitalbc.leafreader.ComicReaderApp) { showSetup ->
+                                net.digitalbc.leafreader.ui.nav.AppNavHost(onShowSetup = showSetup)
+                            }
+                        }
+                    } else FirstLaunchScreen(FirstLaunchUi(if (optional) FirstLaunchState.OPTIONAL_JELLYFIN else FirstLaunchState.WELCOME,
                         busy = false), 0f, {}, {}, {}, {}, {}, {})
                 }
             }

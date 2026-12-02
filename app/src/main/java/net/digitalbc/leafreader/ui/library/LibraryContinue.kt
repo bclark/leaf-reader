@@ -47,14 +47,15 @@ internal fun LibraryContinue(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (wide) Text(stringResource(R.string.library_continue_reading).uppercase(Locale.getDefault()), fontFamily = Anton,
                 color = MaterialTheme.colorScheme.tertiary, fontSize = 20.sp)
+            val singleWide = wide && candidates.size == 1
             val cards: @Composable RowScope.() -> Unit = {
                 candidates.take(if (wide) 5 else 1).forEach { candidate ->
                     ContinueCard(candidate, busyKey == candidate.key, progress, wide,
-                        if (wide) Modifier.width(340.dp) else Modifier.fillMaxWidth(),
-                        { onContinue(candidate) }, onCancel, loadCover)
+                        if (wide && !singleWide) Modifier.width(340.dp) else Modifier.fillMaxWidth(),
+                        { onContinue(candidate) }, onCancel, loadCover, compact = singleWide)
                 }
             }
-            Row(if (wide) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
+            Row(if (wide && !singleWide) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(16.dp), content = cards)
         }
     }
@@ -63,7 +64,7 @@ internal fun LibraryContinue(
 @Composable
 private fun ContinueCard(candidate: ContinueReading, busy: Boolean, progress: Float?, wide: Boolean,
     modifier: Modifier, onContinue: () -> Unit, onCancel: () -> Unit,
-    loadCover: suspend (JellyfinItem, Int) -> Bitmap?) {
+    loadCover: suspend (JellyfinItem, Int) -> Bitmap?, compact: Boolean = false) {
     val largeType = LocalConfiguration.current.fontScale > 1.3f
     val cover = rememberCover(candidate.local?.coverPath)
     val remote by produceState<Bitmap?>(null, candidate.key, candidate.remote?.item?.imageTag) {
@@ -78,20 +79,15 @@ private fun ContinueCard(candidate: ContinueReading, busy: Boolean, progress: Fl
     Surface(cardModifier, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))) {
         val image: @Composable () -> Unit = {
-            Box(Modifier.size(if (wide) 76.dp else 92.dp, if (wide) 108.dp else 131.dp)
+            Box(Modifier.size(if (compact && !largeType) 52.dp else if (wide) 76.dp else 92.dp,
+                if (compact && !largeType) 74.dp else if (wide) 108.dp else 131.dp)
                 .clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 val bitmap = cover ?: remote?.asImageBitmap()
                 if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else GeneratedCover(candidate.title, columns = 4)
             }
         }
-        val text: @Composable ColumnScope.() -> Unit = {
-            if (!wide) Text(stringResource(R.string.library_continue_reading).uppercase(Locale.getDefault()), fontFamily = Anton,
-                color = MaterialTheme.colorScheme.tertiary, fontSize = 14.sp)
-            Text(candidate.title, fontFamily = Anton, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface,
-                maxLines = if (largeType) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
-            Text(pageLabel, fontFamily = Archivo, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            candidate.fraction?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().height(4.dp), color = MaterialTheme.colorScheme.tertiary, trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)) }
+        val action: @Composable () -> Unit = {
             if (busy) {
                 if (progress == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 else LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
@@ -105,7 +101,28 @@ private fun ContinueCard(candidate: ContinueReading, busy: Boolean, progress: Fl
                 }
             }
         }
-        if (largeType) Column(contentsModifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val text: @Composable ColumnScope.() -> Unit = {
+            if (!wide) Text(stringResource(R.string.library_continue_reading).uppercase(Locale.getDefault()), fontFamily = Anton,
+                color = MaterialTheme.colorScheme.tertiary, fontSize = 14.sp)
+            Text(candidate.title, fontFamily = Anton, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface,
+                maxLines = if (largeType) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+            Text(pageLabel, fontFamily = Archivo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            candidate.fraction?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().height(4.dp), color = MaterialTheme.colorScheme.tertiary, trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)) }
+            action()
+        }
+        if (compact && !largeType) Row(contentsModifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            image()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(candidate.title, fontFamily = Anton, fontSize = 20.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(pageLabel, fontFamily = Archivo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                candidate.fraction?.let { LinearProgressIndicator(progress = { it },
+                    modifier = Modifier.fillMaxWidth().height(4.dp), color = MaterialTheme.colorScheme.tertiary,
+                    trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)) }
+            }
+            Column(Modifier.width(140.dp)) { action() }
+        } else if (largeType) Column(contentsModifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             image(); Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = text)
         } else Row(contentsModifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             image(); Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), content = text)

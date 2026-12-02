@@ -62,6 +62,23 @@ class FirstLaunchViewModelTest {
             { retained }, { auth }, { calls++; calls.toLong() }, outcomes, io, connector)
             .also { vm -> owners += ViewModelStore().apply { put("onboarding", vm) } }
     }
+    @Test fun replayPreservesCompletedMarkerAndExistingLibrary() {
+        val vm = model(existing = true)
+        retained = setOf(3L, 8L)
+        auth = true
+        vm.restart()
+        assertEquals(FirstLaunchState.WELCOME, vm.state.value.destination)
+        vm.optionalJellyfin()
+        assertEquals(FirstLaunchState.OPTIONAL_JELLYFIN, vm.state.value.destination)
+        assertEquals("COMPLETE", preferences.getString("state", null))
+        assertEquals(FirstLaunchState.COMPLETE, model(existing = true).state.value.destination)
+        vm.skip()
+        assertEquals(FirstLaunchState.COMPLETE, vm.state.value.destination)
+        assertEquals(setOf(3L, 8L), retained)
+        assertTrue(auth)
+        assertEquals(0, calls)
+    }
+
     private fun pick(vm: FirstLaunchViewModel) {
         vm.chooseFiles(); assertTrue(vm.claimPicker()); vm.filesSelected(listOf(Uri.parse("content://fixture/one")))
     }

@@ -71,16 +71,50 @@ open class LibraryQaActivity : ComponentActivity() {
             }, resources.displayMetrics)
         }
         val scenario = intent.getStringExtra("scenario") ?: "mixed"
-        check(scenario in setOf("mixed", "started", "completed", "empty", "conflict", "download", "benchmark", "metadata"))
+        check(scenario in setOf("mixed", "started", "completed", "empty", "conflict", "download", "benchmark", "metadata", "detail", "settings", "reader", "saved-series"))
         val app = application as ComicReaderApp
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) { seed(app, scenario) }
+            if (scenario !in setOf("detail", "settings")) withContext(Dispatchers.IO) { seed(app, scenario) }
+            if (scenario == "saved-series") withContext(Dispatchers.IO) {
+                app.settings.jellyfinServerUrl = "http://127.0.0.1:9"
+                app.settings.jellyfinAllowInsecureHttp = true
+                app.settings.jellyfinServerId = "qa-server"
+                app.settings.jellyfinUserId = "qa-user"
+                app.settings.jellyfinUsername = "QA"
+                app.libraryRepository.jellyfinCredentialStore.saveAuth(JellyfinAuth("qa-token", "qa-user", "qa-server", "QA"))
+                app.settings.onlyAddedJellyfin = true
+                app.settings.removeFromJellyfinShelf(app.settings.jellyfinShelfKey, app.settings.jellyfinShelf().map { it.item.id }.toSet())
+                (1..3).forEach { number ->
+                    app.settings.toggleJellyfinShelf(JellyfinCatalogueEntry(
+                        JellyfinItem("series-$number", "QA Saved Series #$number", false, container = "cbz", seriesName = "QA Saved Series"),
+                        "Book", number != 1))
+                }
+                val local = app.database.comicDao().getAll().first { it.isCompleted }
+                app.database.remoteComicLinkDao().insert(RemoteComicLinkEntity(comicId = local.id, serverId = "qa-server", userId = "qa-user", itemId = "series-1"))
+            }
+            val readerId = if (scenario == "reader") withContext(Dispatchers.IO) { app.database.comicDao().getAll().first().id } else 0L
             setContent {
-                    ComicReaderTheme(mode = if (intent.getBooleanExtra("dark", false)) ThemeMode.DARK else ThemeMode.LIGHT, amoled = intent.getBooleanExtra("amoled", false)) {
+                    ComicReaderTheme(
+                        mode = if (scenario == "settings") app.themeMode.collectAsState().value
+                            else if (intent.getBooleanExtra("dark", false)) ThemeMode.DARK else ThemeMode.LIGHT,
+                        amoled = if (scenario == "settings") app.amoledTheme.collectAsState().value
+                            else intent.getBooleanExtra("amoled", false)) {
                         Surface(Modifier.fillMaxSize()) {
                             when (scenario) {
                                 "conflict" -> ConflictFixture()
                                 "download" -> DownloadFixture(app)
+                                "detail" -> DetailFixture()
+                                "reader" -> {
+                                    val vm: net.digitalbc.leafreader.ui.reader.ReaderViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+                                        factory = net.digitalbc.leafreader.ui.reader.ReaderViewModel.factory(app, readerId))
+                                    net.digitalbc.leafreader.ui.reader.ReaderScreen(vm, pageSlideEnabled = true,
+                                        fitMode = app.pageFitMode.collectAsState().value, onSetFitMode = app::setPageFitMode,
+                                        portraitSpread = app.portraitSpread.collectAsState().value, onTogglePortraitSpread = { app.setPortraitSpread(!app.portraitSpread.value) },
+                                        landscapeSpread = app.landscapeSpread.collectAsState().value, onToggleLandscapeSpread = { app.setLandscapeSpread(!app.landscapeSpread.value) },
+                                        onBack = { finish() })
+                                }
+                                "settings" -> net.digitalbc.leafreader.ui.menu.AppMenuScreen(app = app,
+                                    openJellyfinSetup = intent.getBooleanExtra("jellyfin", false), onBack = { finish() })
                                 else -> AppNavHost()
                             }
                         }
@@ -99,6 +133,32 @@ open class LibraryQaActivity : ComponentActivity() {
                 .put("maximumBytes", coverBitmapCache.maxSize()).put("bitmapGroups", JSONObject(groups))
                 .put("syntheticDatasetImages", 60).toString())
         }
+    }
+
+    @Composable private fun DetailFixture() {
+        var result by remember { mutableStateOf<String?>(null) }
+        var inShelf by remember { mutableStateOf(true) }
+        val identity = JellyfinItemIdentity("qa-server", "qa-user", "qa-detail")
+        val item = JellyfinItem("qa-detail", "QA Story #2", false, container = "cbz",
+            seriesName = "QA Story", productionYear = 2026)
+        val people = listOf(JellyfinPerson("QA Writer", "Author"), JellyfinPerson("QA Penciller", "Penciller"),
+            JellyfinPerson("QA Letterer", "Letterer"), JellyfinPerson("QA Colorist", "Colorist")) +
+            (1..23).map { JellyfinPerson("QA Cover Artist %02d".format(it), "CoverArtist") }
+        val downloaded = intent.getBooleanExtra("downloaded", false)
+        val local = if (downloaded) ComicEntity(id = 42, title = item.name, filePath = "/qa.cbz",
+            coverPath = null, format = "cbz", pageCount = 20, lastPage = 4, lastSlot = 2,
+            dateAdded = 0, lastOpened = 1, source = "jellyfin") else null
+        if (result != null) Text(result!!)
+        else JellyfinDetailScreen(
+            state = JellyfinDetailState(item, identity, loading = false,
+                details = JellyfinItemDetails(identity, item, overview = "A synthetic comic for detail layout checks.",
+                    people = people, genres = listOf("Adventure", "Mystery"), indexNumber = 2), localComic = local),
+            onRead = { result = "QA Read selected" }, importing = false, importProgress = null,
+            importDetail = null, onBack = { finish() }, onRetry = {}, onDownload = { result = "QA Download selected" },
+            onCancel = {}, cover = { comic, modifier -> net.digitalbc.leafreader.ui.library.JellyfinCover(comic, modifier) }, onCreator = { result = "QA Creator selected: " + it.name },
+            onSync = if (downloaded) ({ result = "QA Sync selected" }) else null,
+            onRemoveDownload = if (downloaded) ({ result = "QA Remove download selected" }) else null,
+            inShelf = inShelf, onToggleShelf = { inShelf = !inShelf })
     }
 
     @Composable private fun ConflictFixture() {
@@ -178,7 +238,7 @@ open class LibraryQaActivity : ComponentActivity() {
                     }
                 }
                 val missing = scenario == "mixed" && index == 8
-                val completed = scenario == "download" || scenario == "completed" || (scenario == "mixed" && index % 3 == 2)
+                val completed = scenario == "download" || scenario == "completed" || (scenario == "saved-series" && index == 0) || (scenario == "mixed" && index % 3 == 2)
                 val page = when { scenario == "download" -> 4; completed -> 9; scenario == "started" -> 2; scenario == "mixed" && index % 3 == 1 -> 2; else -> 0 }
                 val id = if (scenario == "metadata") app.libraryRepository.importComic(android.net.Uri.fromFile(archive)).getOrThrow()
                     else db.comicDao().insert(ComicEntity(title = "QA issue ${index + 1}",

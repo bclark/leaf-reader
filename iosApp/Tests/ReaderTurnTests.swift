@@ -527,6 +527,46 @@ final class ReaderTurnTests: XCTestCase {
         XCTAssertEqual(centerPixel[3], 255, "Rendered curl frame must have opaque alpha")
     }
 
+    func testMixedSizeCurlRevealsIncomingPageOnlyOnTurnedSide() throws {
+        let queue = try XCTUnwrap(PageCurlRenderer.shared.commandQueue)
+        let target = try XCTUnwrap(makeOffscreenTargetTexture(width: 400, height: 600))
+        let viewport = CGSize(width: 200, height: 300) // 2x drawable, like iPad.
+        let portrait = makeTestImage(width: 120, height: 280, color: .red)
+        let wide = makeTestImage(width: 200, height: 100, color: .green)
+        let portraitDraw = PageDraw(left: 40, top: 10, scaledWidth: 120, scaledHeight: 280)
+        let wideDraw = PageDraw(left: 0, top: 100, scaledWidth: 200, scaledHeight: 100)
+        let black = MTLClearColorMake(0, 0, 0, 1)
+
+        func pixel(_ x: Int, _ y: Int) -> [UInt8] {
+            var bgra = [UInt8](repeating: 0, count: 4)
+            target.getBytes(&bgra, bytesPerRow: 4, from: MTLRegionMake2D(x * 2, y * 2, 1, 1), mipmapLevel: 0)
+            return bgra
+        }
+
+        for (top, topDraw, bottom, bottomDraw, leftX, rightX, y, channel) in [
+            (portrait, portraitDraw, wide, wideDraw, 20, 180, 150, 1),
+            (wide, wideDraw, portrait, portraitDraw, 60, 140, 50, 2)
+        ] {
+            for peelRight in [true, false] {
+                let hiddenX = peelRight ? leftX : rightX
+                let revealedX = peelRight ? rightX : leftX
+                for progress in [CGFloat(0), 0.55, 1] {
+                    PageCurlRenderer.shared.renderSinglePageCurl(
+                        targetTexture: target, viewportSize: viewport,
+                        topImage: top, bottomImage: bottom, draw: topDraw, bottomDraw: bottomDraw,
+                        progress: progress, isPeelingFromRight: peelRight, clearColor: black
+                    )
+                    let fence = try XCTUnwrap(queue.makeCommandBuffer())
+                    fence.commit()
+                    fence.waitUntilCompleted()
+                    XCTAssertEqual(fence.status, .completed)
+                    XCTAssertEqual(pixel(hiddenX, y)[channel], progress == 1 ? 255 : 0)
+                    XCTAssertEqual(pixel(revealedX, y)[channel], progress == 0 ? 0 : 255)
+                }
+            }
+        }
+    }
+
     func testMetalSpreadCurlRenderingAcrossProgressAndDirections() {
         guard PageCurlRenderer.shared.isAvailable,
               let targetTex = makeOffscreenTargetTexture(width: 844, height: 390) else {

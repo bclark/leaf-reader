@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct MenuView: View {
     @ObservedObject var jellyfin: JellyfinBrowserModel
     @ObservedObject var catalogue: JellyfinCatalogueModel
+    var showSetup: (() -> Void)? = nil
     @EnvironmentObject private var settings: LeafSettings
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
@@ -68,7 +69,7 @@ struct MenuView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Back")
-                        OchreBadge(text: "MENU")
+                        Text("Settings").leafControlFont(22, weight: 800).foregroundColor(Leaf.cream)
                         Spacer()
                     }
                     .padding(.horizontal, 20)
@@ -78,393 +79,23 @@ struct MenuView: View {
                 .background(Leaf.leafPrimary.ignoresSafeArea(edges: .top))
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Spacer().frame(height: 24)
-
-                        // ---- Theme -------------------------------------------------------
-                        SectionLabel("APPEARANCE")
-                        Spacer().frame(height: 10)
-                        VStack(alignment: .leading, spacing: 16) {
-                            Picker("App Theme", selection: $settings.theme) {
-                                ForEach(AppTheme.allCases) { mode in
-                                    Text(mode.title).tag(mode)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            if settings.theme != .light {
-                                ToggleRow(
-                                    title: "AMOLED Black",
-                                    subtitle: "Use true black when the app is in dark mode.",
-                                    isOn: $settings.amoled
-                                )
-                            }
-                            AppIconPicker()
+                    VStack(alignment: .leading, spacing: 24) {
+                        tipAction
+                        readingSettings
+                        connectionSettings
+                        if let showSetup {
+                            SettingsNavigationRow("Show setup again", action: showSetup)
+                                .accessibilityIdentifier("settings.showSetup")
                         }
-
-                        Spacer().frame(height: 32)
-
-                        // ---- Reading -----------------------------------------------------
-                        SectionLabel("READING")
-                        Spacer().frame(height: 10)
-                        VStack(alignment: .leading, spacing: 16) {
-                            // Page Fit
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Page Fit")
-                                    .leafControlFont(14, weight: 700)
-                                    .foregroundColor(Leaf.text)
-                                Text(settings.pageFitMode == .fitWidth
-                                     ? String(localized: "Fit page to screen width for easier reading of small text and speech bubbles.")
-                                     : String(localized: "Fit the entire page on screen."))
-                                    .leafControlFont(12, weight: 400)
-                                    .foregroundColor(Leaf.secondaryText)
-
-                                LeafAdaptiveControls(spacing: 2, fillsWidth: true) {
-                                    Button {
-                                        settings.pageFitMode = .fitPage
-                                    } label: {
-                                        Text("FIT TO PAGE")
-                                            .leafControlFont(12, weight: 700)
-                                            .foregroundColor(settings.pageFitMode == .fitPage ? Leaf.ink : Leaf.secondaryText)
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .frame(minWidth: 44, minHeight: 44)
-                                            .contentShape(Rectangle())
-                                            .background(settings.pageFitMode == .fitPage ? Leaf.ochre : Color.clear)
-                                            .clipShape(RoundedCornerShape(cornerRadius: 3))
-                                    }
-                                    .buttonStyle(.plain)
-
-                                    Button {
-                                        settings.pageFitMode = .fitWidth
-                                    } label: {
-                                        Text("FIT TO WIDTH")
-                                            .leafControlFont(12, weight: 700)
-                                            .foregroundColor(settings.pageFitMode == .fitWidth ? Leaf.ink : Leaf.secondaryText)
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .frame(minWidth: 44, minHeight: 44)
-                                            .contentShape(Rectangle())
-                                            .background(settings.pageFitMode == .fitWidth ? Leaf.ochre : Color.clear)
-                                            .clipShape(RoundedCornerShape(cornerRadius: 3))
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                                .padding(2)
-                                .background(settings.ground)
-                                .clipShape(RoundedCornerShape(cornerRadius: 4))
-                                .padding(.top, 4)
-                            }
-
-                            // Portrait layout
-                            LayoutChoiceView(title: "Portrait layout", isSpread: $settings.portraitSpread)
-
-                            // Landscape layout
-                            LayoutChoiceView(title: "Landscape layout", isSpread: $settings.landscapeSpread)
-
-                            Text("The cover and wide pages stay single in either layout.")
-                                .leafControlFont(11, weight: 400)
-                                .foregroundColor(Leaf.secondaryText)
-                        }
-                        .padding(16)
-                        .background(settings.groundSoft)
-                        .clipShape(RoundedCornerShape(cornerRadius: 6))
-
-                        Spacer().frame(height: 32)
-
-                        SectionLabel("CONNECTIONS").padding(.bottom, 10)
-                        Button { showingJellyfinSettings = true } label: {
-                            Text("Jellyfin settings")
-                                .leafControlFont(14, weight: 700)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .foregroundColor(Leaf.goldText)
-                        if jellyfin.connection != nil {
-                            Menu {
-                                ForEach(catalogue.libraries) { item in
-                                    Button(item.name) {
-                                        Task { await catalogue.selectLibrary(item.id, browser: jellyfin) }
-                                    }
-                                }
-                            } label: {
-                                Text("Jellyfin libraries")
-                                    .leafControlFont(14, weight: 700)
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .foregroundColor(Leaf.goldText)
-                        }
-
-                        // ---- Library -----------------------------------------------------
-                        Button { showingSmbSettings = true } label: {
-                            Text("SMB Drive Settings")
-                                .leafControlFont(14, weight: 700)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .foregroundColor(Leaf.goldText)
-                        .padding(.bottom, 24)
-
-                        SectionLabel("LIBRARY")
-                        LibraryAppearanceControls()
-                            .padding(.vertical, 12)
-                        Spacer().frame(height: 10)
-                        Toggle("Default right-to-left reading", isOn: $defaultRTL)
-                            .leafControlFont(14, weight: 700)
-                            .frame(minHeight: 44)
-                            .onChange(of: defaultRTL) { ReadingPrefs.defaultRightToLeft = $0 }
-                            .padding(.bottom, 12)
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Grid Columns")
-                                .leafControlFont(14, weight: 700)
-                                .foregroundColor(Leaf.text)
-                            Text("Choose how many comic covers appear per row on the library screen.")
-                                .leafControlFont(12, weight: 400)
-                                .foregroundColor(Leaf.secondaryText)
-
-                            LeafAdaptiveControls(spacing: 2, fillsWidth: true) {
-                                ForEach([2, 3, 4, 6], id: \.self) { count in
-                                    let isSelected = settings.libraryColumns == count
-                                    Button {
-                                        settings.libraryColumns = count
-                                    } label: {
-                                        Text("\(count) COL")
-                                            .leafControlFont(12, weight: 700)
-                                            .foregroundColor(isSelected ? Leaf.ink : Leaf.secondaryText)
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .frame(minWidth: 44, minHeight: 44)
-                                            .contentShape(Rectangle())
-                                            .background(isSelected ? Leaf.ochre : Color.clear)
-                                            .clipShape(RoundedCornerShape(cornerRadius: 3))
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                            .padding(2)
-                            .background(settings.ground)
-                            .clipShape(RoundedCornerShape(cornerRadius: 4))
-                            .padding(.top, 4)
-                        }
-                        .padding(16)
-                        .background(settings.groundSoft)
-                        .clipShape(RoundedCornerShape(cornerRadius: 6))
-
-                        Spacer().frame(height: 32)
-
-                        // ---- Backup & Restore --------------------------------------------
-                        SectionLabel("BACKUP & RESTORE")
-                        Spacer().frame(height: 10)
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("Cross-Platform Backup")
-                                .leafControlFont(14, weight: 700)
-                                .foregroundColor(Leaf.text)
-                            Text("Export or restore your reading progress, metadata, custom reading lists, and app preferences. Backups are cross-platform compatible between iOS and Android.")
-                                .leafControlFont(12, weight: 400)
-                                .lineSpacing(3)
-                                .foregroundColor(Leaf.secondaryText)
-
-                            LeafAdaptiveControls(spacing: 12, fillsWidth: true) {
-                                Button {
-                                    startExport()
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "square.and.arrow.up")
-                                            .font(.system(size: 13, weight: .bold))
-                                        Text("EXPORT BACKUP")
-                                            .leafControlFont(12, weight: 700)
-                                    }
-                                    .foregroundColor(Leaf.ink)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 10)
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .contentShape(Rectangle())
-                                    .background(Leaf.ochre)
-                                    .clipShape(RoundedCornerShape(cornerRadius: 4))
-                                    .comicShadow(offset: 2, color: .black.opacity(0.5), corner: 4)
-                                }
-                                .buttonStyle(.plain)
-
-                                Button {
-                                    showingImporter = true
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "square.and.arrow.down")
-                                            .font(.system(size: 13, weight: .bold))
-                                        Text("RESTORE BACKUP")
-                                            .leafControlFont(12, weight: 700)
-                                    }
-                                    .foregroundColor(Leaf.text)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 10)
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .contentShape(Rectangle())
-                                    .background(settings.ground)
-                                    .clipShape(RoundedCornerShape(cornerRadius: 4))
-                                    .comicShadow(offset: 2, color: .black.opacity(0.5), corner: 4)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .padding(.top, 4)
-                        }
-                        .padding(16)
-                        .background(settings.groundSoft)
-                        .clipShape(RoundedCornerShape(cornerRadius: 6))
-
-                        Spacer().frame(height: 32)
-
-                        // ---- Support Leaf ------------------------------------------------
-                        SectionLabel("SUPPORT LEAF")
-                        Spacer().frame(height: 10)
-                        Text("Enjoying Leaf? You can leave an optional tip to support development. All features remain free.")
-                            .leafControlFont(12, weight: 500)
-                            .lineSpacing(4)
-                            .foregroundColor(Leaf.text)
-                        Spacer().frame(height: 12)
-                        Button {
-                            showingTips = true
-                        } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: "heart.fill")
-                                    .font(.system(size: 16))
-                                    .foregroundColor(Leaf.cream)
-                                Text("LEAVE A TIP")
-                                    .font(.custom("Anton-Regular", size: 15, relativeTo: .headline))
-                                    .tracking(0.5)
-                                    .foregroundColor(Leaf.cream)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(Leaf.crimson)
-                            .clipShape(RoundedCornerShape(cornerRadius: 4))
-                            .comicShadow(offset: 4, color: .black.opacity(0.6), corner: 4)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Leave a tip")
-                        .accessibilityHint("Choose an optional one-time purchase. All features remain free.")
-
-                        Spacer().frame(height: 24)
-
-                        // ---- About -------------------------------------------------------
-                        SectionLabel("ABOUT")
-                        Spacer().frame(height: 16)
-                        LeafWordmark(color: Leaf.text)
-                        Spacer().frame(height: 12)
-                        OchreBadge(text: "VERSION \(version)")
-                        Spacer().frame(height: 14)
-                        Text("A comic reader for iOS")
-                            .leafControlFont(14, weight: 600).foregroundColor(Leaf.text)
-                        Spacer().frame(height: 14)
-                        Text("Leaf is an offline comic reader with interactive page turns, reading lists, and support for CBZ, CBR, and PDF files.")
-                            .leafControlFont(13).lineSpacing(4).foregroundColor(Leaf.text)
-                        Spacer().frame(height: 14)
-                        Link(destination: Self.repoURL) {
-                            Text("Source and support (English): github.com/bclark/leaf-reader")
-                                .leafControlFont(11, weight: 600).foregroundColor(Leaf.goldText)
-                                .padding(.top, 2)
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        Spacer().frame(height: 10)
-                        Text("Forked with appreciation from Chika by Chakra.")
-                            .leafControlFont(12).foregroundColor(Leaf.secondaryText)
-                        Spacer().frame(height: 6)
-                        Link(destination: Self.upstreamURL) {
-                            Text("Upstream: github.com/batunii/chika")
-                                .leafControlFont(11, weight: 600).foregroundColor(Leaf.secondaryText)
-                                .padding(.top, 2)
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-
-                        Spacer().frame(height: 14)
-                        Text("Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Leaf.")
-                            .leafControlFont(12).foregroundColor(Leaf.secondaryText)
-                        Link(destination: URL(string: "https://www.peppercarrot.com/")!) {
-                            Text("Read Pepper&Carrot")
-                                .leafControlFont(12, weight: 600).foregroundColor(Leaf.goldText)
-                                .frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        Link(destination: URL(string: "https://www.davidrevoy.com/")!) {
-                            Text("David Revoy’s website")
-                                .leafControlFont(12, weight: 600).foregroundColor(Leaf.goldText)
-                                .frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        Link(destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!) {
-                            Text("CC BY 4.0 license")
-                                .leafControlFont(12, weight: 600).foregroundColor(Leaf.goldText)
-                                .frame(minHeight: 44).contentShape(Rectangle())
-                        }
-
-                        Spacer().frame(height: 18)
-                        Link(destination: Self.privacyURL) {
-                            HStack {
-                                Text("Privacy policy (English) — Leaf collects no data.")
-                                    .leafControlFont(12).foregroundColor(Leaf.text)
-                                Spacer()
-                                Image(systemName: "arrow.up.right")
-                                    .font(.system(size: 11, weight: .bold)).foregroundColor(Leaf.secondaryText)
-                            }
-                            .padding(12)
-                            .background(settings.groundSoft)
-                            .clipShape(RoundedCornerShape(cornerRadius: 4))
-                        }
-                        Spacer().frame(height: 8)
-                        Link(destination: Self.licensesURL) {
-                            HStack {
-                                Text("Open-source licenses & notices (English).")
-                                    .leafControlFont(12).foregroundColor(Leaf.text)
-                                Spacer()
-                                Image(systemName: "arrow.up.right")
-                                    .font(.system(size: 11, weight: .bold)).foregroundColor(Leaf.secondaryText)
-                            }
-                            .padding(12)
-                            .background(settings.groundSoft)
-                            .clipShape(RoundedCornerShape(cornerRadius: 4))
-                        }
-
-                        Spacer().frame(height: 24)
-
-                        // ---- Support Upstream --------------------------------------------
-                        Text("Support the upstream creator of Chika:")
-                            .leafControlFont(12, weight: 500)
-                            .lineSpacing(3)
-                            .foregroundColor(Leaf.secondaryText)
-                        Spacer().frame(height: 12)
-                        Link(destination: Self.upstreamURL) {
-                            HStack(spacing: 10) {
-                                Image(systemName: "heart.fill")
-                                    .font(.system(size: 16))
-                                    .foregroundColor(Leaf.goldText)
-                                Text("SUPPORT ORIGINAL PROJECT")
-                                    .font(.custom("Anton-Regular", size: 15, relativeTo: .headline))
-                                    .tracking(0.5)
-                                    .foregroundColor(Leaf.text)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(settings.groundSoft)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 4)
-                                    .stroke(Leaf.ochre, lineWidth: 1.5)
-                            )
-                            .clipShape(RoundedCornerShape(cornerRadius: 4))
-                            .comicShadow(offset: 4, color: .black.opacity(0.6), corner: 4)
-                        }
-                        Spacer().frame(height: 6)
-                        Link(destination: Self.upstreamURL) {
-                            Text("github.com/batunii/chika")
-                                .leafControlFont(11, weight: 600)
-                                .foregroundColor(Leaf.goldText)
-                        }
+                        appearanceSettings
+                        libraryDisplaySettings
+                        backupSettings
+                        supportSettings
+                        aboutSettings
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 28)
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .padding(24)
+                    .frame(maxWidth: .infinity)
                 }
             }
 
@@ -576,6 +207,377 @@ struct MenuView: View {
         }
     }
 
+    private var readingSettings: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Reading").leafControlFont(22, weight: 800).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 16) {
+                // Page Fit
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Page Fit")
+                        .leafControlFont(14, weight: 700)
+                        .foregroundColor(Leaf.text)
+                    Text(settings.pageFitMode == .fitWidth
+                         ? String(localized: "Fit page to screen width for easier reading of small text and speech bubbles.")
+                         : String(localized: "Fit the entire page on screen."))
+                        .leafControlFont(12, weight: 400)
+                        .foregroundColor(Leaf.secondaryText)
+
+                    LeafAdaptiveControls(spacing: 2, fillsWidth: true) {
+                        Button {
+                            settings.pageFitMode = .fitPage
+                        } label: {
+                            Text("FIT TO PAGE")
+                                .leafControlFont(12, weight: 700)
+                                .foregroundColor(settings.pageFitMode == .fitPage ? Leaf.ink : Leaf.secondaryText)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                                .background(settings.pageFitMode == .fitPage ? Leaf.ochre : Color.clear)
+                                .clipShape(RoundedCornerShape(cornerRadius: 3))
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            settings.pageFitMode = .fitWidth
+                        } label: {
+                            Text("FIT TO WIDTH")
+                                .leafControlFont(12, weight: 700)
+                                .foregroundColor(settings.pageFitMode == .fitWidth ? Leaf.ink : Leaf.secondaryText)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                                .background(settings.pageFitMode == .fitWidth ? Leaf.ochre : Color.clear)
+                                .clipShape(RoundedCornerShape(cornerRadius: 3))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(2)
+                    .background(settings.ground)
+                    .clipShape(RoundedCornerShape(cornerRadius: 4))
+                    .padding(.top, 4)
+                }
+
+                SettingsDisclosure("Page layouts", summary: "Portrait and landscape", identifier: "layouts") {
+                    // Portrait layout
+                    LayoutChoiceView(title: "Portrait layout", isSpread: $settings.portraitSpread)
+
+                    // Landscape layout
+                    LayoutChoiceView(title: "Landscape layout", isSpread: $settings.landscapeSpread)
+
+                    Text("The cover and wide pages stay single in either layout.")
+                        .leafControlFont(11, weight: 400)
+                        .foregroundColor(Leaf.secondaryText)
+                }
+            }
+            .padding(16)
+            .background(settings.groundSoft)
+            .clipShape(RoundedCornerShape(cornerRadius: 6))
+            Toggle("Default right-to-left reading", isOn: $defaultRTL)
+                .leafControlFont(14, weight: 700)
+                .frame(minHeight: 44)
+                .onChange(of: defaultRTL) { ReadingPrefs.defaultRightToLeft = $0 }
+        }
+    }
+
+    private var connectionSettings: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Connections").leafControlFont(22, weight: 800).accessibilityAddTraits(.isHeader)
+            SettingsNavigationRow("Jellyfin settings") { showingJellyfinSettings = true }
+            if let connection = jellyfin.connection {
+                SettingsDisclosure("Jellyfin library options", summary: "Visibility and library selection", identifier: "jellyfinLibrary") {
+                Picker("In Leaf’s Library", selection: Binding(
+                    get: { settings.onlyAddedJellyfin(connection) },
+                    set: { settings.setOnlyAddedJellyfin($0, connection: connection) })) {
+                    Text("All Jellyfin comics").tag(false)
+                    Text("Only comics added to Leaf").tag(true)
+                }
+                .pickerStyle(.menu).frame(minHeight: 44)
+                Menu {
+                    ForEach(catalogue.libraries) { item in
+                        Button(item.name) {
+                            Task { await catalogue.selectLibrary(item.id, browser: jellyfin) }
+                        }
+                    }
+                } label: {
+                    Text("Jellyfin libraries")
+                        .leafControlFont(14, weight: 700)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .foregroundColor(Leaf.goldText)
+                }
+            }
+            SettingsNavigationRow("SMB Drive Settings") { showingSmbSettings = true }
+        }
+    }
+
+    private var appearanceSettings: some View {
+        SettingsDisclosure("Appearance", summary: "Theme and app icon", identifier: "appearance") {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("App Theme").leafControlFont(14, weight: 700).foregroundStyle(Leaf.text)
+                    Picker("App Theme", selection: $settings.theme) {
+                        ForEach(AppTheme.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityLabel("App Theme")
+                    .accessibilityIdentifier("settings.theme")
+                }
+                if settings.theme != .light {
+                    ToggleRow(
+                        title: "AMOLED Black",
+                        subtitle: "Use true black when the app is in dark mode.",
+                        isOn: $settings.amoled
+                    )
+                }
+                AppIconPicker()
+            }
+        }
+    }
+
+    private var libraryDisplaySettings: some View {
+        SettingsDisclosure("Library display", summary: "Columns, captions and reading indicators", identifier: "library") {
+            LibraryAppearanceControls()
+                .padding(.vertical, 12)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Grid Columns")
+                    .leafControlFont(14, weight: 700)
+                    .foregroundColor(Leaf.text)
+                Text("Choose how many comic covers appear per row on the library screen.")
+                    .leafControlFont(12, weight: 400)
+                    .foregroundColor(Leaf.secondaryText)
+
+                LeafAdaptiveControls(spacing: 2, fillsWidth: true) {
+                    ForEach([2, 3, 4, 6], id: \.self) { count in
+                        let isSelected = settings.libraryColumns == count
+                        Button {
+                            settings.libraryColumns = count
+                        } label: {
+                            Text("\(count) COL")
+                                .leafControlFont(12, weight: 700)
+                                .foregroundColor(isSelected ? Leaf.ink : Leaf.secondaryText)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                                .background(isSelected ? Leaf.ochre : Color.clear)
+                                .clipShape(RoundedCornerShape(cornerRadius: 3))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(2)
+                .background(settings.ground)
+                .clipShape(RoundedCornerShape(cornerRadius: 4))
+                .padding(.top, 4)
+            }
+            .padding(16)
+            .background(settings.groundSoft)
+            .clipShape(RoundedCornerShape(cornerRadius: 6))
+        }
+    }
+
+    private var backupSettings: some View {
+        SettingsDisclosure("Backup & restore", summary: "Export or restore progress, lists and preferences", identifier: "backup") {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Cross-Platform Backup")
+                    .leafControlFont(14, weight: 700)
+                    .foregroundColor(Leaf.text)
+                Text("Export or restore your reading progress, metadata, custom reading lists, and app preferences. Backups are cross-platform compatible between iOS and Android.")
+                    .leafControlFont(12, weight: 400)
+                    .lineSpacing(3)
+                    .foregroundColor(Leaf.secondaryText)
+
+                LeafAdaptiveControls(spacing: 12, fillsWidth: true) {
+                    Button {
+                        startExport()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 13, weight: .bold))
+                            Text("EXPORT BACKUP")
+                                .leafControlFont(12, weight: 700)
+                        }
+                        .foregroundColor(Leaf.ink)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                        .background(Leaf.ochre)
+                        .clipShape(RoundedCornerShape(cornerRadius: 4))
+                        .comicShadow(offset: 2, color: .black.opacity(0.5), corner: 4)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        showingImporter = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.and.arrow.down")
+                                .font(.system(size: 13, weight: .bold))
+                            Text("RESTORE BACKUP")
+                                .leafControlFont(12, weight: 700)
+                        }
+                        .foregroundColor(Leaf.text)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                        .background(settings.ground)
+                        .clipShape(RoundedCornerShape(cornerRadius: 4))
+                        .comicShadow(offset: 2, color: .black.opacity(0.5), corner: 4)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, 4)
+            }
+            .padding(16)
+            .background(settings.groundSoft)
+            .clipShape(RoundedCornerShape(cornerRadius: 6))
+        }
+    }
+
+    private var tipAction: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Enjoying Leaf? You can leave an optional tip to support development. All features remain free.")
+                .leafControlFont(12, weight: 500)
+                .lineSpacing(4)
+                .foregroundColor(Leaf.text)
+            Button {
+                showingTips = true
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(Leaf.cream)
+                    Text("LEAVE A TIP")
+                        .font(.custom("Anton-Regular", size: 15, relativeTo: .headline))
+                        .tracking(0.5)
+                        .foregroundColor(Leaf.cream)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Leaf.crimson)
+                .clipShape(RoundedCornerShape(cornerRadius: 4))
+                .comicShadow(offset: 4, color: .black.opacity(0.6), corner: 4)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Leave a tip")
+            .accessibilityHint("Choose an optional one-time purchase. All features remain free.")
+        }
+    }
+
+    private var supportSettings: some View {
+        SettingsDisclosure("Support", summary: "The original project", identifier: "support") {
+            Text("Support the upstream creator of Chika:")
+                .leafControlFont(12, weight: 500)
+                .lineSpacing(3)
+                .foregroundColor(Leaf.secondaryText)
+            Link(destination: Self.upstreamURL) {
+                HStack(spacing: 10) {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(Leaf.goldText)
+                    Text("SUPPORT ORIGINAL PROJECT")
+                        .font(.custom("Anton-Regular", size: 15, relativeTo: .headline))
+                        .tracking(0.5)
+                        .foregroundColor(Leaf.text)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(settings.groundSoft)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(Leaf.ochre, lineWidth: 1.5)
+                )
+                .clipShape(RoundedCornerShape(cornerRadius: 4))
+                .comicShadow(offset: 4, color: .black.opacity(0.6), corner: 4)
+            }
+            Link(destination: Self.upstreamURL) {
+                Text("github.com/batunii/chika")
+                    .leafControlFont(11, weight: 600)
+                    .foregroundColor(Leaf.goldText)
+            }
+        }
+    }
+
+    private var aboutSettings: some View {
+        SettingsDisclosure("About", summary: "Version, privacy and open-source notices", identifier: "about") {
+            LeafWordmark(color: Leaf.text)
+            OchreBadge(text: "VERSION \(version)")
+            Text("A comic reader for iOS")
+                .leafControlFont(14, weight: 600).foregroundColor(Leaf.text)
+            Text("Leaf is an offline comic reader with interactive page turns, reading lists, and support for CBZ, CBR, and PDF files.")
+                .leafControlFont(13).lineSpacing(4).foregroundColor(Leaf.text)
+            Link(destination: Self.repoURL) {
+                Text("Source and support (English): github.com/bclark/leaf-reader")
+                    .leafControlFont(11, weight: 600).foregroundColor(Leaf.goldText)
+                    .padding(.top, 2)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            Text("Forked with appreciation from Chika by Chakra.")
+                .leafControlFont(12).foregroundColor(Leaf.secondaryText)
+            Link(destination: Self.upstreamURL) {
+                Text("Upstream: github.com/batunii/chika")
+                    .leafControlFont(11, weight: 600).foregroundColor(Leaf.secondaryText)
+                    .padding(.top, 2)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            Text("Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Leaf.")
+                .leafControlFont(12).foregroundColor(Leaf.secondaryText)
+            Link(destination: URL(string: "https://www.peppercarrot.com/")!) {
+                Text("Read Pepper&Carrot")
+                    .leafControlFont(12, weight: 600).foregroundColor(Leaf.goldText)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            Link(destination: URL(string: "https://www.davidrevoy.com/")!) {
+                Text("David Revoy’s website")
+                    .leafControlFont(12, weight: 600).foregroundColor(Leaf.goldText)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            Link(destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!) {
+                Text("CC BY 4.0 license")
+                    .leafControlFont(12, weight: 600).foregroundColor(Leaf.goldText)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            Link(destination: Self.privacyURL) {
+                HStack {
+                    Text("Privacy policy (English) — Leaf collects no data.")
+                        .leafControlFont(12).foregroundColor(Leaf.text)
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 11, weight: .bold)).foregroundColor(Leaf.secondaryText)
+                }
+                .padding(12)
+                .background(settings.groundSoft)
+                .clipShape(RoundedCornerShape(cornerRadius: 4))
+            }
+            Link(destination: Self.licensesURL) {
+                HStack {
+                    Text("Open-source licenses & notices (English).")
+                        .leafControlFont(12).foregroundColor(Leaf.text)
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 11, weight: .bold)).foregroundColor(Leaf.secondaryText)
+                }
+                .padding(12)
+                .background(settings.groundSoft)
+                .clipShape(RoundedCornerShape(cornerRadius: 4))
+            }
+        }
+    }
+
     private func startExport() {
         let json = BackupManager.exportToJson(
             comics: library.comics,
@@ -597,6 +599,65 @@ struct MenuView: View {
                 }
             }
         }
+    }
+}
+
+/// Native disclosure rows keep secondary settings accessible without crowding reading setup.
+private struct SettingsDisclosure<Content: View>: View {
+    let title: LocalizedStringKey
+    let summary: LocalizedStringKey
+    let identifier: String
+    @ViewBuilder let content: Content
+    @State private var expanded = false
+
+    init(_ title: LocalizedStringKey, summary: LocalizedStringKey, identifier: String,
+         @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.summary = summary
+        self.identifier = identifier
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            DisclosureGroup(isExpanded: $expanded) {
+                VStack(alignment: .leading, spacing: 16) { content }.padding(.top, 12)
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).leafControlFont(18, weight: 700).foregroundStyle(Leaf.text)
+                    Text(summary).leafControlFont(12).foregroundStyle(Leaf.secondaryText)
+                }
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .padding(.vertical, 4)
+                .accessibilityIdentifier("settings." + identifier)
+            }
+            .tint(Leaf.goldText)
+            Divider()
+        }
+    }
+}
+
+private struct SettingsNavigationRow: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(title).leafControlFont(16, weight: 700)
+                Spacer(minLength: 16)
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Leaf.goldText)
     }
 }
 

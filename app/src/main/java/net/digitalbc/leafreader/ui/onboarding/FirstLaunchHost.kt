@@ -19,7 +19,7 @@ import net.digitalbc.leafreader.ui.library.rememberComicFilePicker
 import net.digitalbc.leafreader.ui.menu.AppMenuScreen
 
 @Composable
-internal fun FirstLaunchHost(app: ComicReaderApp, library: @Composable () -> Unit) {
+internal fun FirstLaunchHost(app: ComicReaderApp, library: @Composable (onShowSetup: () -> Unit) -> Unit) {
     val imports: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(app))
     val model: FirstLaunchViewModel = viewModel(factory = viewModelFactory {
         initializer {
@@ -50,7 +50,7 @@ internal fun FirstLaunchHost(app: ComicReaderApp, library: @Composable () -> Uni
         state.destination == null -> androidx.compose.foundation.layout.Box(
             androidx.compose.ui.Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center,
         ) { androidx.compose.material3.CircularProgressIndicator() }
-        state.destination == FirstLaunchState.COMPLETE -> library()
+        state.destination == FirstLaunchState.COMPLETE -> library(model::restart)
         state.showSetup -> {
             val setupId = state.setupId
             val connecting by model.connecting.collectAsState()

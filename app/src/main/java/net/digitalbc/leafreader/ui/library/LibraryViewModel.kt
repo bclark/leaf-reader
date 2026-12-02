@@ -17,6 +17,7 @@ import net.digitalbc.leafreader.data.smb.SmbClient
 import net.digitalbc.leafreader.data.smb.SmbErrors
 import net.digitalbc.leafreader.data.smb.SmbImportPhase
 import net.digitalbc.leafreader.data.smb.SmbImportProgress
+import net.digitalbc.leafreader.data.jellyfin.JellyfinCatalogueEntry
 import net.digitalbc.leafreader.data.jellyfin.JellyfinBreadcrumb
 import net.digitalbc.leafreader.data.jellyfin.JellyfinBrowserLogic
 import net.digitalbc.leafreader.data.jellyfin.JellyfinBrowserState
@@ -94,6 +95,7 @@ data class JellyfinDetailState(
     val checkingLocal: Boolean = false,
     val localCopyFailure: Boolean = false,
     val readyComicId: Long? = null,
+    val catalogueEntry: JellyfinCatalogueEntry? = null,
 )
 
 /** One local picker batch. Only retained repository successes appear in [importedComicIds]. */
@@ -418,7 +420,9 @@ class LibraryViewModel(
 
     suspend fun readableContinueComic(id: Long): ComicEntity? = repository.getReadableComic(id)
 
-    fun openJellyfinDetail(item: JellyfinItem) {
+    fun openJellyfinDetail(item: JellyfinItem) = openJellyfinDetail(item, null)
+
+    fun openJellyfinDetail(item: JellyfinItem, catalogueEntry: JellyfinCatalogueEntry?) {
         if (item.isFolder) return
         jellyfinDetailJob?.cancel()
         jellyfinLocalJob?.cancel()
@@ -428,7 +432,7 @@ class LibraryViewModel(
         val auth = jellyfinAuth()
         val identity = auth?.let { JellyfinItemIdentity(it.serverId, it.userId, item.id) }
         _jellyfinDetail.value = JellyfinDetailState(
-            item, identity, loading = identity != null,
+            item, identity, loading = identity != null, catalogueEntry = catalogueEntry,
             failure = if (identity == null) JellyfinFailureKind.AUTHENTICATION else null,
         )
         if (identity == null) return
@@ -486,7 +490,7 @@ class LibraryViewModel(
                 failure = JellyfinFailureKind.AUTHENTICATION)
             return
         }
-        openJellyfinDetail(state.item)
+        openJellyfinDetail(state.item, state.catalogueEntry)
     }
 
     fun refreshJellyfinLocalCopy(openWhenReady: Boolean = false) {
@@ -1090,6 +1094,26 @@ class LibraryViewModel(
                 ListMember(row, local[row.comicId], snapshot)
             }
         }
+
+    internal val jellyfinShelfChanges get() = settings.jellyfinShelfChanges
+
+    internal fun canManageDetailShelf(state: JellyfinDetailState): Boolean =
+        settings.hasJellyfinConfig && detailConnectionScope == jellyfinConnectionScope() &&
+            state.identity != null && state.identity == captureRemoteIdentity(state.item) && state.item.isImportable
+
+    internal fun isDetailOnShelf(state: JellyfinDetailState): Boolean =
+        canManageDetailShelf(state) && settings.jellyfinShelf().any { it.item.id == state.item.id }
+
+    internal fun toggleDetailShelf(state: JellyfinDetailState) {
+        if (_jellyfinDetail.value?.identity != state.identity || !canManageDetailShelf(state)) return
+        val details = state.details
+        // Keep the catalogue's verified folder and series identity when adding from detail.
+        val entry = state.catalogueEntry ?: settings.jellyfinShelf().firstOrNull { it.item.id == state.item.id }
+            ?: JellyfinCatalogueEntry(details?.item ?: state.item, "Book", (details?.item ?: state.item).played,
+                volumeNumber = details?.parentIndexNumber, issueNumber = details?.indexNumber?.toDouble(),
+                people = details?.people.orEmpty())
+        settings.toggleJellyfinShelf(entry)
+    }
 
     fun captureRemoteIdentity(item: JellyfinItem): JellyfinItemIdentity? =
         jellyfinAuth()?.let { JellyfinItemIdentity(it.serverId, it.userId, item.id) }

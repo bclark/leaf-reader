@@ -55,6 +55,8 @@ internal fun LazyGridScope.mainCatalogueGrid(
     onToggleSelection: (JellyfinCatalogueEntry) -> Unit = {},
     connectionNoticeShown: Boolean = false,
     onClearSearch: () -> Unit = {},
+    shelfIds: Set<String> = emptySet(),
+    onToggleShelf: ((JellyfinCatalogueEntry) -> Unit)? = null,
 ) {
     if (state.library == null || state.libraries.size > 1) {
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -130,6 +132,8 @@ internal fun LazyGridScope.mainCatalogueGrid(
                     isEditMode = selecting && !collection,
                     isSelected = entry.item.id in selectedIds,
                     remoteDownloaded = entry.item.id in downloadedIds,
+                    inShelf = entry.item.id in shelfIds,
+                    onToggleShelf = onToggleShelf?.takeIf { !collection }?.let { toggle -> ({ toggle(entry) }) },
                     onClick = {
                         if (collection) onCollection(entry.item)
                         else if (selecting) onToggleSelection(entry) else onItem(entry.item)

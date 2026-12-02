@@ -713,3 +713,73 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
     }
 
 }
+
+final class SetupRefinementUITests: XCTestCase {
+    private func launch(large: Bool = false) throws -> XCUIApplication {
+        guard ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Leaf Setup QA") == true else {
+            throw XCTSkip("Requires task-owned setup simulator")
+        }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-leaf.firstLaunch.v1", "complete", "-leaf.appTheme", "dark", "-AppleLanguages", "(en)"]
+        if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        app.launch()
+        XCTAssertTrue(app.buttons["MENU"].waitForExistence(timeout: 15))
+        app.buttons["MENU"].tap()
+        app.buttons["Settings and more"].tap()
+        let replay = app.buttons["settings.showSetup"]
+        for _ in 0..<8 { if replay.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(replay.isHittable); replay.tap()
+        XCTAssertTrue(app.staticTexts["onboarding.welcomeTitle"].waitForExistence(timeout: 8))
+        return app
+    }
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+    func testReplayValidationKeyboardAndFailedSignInRetry() throws {
+        let app = try launch()
+        capture(app, "setup-centered-welcome")
+        app.buttons["onboarding.useJellyfin"].tap()
+        app.buttons["onboarding.connect"].tap()
+        let server = app.textFields["Server URL"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["Allow unencrypted local HTTP"].exists)
+        XCTAssertFalse(app.buttons["Sign in"].isEnabled)
+        capture(app, "setup-https-form")
+        server.tap(); server.typeText("http://127.0.0.1:9\n")
+        // Return advances to the next field; type through the keyboard without tapping it.
+        app.typeText("fixture\n")
+        app.typeText("fixture")
+        XCTAssertEqual(app.textFields["Username"].value as? String, "fixture")
+        let http = app.switches["Allow unencrypted local HTTP"]
+        XCTAssertTrue(http.exists)
+        XCTAssertFalse(app.buttons["Sign in"].isEnabled)
+        http.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: app.buttons["Sign in"])
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        app.secureTextFields["Password"].tap()
+        app.secureTextFields["Password"].typeText("\n")
+        let retry = app.buttons["Retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 15)); retry.tap()
+        XCTAssertTrue(retry.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Could not reach Jellyfin. Check the address, connection, certificate, and local-network permission."].waitForExistence(timeout: 15))
+        capture(app, "setup-retry-error")
+        app.navigationBars.buttons["Done"].tap()
+        app.buttons["onboarding.withoutJellyfin"].tap()
+        XCTAssertTrue(app.buttons["MENU"].waitForExistence(timeout: 5))
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.buttons["MENU"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["onboarding.welcomeTitle"].exists)
+    }
+    func testLargeTextReplayRemainsScrollable() throws {
+        let app = try launch(large: true)
+        let optional = app.buttons["onboarding.useJellyfin"]
+        for _ in 0..<8 { if optional.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(optional.isHittable)
+        capture(app, "setup-large-text")
+        optional.tap()
+        let skip = app.buttons["onboarding.withoutJellyfin"]
+        for _ in 0..<8 { if skip.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(skip.isHittable); skip.tap()
+    }
+}

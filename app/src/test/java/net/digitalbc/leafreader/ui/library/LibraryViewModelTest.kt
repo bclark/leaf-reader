@@ -109,6 +109,35 @@ class LibraryViewModelTest {
         settings.jellyfinUserId = "user"
     }
 
+    @Test fun detailShelfTogglePreservesCatalogueIdentityAndRejectsAccountChanges() {
+        configureJellyfin()
+        val auth = JellyfinAuth(accessToken = "synthetic", userId = "user", serverId = "server", username = "fixture")
+        val entry = net.digitalbc.leafreader.data.jellyfin.JellyfinCatalogueEntry(
+            JellyfinItem("comic", "Example #2", false, container = "cbz", parentId = "run"),
+            "Book", false, seriesId = "explicit-run", issueNumber = 2.0,
+            folder = net.digitalbc.leafreader.data.jellyfin.JellyfinFolderIdentity("run", "Example", "books"))
+        val vm = LibraryViewModel(repository, settings, defaultDispatcher = testDispatcher,
+            jellyfinAuth = { auth }, loadLocalJellyfinComic = { Result.success(null) },
+            loadJellyfinDetails = { Result.success(JellyfinItemDetails(it, entry.item)) })
+        stores += ViewModelStore().apply { put("detail-shelf", vm) }
+        settings.removeFromJellyfinShelf(settings.jellyfinShelfKey, settings.jellyfinShelf().map { it.item.id }.toSet())
+        vm.openJellyfinDetail(entry.item, entry)
+        val detail = vm.jellyfinDetail.value!!
+        vm.toggleDetailShelf(detail)
+        assertEquals(entry, settings.jellyfinShelf().single())
+        assertTrue(vm.isDetailOnShelf(detail))
+        vm.toggleDetailShelf(detail)
+        assertTrue(settings.jellyfinShelf().isEmpty())
+        vm.toggleDetailShelf(detail)
+        assertEquals(entry, settings.jellyfinShelf().single())
+        settings.jellyfinServerUrl = "https://another.example.test"
+        assertFalse(vm.canManageDetailShelf(detail))
+        vm.toggleDetailShelf(detail)
+        assertTrue(settings.jellyfinShelf().isEmpty())
+        settings.jellyfinServerUrl = "https://example.test"
+        assertEquals(entry, settings.jellyfinShelf().single())
+    }
+
     @Test fun recentlyAddedRestoresPreviousFilterUnlessAnotherViewIsChosen() {
         viewModel.unreadOnly.value = true
         viewModel.setLibraryFilter(LibraryFilter.READING_LISTS)
