@@ -71,6 +71,60 @@ final class LeafSettings: ObservableObject {
         didSet { defaults.set(libraryShowReadingIndicators, forKey: "leaf.libraryShowReadingIndicators") }
     }
 
+    @Published private(set) var jellyfinShelfRevision = 0
+
+    private func shelfKey(_ connection: JellyfinConnection) -> String {
+        "leaf.jellyfin.shelf." + [connection.baseURL.absoluteString, connection.serverID, connection.userID]
+            .map { "\($0.count):\($0)" }.joined()
+    }
+
+    func onlyAddedJellyfin(_ connection: JellyfinConnection?) -> Bool {
+        guard let connection else { return false }
+        return defaults.bool(forKey: shelfKey(connection) + ".onlyAdded")
+    }
+
+    func setOnlyAddedJellyfin(_ value: Bool, connection: JellyfinConnection) {
+        defaults.set(value, forKey: shelfKey(connection) + ".onlyAdded")
+        jellyfinShelfRevision += 1
+    }
+
+    func jellyfinShelf(_ connection: JellyfinConnection?) -> [JellyfinShelfEntry] {
+        guard let connection, let data = defaults.data(forKey: shelfKey(connection)),
+              let entries = try? JSONDecoder().decode([JellyfinShelfEntry].self, from: data) else { return [] }
+        return entries
+    }
+
+    func toggleJellyfinShelf(_ entry: JellyfinShelfEntry, connection: JellyfinConnection) {
+        guard entry.book.supported else { return }
+        var entries = jellyfinShelf(connection)
+        if entries.contains(where: { $0.id == entry.id }) { entries.removeAll { $0.id == entry.id } }
+        else { entries.append(JellyfinShelfEntry(book: entry.book.withoutServerPath,
+            libraryID: entry.libraryID, folderName: entry.folderName)) }
+        saveJellyfinShelf(entries, connection: connection)
+    }
+
+    func removeJellyfinShelf(_ ids: Set<String>, connection: JellyfinConnection) {
+        saveJellyfinShelf(jellyfinShelf(connection).filter { !ids.contains($0.id) }, connection: connection)
+    }
+
+    private func saveJellyfinShelf(_ entries: [JellyfinShelfEntry], connection: JellyfinConnection) {
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        defaults.set(data, forKey: shelfKey(connection))
+        jellyfinShelfRevision += 1
+    }
+
+    @MainActor func jellyfinShelfGroups(_ connection: JellyfinConnection?, entries: [JellyfinShelfEntry]? = nil) -> [JellyfinCatalogueModel.Group] {
+        guard let connection else { return [] }
+        return Dictionary(grouping: entries ?? jellyfinShelf(connection), by: \.libraryID).flatMap { libraryID, entries in
+            let folders = Dictionary(entries.compactMap { entry -> (String, String)? in
+                guard let id = entry.book.parentId, id != libraryID, let name = entry.folderName else { return nil }
+                return (id, name)
+            }, uniquingKeysWith: { first, _ in first })
+            return JellyfinCatalogueModel.groupBooks(entries.map(\.book), connection: connection,
+                libraryID: libraryID, folders: folders)
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         libraryShowTitles = defaults.object(forKey: "leaf.libraryShowTitles") as? Bool ?? true

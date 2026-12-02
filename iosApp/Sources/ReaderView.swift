@@ -51,6 +51,7 @@ struct ReaderView: View {
     private static let ioQueue = DispatchQueue(label: "leaf.reader.io", qos: .userInitiated)
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @State private var viewportSize: CGSize = .zero
@@ -77,6 +78,8 @@ struct ReaderView: View {
     @State private var rightToLeft = false
     @State private var showChrome = false
     @State private var loadToken = 0
+    @State private var pendingTurnPage: Int?
+    @State private var readerTitle = ""
     @State private var widePages: Set<Int> = []
     @State private var sizesKnownThrough = 0
 
@@ -91,7 +94,7 @@ struct ReaderView: View {
     @State private var scrubbing = false
 
     private var title: String {
-        activeLink?.title ?? ComicMetadataStore.displayFilename(for: comicURL)
+        activeLink?.title ?? readerTitle
     }
     private var isReady: Bool { if case .ready = state { return true }; return false }
 
@@ -137,7 +140,7 @@ struct ReaderView: View {
 
     var body: some View {
         ZStack {
-            settings.ground.ignoresSafeArea()
+            Leaf.ink.ignoresSafeArea()
             switch state {
             case .loading:
                 if let openingCover, !hasReloaded {
@@ -148,14 +151,14 @@ struct ReaderView: View {
                 } else {
                     VStack(spacing: 16) {
                         ProgressView().tint(Leaf.ochre)
-                        if readsExternalFile { Button("Back") { dismiss() }.frame(minHeight: 44) }
                     }
                 }
             case .failed(let message):
                 VStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle").foregroundColor(Leaf.ochre)
-                    Text(message).font(.archivo(14)).foregroundColor(Leaf.text)
+                    Text(message).leafControlFont(14).foregroundColor(Leaf.cream)
                         .multilineTextAlignment(.center)
+                    if linkedFile == nil { Button("Retry") { load() }.frame(minHeight: 44) }
                     if linkedFile != nil {
                         if resolvingLink { ProgressView().tint(Leaf.ochre) }
                         HStack(spacing: 16) {
@@ -164,7 +167,6 @@ struct ReaderView: View {
                         }
                         .disabled(resolvingLink)
                     }
-                    if readsExternalFile { Button("Back") { dismiss() }.frame(minHeight: 44) }
                 }
                 .padding()
             case .ready(let loader):
@@ -174,6 +176,34 @@ struct ReaderView: View {
                         .onChange(of: screen.size) { updateViewport($0, loader: loader) }
                 }
                 .ignoresSafeArea()
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if !isReady {
+                Button { dismiss() } label: {
+                    Label("Back", systemImage: "chevron.left")
+                        .leafControlFont(15, weight: 600).padding(.horizontal, 14)
+                        .frame(minHeight: 44).foregroundColor(Leaf.cream)
+                        .background(Leaf.leafPrimary).clipShape(Capsule())
+                }
+                .accessibilityLabel("Back").padding(12)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if !showChrome && isReady {
+                Button { setChromeVisible(true) } label: {
+                    Label("Controls", systemImage: "slider.horizontal.3")
+                        .leafControlFont(14, weight: 700)
+                        .padding(.horizontal, 14).frame(minHeight: 44)
+                        .foregroundColor(Leaf.cream).background(Leaf.leafPrimary)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain).padding(12)
+                .accessibilityIdentifier("ShowReaderControls")
+                .accessibilityLabel("Show reader controls")
+                .accessibilityAction(named: Text("Next page")) { turnPage(forward: true) }
+                .accessibilityAction(named: Text("Previous page")) { turnPage(forward: false) }
+                .accessibilityAction(named: Text("Close comic")) { dismiss() }
             }
         }
         .overlay(alignment: .top) {
@@ -187,8 +217,15 @@ struct ReaderView: View {
             }
         }
         .allowsHitTesting(!dismissal.committed)
-        .leafAppearance(settings.theme)
+        .preferredColorScheme(.dark)
         .navigationBarHidden(true)
+        .accessibilityAction(.escape) { dismiss() }
+        .onAppear { dismissal.reduceMotion = reduceMotion }
+        .onChange(of: reduceMotion) { value in
+            dismissal.reduceMotion = value
+            dismissal.reset()
+            curlAnimator.reset()
+        }
         .statusBarHidden(!showChrome)
         .task(id: covers.revisions(for: [comicURL])) { load() }
         .onChange(of: currentSpread?.isReady) { ready in
@@ -226,7 +263,9 @@ struct ReaderView: View {
     }
 
     private func load() {
+        readerTitle = ComicMetadataStore.readerTitle(for: comicURL)
         loadToken &+= 1
+        pendingTurnPage = nil
         currentSpread = nil; nextSpread = nil; prevSpread = nil
         widePages = []; sizesKnownThrough = 0
         curlAnimator.reset()
@@ -252,10 +291,18 @@ struct ReaderView: View {
                 }
             }
         } else {
-            do {
-                finishLoading(PageLoader(archive: try CbzArchive(url: comicURL)))
-            } catch {
-                state = .failed(String(localized: "Could not open archive: \(error.localizedDescription)"))
+            state = .loading
+            let token = loadToken
+            Self.ioQueue.async {
+                let result = Result { PageLoader(archive: try CbzArchive(url: comicURL)) }
+                DispatchQueue.main.async {
+                    guard token == loadToken else { return }
+                    switch result {
+                    case .success(let loader): finishLoading(loader)
+                    case .failure(let error):
+                        state = .failed(String(localized: "Could not open archive: \(error.localizedDescription)"))
+                    }
+                }
             }
         }
     }
@@ -300,22 +347,6 @@ struct ReaderView: View {
         if page != 0 { untouchedFirstRead = false }
         ReadingProgress.set(comicURL, page: savedPage, step: -1, total: pageCount, rtl: rightToLeft,
                             isEdit: !untouchedFirstRead)
-    }
-
-    private func syncLoadSpread(loader: PageLoader, spread: ReaderSpread?) -> DisplaySpread? {
-        guard let spread = spread else { return nil }
-        let first = Int(spread.first)
-        let second = spread.second != nil ? Int(spread.second!.int32Value) : nil
-        let img1 = loader.loadPage(first)
-        let img2 = second != nil ? loader.loadPage(second!) : nil
-        PageCurlRenderer.shared.prewarmTextures(for: [img1, img2])
-        return DisplaySpread(
-            firstPage: first,
-            secondPage: second,
-            firstImage: img1,
-            secondImage: img2,
-            isSpread: second != nil
-        )
     }
 
     private func loadSpreadImages(
@@ -372,6 +403,7 @@ struct ReaderView: View {
         persist()
 
         loadToken &+= 1
+        pendingTurnPage = nil
         let token = loadToken
 
         // Reuse preloaded next or prev if matching
@@ -584,9 +616,9 @@ struct ReaderView: View {
                 }
             }
         }
-        .scaleEffect(1 - CGFloat(ReaderDismissGesture.shared.progress(deltaY: Float(dismissal.offset.height), viewportHeight: Float(size.height))) * 0.08)
-        .rotationEffect(.degrees(Double(min(max(dismissal.offset.width / max(size.width, 1) * 14, -10), 10))))
-        .offset(dismissal.offset)
+        .scaleEffect(reduceMotion ? 1 : 1 - CGFloat(ReaderDismissGesture.shared.progress(deltaY: Float(dismissal.offset.height), viewportHeight: Float(size.height))) * 0.08)
+        .rotationEffect(.degrees(reduceMotion ? 0 : Double(min(max(dismissal.offset.width / max(size.width, 1) * 14, -10), 10))))
+        .offset(reduceMotion ? .zero : dismissal.offset)
         // Unified gesture layer: pinch-to-zoom, pan when zoomed, tap zones, and drag-to-flip
         .overlay {
             ReaderGestures(
@@ -643,15 +675,8 @@ struct ReaderView: View {
                                         target = Int(prevS?.first ?? Int32(prevDoc))
                                     }
                                     let targetSpreadS = (target >= 0 && target < loader.pageCount) ? resolveSpread(for: target, in: loader, spreadActive: spreadActive) : nil
-                                    if isForward {
-                                        if nextSpread == nil || nextSpread?.firstPage != target || !nextSpread!.isReady {
-                                            nextSpread = syncLoadSpread(loader: loader, spread: targetSpreadS)
-                                        }
-                                    } else {
-                                        if prevSpread == nil || prevSpread?.firstPage != target || !prevSpread!.isReady {
-                                            prevSpread = syncLoadSpread(loader: loader, spread: targetSpreadS)
-                                        }
-                                    }
+                                    let destination = isForward ? nextSpread : prevSpread
+                                    guard !reduceMotion, destination?.firstPage == target, destination?.isReady == true else { return }
                                     curlAnimator.direction = dir
                                 }
                             }
@@ -734,115 +759,99 @@ struct ReaderView: View {
         )
     }
 
-    private var topBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(Leaf.cream)
-                        .frame(width: 44, height: 44)
-                        .background(Leaf.cream.opacity(0.12))
-                        .clipShape(Circle())
-                }
-                .accessibilityIdentifier("BackButton")
-                .accessibilityLabel("Back")
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.archivo(14, weight: 800)).foregroundColor(Leaf.cream).lineLimit(1)
-                        .accessibilityIdentifier("TopBarTitle")
-                    Text(pageStatus).font(.archivo(10)).tracking(1.4).foregroundColor(Leaf.creamMuted)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("PageStatus")
-                }
-                Spacer(minLength: 0)
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { readerControls }
-                    .fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 6) { readerControls }
-            }
-        }
-        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 18)
-        .frame(maxWidth: .infinity)
-        .background(
-            LinearGradient(
-                colors: [Leaf.leafPrimary.opacity(0.98), Leaf.leafPrimary.opacity(0.88), .clear],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: [.top, .horizontal])
-        )
+    private func setChromeVisible(_ visible: Bool) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showChrome = visible }
     }
 
-    @ViewBuilder
-    private var readerControls: some View {
-        SpreadChip(spreadEnabled: isSpreadActive(for: viewportSize)) {
-            let screen = viewportSize
-            let isLandscape = screen.width > screen.height
-            if isLandscape {
-                settings.landscapeSpread.toggle()
-            } else {
-                settings.portraitSpread.toggle()
-            }
-            if case .ready(let l) = state {
-                loadCurrentAndAdjacent(loader: l, targetPage: page)
-            }
-        }
-        .accessibilityIdentifier("SpreadChip")
+    private func turnPage(forward: Bool) {
+        guard let loader = currentLoader else { return }
+        performTurn(forward: forward, in: loader, width: viewportSize.width)
+    }
 
-        FitModeChip(fitMode: settings.pageFitMode) {
-            settings.pageFitMode = (settings.pageFitMode == .fitPage ? .fitWidth : .fitPage)
-            resetZoom()
-        }
-        .accessibilityIdentifier("FitModeChip")
+    private var canGoPrevious: Bool { page > 0 }
+    private var canGoNext: Bool {
+        guard let loader = currentLoader else { return false }
+        let spread = resolveSpread(for: page, in: loader, spreadActive: isSpreadActive(for: viewportSize))
+        return Int(spread?.after ?? Int32(page + 1)) < pageCount
+    }
 
-        DirectionChip(rightToLeft: rightToLeft) {
-            rightToLeft.toggle()
-            persist()
-            if case .ready(let l) = state {
-                loadCurrentAndAdjacent(loader: l, targetPage: page)
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left").font(.system(size: 18, weight: .bold))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
+            .accessibilityIdentifier("BackButton").accessibilityLabel("Close comic")
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).leafControlFont(17, weight: 700).lineLimit(2)
+                    .accessibilityIdentifier("TopBarTitle")
+                Text(pageStatus).leafControlFont(13).lineLimit(2)
+                    .accessibilityIdentifier("PageStatus")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Menu {
+                Button {
+                    if viewportSize.width > viewportSize.height { settings.landscapeSpread.toggle() }
+                    else { settings.portraitSpread.toggle() }
+                    if let loader = currentLoader { loadCurrentAndAdjacent(loader: loader, targetPage: page) }
+                } label: {
+                    Text(isSpreadActive(for: viewportSize) ? "Page layout: Two-page spread" : "Page layout: Single page")
+                }
+                .accessibilityIdentifier("SpreadChip")
+                Button {
+                    settings.pageFitMode = settings.pageFitMode == .fitPage ? .fitWidth : .fitPage
+                    resetZoom()
+                } label: { Text(settings.pageFitMode == .fitWidth ? "Page fit: Fit to width" : "Page fit: Fit to page") }
+                .accessibilityIdentifier("FitModeChip")
+                Button {
+                    rightToLeft.toggle(); persist()
+                    if let loader = currentLoader { loadCurrentAndAdjacent(loader: loader, targetPage: page) }
+                } label: { Text(rightToLeft ? "Reading direction: Right to left" : "Reading direction: Left to right") }
+                .accessibilityIdentifier("DirectionChip")
+            } label: {
+                Image(systemName: "slider.horizontal.3").font(.system(size: 20, weight: .semibold))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Reading options").accessibilityIdentifier("ReaderOptions")
         }
-        .accessibilityIdentifier("DirectionChip")
+        .foregroundColor(Leaf.cream)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Leaf.leafPrimary.ignoresSafeArea(edges: [.top, .horizontal]))
     }
 
     private var bottomBar: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Spacer()
-                PageCoin(page: (scrubbing ? Int(scrub.rounded()) : page) + 1, total: pageCount)
-                    .accessibilityIdentifier("PageCoin")
-            }
-            ComicScrubberSlider(
-                value: $scrub,
-                range: 0...Double(max(pageCount - 1, 0)),
-                onEditingChanged: { editing in
-                    if editing {
-                        scrubbing = true
-                    } else {
-                        scrubbing = false
-                        let targetPage = Int(scrub.rounded())
-                        page = targetPage
-                        curlAnimator.reset()
-                        if case .ready(let l) = state {
-                            loadCurrentAndAdjacent(loader: l, targetPage: targetPage)
-                        }
-                    }
+        VStack(spacing: 4) {
+            if pendingTurnPage != nil { ProgressView("Opening page…").tint(Leaf.ochre).leafControlFont(13) }
+            Text(scrubbing ? String(localized: "Page \(Int(scrub.rounded()) + 1)/\(pageCount)") : pageStatus)
+                .leafControlFont(14, weight: 600)
+                .accessibilityIdentifier("PageCoin")
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            HStack(spacing: 8) {
+                Button { turnPage(forward: false) } label: {
+                    Image(systemName: rightToLeft ? "chevron.right" : "chevron.left")
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-            )
-            .accessibilityIdentifier("ComicScrubberSlider")
+                .disabled(!canGoPrevious || pendingTurnPage != nil).accessibilityLabel("Previous page").accessibilityIdentifier("PreviousPage")
+                ComicScrubberSlider(value: $scrub, range: 0...Double(max(pageCount - 1, 0)), onEditingChanged: { editing in
+                    scrubbing = editing
+                    if !editing {
+                        page = Int(scrub.rounded()); curlAnimator.reset()
+                        if let loader = currentLoader { loadCurrentAndAdjacent(loader: loader, targetPage: page) }
+                    }
+                })
+                .accessibilityIdentifier("ComicScrubberSlider")
+                Button { turnPage(forward: true) } label: {
+                    Image(systemName: rightToLeft ? "chevron.left" : "chevron.right")
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .disabled(!canGoNext || pendingTurnPage != nil).accessibilityLabel("Next page").accessibilityIdentifier("NextPage")
+            }
         }
-        .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 12)
+        .foregroundColor(Leaf.cream)
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 8)
         .frame(maxWidth: .infinity)
-        .background(
-            LinearGradient(
-                colors: [.clear, settings.groundSoft.opacity(0.98)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: [.bottom, .horizontal])
-        )
+        .background(Leaf.ink.ignoresSafeArea(edges: [.bottom, .horizontal]))
         .onAppear { if !scrubbing { scrub = Double(page) } }
         .onChange(of: page) { if !scrubbing { scrub = Double($0) } }
     }
@@ -1002,14 +1011,14 @@ struct ReaderView: View {
     private func tapZone(x: CGFloat, width: CGFloat, in loader: PageLoader) {
         guard !dismissal.committed else { return }
         if !ReaderTurnLogic.isCurlGestureEnabled(zoom: zoom) {
-            withAnimation(.easeInOut(duration: 0.2)) { showChrome.toggle() }
+            setChromeVisible(!showChrome)
             return
         }
         if let dir = ReaderTurnLogic.resolveTapZone(x: x, width: width, rightToLeft: rightToLeft) {
             performTurn(forward: dir == .forward, in: loader, width: width)
         } else {
             guard !curlAnimator.isAnimating && curlAnimator.direction == nil else { return }
-            withAnimation(.easeInOut(duration: 0.2)) { showChrome.toggle() }
+            setChromeVisible(!showChrome)
         }
     }
 
@@ -1034,19 +1043,30 @@ struct ReaderView: View {
 
         let dir: CurlDirection = forward ? .forward : .backward
 
-        // Ensure target spread is loaded before starting transition
         let targetSpreadS = resolveSpread(for: target, in: loader, spreadActive: spreadActive)
-        if forward {
-            if nextSpread == nil || nextSpread?.firstPage != target || !nextSpread!.isReady {
-                nextSpread = syncLoadSpread(loader: loader, spread: targetSpreadS)
+
+        // A cache miss never decodes on the gesture/main thread. Resume only if this turn is still current.
+        let destination = forward ? nextSpread : prevSpread
+        if destination?.firstPage != target || destination?.isReady != true {
+            guard pendingTurnPage == nil else { return }
+            pendingTurnPage = target
+            let token = loadToken
+            let origin = page
+            let viewport = viewportSize
+            loadSpreadImages(loader: loader, spread: targetSpreadS) { loaded in
+                guard token == loadToken, origin == page, viewport == viewportSize else { return }
+                pendingTurnPage = nil
+                guard loaded?.isReady == true else {
+                    state = .failed(String(localized: "Could not open this page. Retry or go back."))
+                    return
+                }
+                if forward { nextSpread = loaded } else { prevSpread = loaded }
+                performTurn(forward: forward, in: loader, width: width)
             }
-        } else {
-            if prevSpread == nil || prevSpread?.firstPage != target || !prevSpread!.isReady {
-                prevSpread = syncLoadSpread(loader: loader, spread: targetSpreadS)
-            }
+            return
         }
 
-        guard PageCurlRenderer.shared.isAvailable else {
+        guard !reduceMotion && PageCurlRenderer.shared.isAvailable else {
             let incoming = forward ? self.nextSpread : self.prevSpread
             if let incoming, incoming.isReady {
                 self.currentSpread = incoming
@@ -1077,6 +1097,7 @@ struct ReaderView: View {
 
     private func preloadAdjacent(for target: Int, targetSpreadS: ReaderSpread?, in loader: PageLoader) {
         loadToken &+= 1
+        pendingTurnPage = nil
         let token = loadToken
         let spreadActive = isSpreadActive(for: viewportSize)
         let newNextTarget = Int(targetSpreadS?.after ?? Int32(target + 1))
@@ -1097,6 +1118,11 @@ struct ReaderView: View {
             guard !curlAnimator.isAnimating else { return }
             guard let activeDir = curlAnimator.direction else {
                 curlAnimator.reset()
+                if maxTouches == 1, abs(translation.width) > abs(translation.height),
+                   let direction = ReaderTurnLogic.resolveDragDirection(translationX: translation.width, rightToLeft: rightToLeft),
+                   ReaderTurnLogic.shouldSettle(dragDistance: abs(translation.width), screenWidth: size.width, velocity: abs(velocity.width)) {
+                    performTurn(forward: direction == .forward, in: loader, width: size.width)
+                }
                 return
             }
             let dragX = translation.width
@@ -1261,88 +1287,6 @@ private struct SpreadPageFraming: GeometryEffect {
         let top = cy + (pageTop - cy) * zoom + panY
         return ProjectionTransform(
             CGAffineTransform(translationX: left, y: top).scaledBy(x: s, y: sy))
-    }
-}
-
-/// Reading-direction control showing its current state (LTR/RTL).
-struct DirectionChip: View {
-    let rightToLeft: Bool
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 5) {
-                Image(systemName: "arrow.left.arrow.right")
-                    .font(.system(size: 15, weight: .semibold)).foregroundColor(Leaf.cream)
-                Text(rightToLeft ? String(localized: "RTL") : String(localized: "LTR"))
-                    .leafControlFont(11, weight: 700).tracking(1).foregroundColor(Leaf.cream)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Leaf.cream.opacity(0.12))
-            .clipShape(Capsule())
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityLabel(rightToLeft
-            ? Text("Reading direction: right to left")
-            : Text("Reading direction: left to right"))
-        .accessibilityIdentifier("DirectionChip")
-        .buttonStyle(.plain)
-    }
-}
-
-/// Quick control for the current orientation's layout preference (SPREAD vs SINGLE).
-struct SpreadChip: View {
-    let spreadEnabled: Bool
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 5) {
-                Image(systemName: "book.closed")
-                    .font(.system(size: 14, weight: .semibold)).foregroundColor(Leaf.cream)
-                Text(spreadEnabled ? String(localized: "SPREAD") : String(localized: "SINGLE"))
-                    .leafControlFont(11, weight: 700).tracking(1).foregroundColor(Leaf.cream)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Leaf.cream.opacity(0.12))
-            .clipShape(Capsule())
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityLabel("Two-page spread")
-        .accessibilityValue(spreadEnabled ? Text("Two-page spread") : Text("Single page"))
-        .accessibilityIdentifier("SpreadChip")
-        .buttonStyle(.plain)
-    }
-}
-
-/// Mode control that toggles between fit-to-page and fit-to-width (PAGE vs WIDTH).
-struct FitModeChip: View {
-    let fitMode: PageFitMode
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 5) {
-                Image(systemName: fitMode == .fitWidth ? "arrow.left.and.right" : "aspectratio")
-                    .font(.system(size: 14, weight: .semibold)).foregroundColor(Leaf.cream)
-                Text(fitMode == .fitWidth ? String(localized: "WIDTH") : String(localized: "PAGE"))
-                    .leafControlFont(11, weight: 700).tracking(1).foregroundColor(Leaf.cream)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Leaf.cream.opacity(0.12))
-            .clipShape(Capsule())
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityLabel("Page Fit")
-        .accessibilityValue(fitMode == .fitWidth ? Text("FIT TO WIDTH") : Text("FIT TO PAGE"))
-        .accessibilityIdentifier("FitModeChip")
-        .buttonStyle(.plain)
     }
 }
 

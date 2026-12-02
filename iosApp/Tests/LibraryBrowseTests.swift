@@ -6,6 +6,116 @@ import PDFKit
 
 @Suite(.serialized) @MainActor
 struct LibraryBrowseTests {
+    @Test func savedSeriesGroupingUsesProvidedSnapshotWithoutReadingAnotherScope() throws {
+        let name = "SeriesSnapshot-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = LeafSettings(defaults: defaults)
+        let connection = JellyfinConnection(id: "session", baseURL: URL(string: "https://example.test")!,
+            userID: "reader", serverID: "server", username: "Reader", allowsHTTP: false)
+        let book = try JSONDecoder().decode(JellyfinBook.self, from: Data(#"{"Id":"one","Name":"Snapshot #1","Container":"cbz","Type":"Book"}"#.utf8))
+        let entry = JellyfinShelfEntry(book: book, libraryID: "books", folderName: nil)
+        #expect(settings.jellyfinShelf(connection).isEmpty)
+        let groups = settings.jellyfinShelfGroups(connection, entries: [entry])
+        #expect(groups.count == 1)
+        #expect(groups.first?.books.first?.id == "one")
+        #expect(settings.jellyfinShelf(connection).isEmpty)
+    }
+
+    @Test func readerTitleCleansCompactFilename() {
+        let url = URL(fileURLWithPath: "/QA/AbsoluteWonderWoman026(2027)(Digital)(Shan-Empire).cbz")
+        #expect(ComicMetadataStore.readerTitle(for: url) == "Absolute Wonder Woman #26")
+    }
+
+    @Test func readerTitleUsesStructuredFilenameWithoutReleaseNoise() {
+        let url = URL(fileURLWithPath: "/QA/Absolute Wonder Woman 026 (2027) (Digital) (Shan-Empire).cbz")
+        #expect(ComicMetadataStore.readerTitle(for: url) == "Absolute Wonder Woman #26")
+    }
+
+    @Test func reducedDismissalCompletesImmediately() {
+        let motion = ReaderDismissMotion()
+        motion.reduceMotion = true
+        motion.begin(eligible: true, touches: 1)
+        motion.change(CGSize(width: 0, height: 700))
+        var dismissed = false
+        motion.release(velocity: CGSize(width: 0, height: 3000), height: 1000) { dismissed = true }
+        #expect(dismissed)
+        #expect(motion.committed)
+    }
+
+    @Test func reducedDismissalReturnsWithoutAnimating() {
+        let motion = ReaderDismissMotion()
+        motion.reduceMotion = true
+        motion.begin(eligible: true, touches: 1)
+        motion.change(CGSize(width: 0, height: 300))
+        motion.cancelGesture()
+        #expect(motion.offset == .zero)
+    }
+
+    @Test func jellyfinShelfPersistsSanitizedMetadataAndIsolatesAccounts() throws {
+        let suite = "leaf.shelf.tests." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let connection = JellyfinConnection(id: "session", baseURL: URL(string: "https://example.test")!,
+            userID: "reader", serverID: "server", username: "Reader", allowsHTTP: false)
+        let another = JellyfinConnection(id: "other", baseURL: connection.baseURL,
+            userID: "another", serverID: "server", username: "Another", allowsHTTP: false)
+        let settings = LeafSettings(defaults: defaults)
+        var book = try JSONDecoder().decode(JellyfinBook.self, from: Data(
+            #"{"Id":"one","Name":"Example #1","Container":"cbz","Path":"private/server/book.cbz","ParentId":"run","Type":"Book"}"#.utf8))
+        book.userData = .init(Played: false, PlaybackPositionTicks: 123, PlayedPercentage: 10)
+        let entry = JellyfinShelfEntry(book: book, libraryID: "books", folderName: "Example")
+        settings.toggleJellyfinShelf(entry, connection: connection)
+        settings.setOnlyAddedJellyfin(true, connection: connection)
+        let reloaded = LeafSettings(defaults: defaults)
+        let saved = try #require(reloaded.jellyfinShelf(connection).first)
+        #expect(saved.book.path == nil)
+        #expect(saved.folderName == "Example")
+        #expect(saved.book.userData?.PlaybackPositionTicks == 123)
+        #expect(reloaded.onlyAddedJellyfin(connection))
+        #expect(reloaded.jellyfinShelf(another).isEmpty)
+        #expect(!reloaded.onlyAddedJellyfin(another))
+        reloaded.removeJellyfinShelf(["one"], connection: another)
+        #expect(reloaded.jellyfinShelf(connection).count == 1)
+        reloaded.toggleJellyfinShelf(entry, connection: connection)
+        #expect(reloaded.jellyfinShelf(connection).isEmpty)
+        reloaded.toggleJellyfinShelf(entry, connection: connection)
+        #expect(reloaded.jellyfinShelfGroups(connection).first?.name == "Example")
+    }
+
+    @Test func jellyfinBrowseAndSavedShelfShareNumberedTitleGroupingAndRunPrecedence() throws {
+        let connection = JellyfinConnection(id: "session", baseURL: URL(string: "https://example.test")!,
+            userID: "reader", serverID: "server", username: "Reader", allowsHTTP: false)
+        let rows = try JSONDecoder().decode([JellyfinBook].self, from: Data(#"""
+        [
+            {"Id":"ten","Name":"Example (2024) #10","Container":"cbz","Type":"Book"},
+            {"Id":"two","Name":"Example (2024) #2","Container":"cbz","Type":"Book"},
+            {"Id":"other","Name":"Example (2025) #1","Container":"cbz","Type":"Book"},
+            {"Id":"run-a","Name":"Example #1","SeriesName":"Example","SeriesId":"a","Container":"cbz","Type":"Book"},
+            {"Id":"run-b","Name":"Example #2","SeriesName":"Example","SeriesId":"b","Container":"cbz","Type":"Book"}
+        ]
+        """#.utf8))
+        let groups = JellyfinCatalogueModel.groupBooks(rows + [rows[0]], connection: connection, libraryID: "books", folders: [:])
+        #expect(groups.count == 4)
+        #expect(groups.first { $0.name == "Example (2024)" }?.books.map(\.id) == ["two", "ten"])
+        let suite = "leaf.shelf.grouping." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = LeafSettings(defaults: defaults)
+        for book in rows { settings.toggleJellyfinShelf(.init(book: book, libraryID: "books", folderName: nil), connection: connection) }
+        #expect(settings.jellyfinShelfGroups(connection).map(\.id) == groups.map(\.id))
+        var folderBooks = Array(rows.prefix(2))
+        for index in folderBooks.indices {
+            folderBooks[index].parentId = "verified-run"
+            folderBooks[index].seriesName = "Example"
+            folderBooks[index].parentIndexNumber = Int32(index + 1)
+        }
+        let folder = JellyfinCatalogueModel.groupBooks(folderBooks, connection: connection,
+            libraryID: "books", folders: ["verified-run": "Collected Example"])
+        #expect(folder.count == 1)
+        #expect(folder.first?.name == "Collected Example")
+    }
+
     @Test func seriesIsTheColdDefaultAndChoicesKeepApprovedOrder() {
         #expect(LibraryBrowseState.ViewMode.allCases == [.series, .lists, .all, .offline])
         var session = LibraryBrowseState()

@@ -48,7 +48,7 @@ struct LibraryView: View {
     @State private var showRemoteDetail = false
 
     private var showsRemote: Bool {
-        jellyfin.connection != nil && !downloadedOnly && !browse.recentlyAdded
+        jellyfin.connection != nil && !onlyAddedJellyfin && !downloadedOnly && !browse.recentlyAdded
     }
 
     private var selectedFilter: LibraryFilter { browse.view.filter }
@@ -62,7 +62,12 @@ struct LibraryView: View {
     @State private var showImportSource = false
     @State private var showSmbBrowser = false
     @State private var showJellyfinBrowser = false
+    @State private var showShelfBrowser = false
+    @State private var serverSearchQuery = ""
+    private var onlyAddedJellyfin: Bool { settings.onlyAddedJellyfin(jellyfin.connection) }
+    private var shelfIDs: Set<String> { Set(settings.jellyfinShelf(jellyfin.connection).map(\.id)) }
     @State private var showMenu = false
+    @State private var replaySetupRequested = false
     @State private var showLibraryAppearance = false
 
     // Single comic awaiting delete confirmation
@@ -109,7 +114,10 @@ struct LibraryView: View {
     @State private var continueRevisions: [CoverLoader.Revision] = []
 
     private var localContinue: [LibraryContinueItem.Local] {
-        library.comics.compactMap { url in
+        library.comics.filter { url in
+            !onlyAddedJellyfin || downloadedOnly || !jellyfin.downloaded.values.contains(url) ||
+                jellyfin.downloaded.contains { $0.value == url && shelfIDs.contains($0.key) }
+        }.compactMap { url in
             ReadingProgress.get(url).map { .init(url: url, progress: $0, openedAt: ReadingProgress.openedAt(url)) }
         }
     }
@@ -121,9 +129,12 @@ struct LibraryView: View {
 
     private var continueItems: [LibraryContinueItem] {
         let revisions = covers.revisions(for: library.comics)
+        let allowedCopies = Set(jellyfin.downloaded.filter { shelfIDs.contains($0.key) }.values)
+        let downloadedCopies = Set(jellyfin.downloaded.values)
         return LibraryContinueItem.ranked(local: continueRevisions == revisions
-            ? localContinue.filter { readableContinue.contains($0.url) } : [],
-            remote: catalogue.books, downloadedIDs: Set(jellyfin.downloaded.keys),
+            ? localContinue.filter { readableContinue.contains($0.url) &&
+                (!onlyAddedJellyfin || downloadedOnly || !downloadedCopies.contains($0.url) || allowedCopies.contains($0.url)) } : [],
+            remote: catalogue.books.filter { !onlyAddedJellyfin || shelfIDs.contains($0.id) }, downloadedIDs: Set(jellyfin.downloaded.keys),
             remoteAvailable: remoteContinueAvailable, linked: downloadedOnly ? [] : linkedFiles.comics)
     }
 
@@ -150,7 +161,9 @@ struct LibraryView: View {
     }
 
     private var currentItems: [LibraryItem] {
-        let items = library.libraryItems(filter: selectedFilter, searchQuery: searchQuery,
+        let hiddenCopies = onlyAddedJellyfin && !downloadedOnly && !browse.recentlyAdded && !isEditMode && selectedFilter != .readingLists
+            ? Set(jellyfin.downloaded.values) : []
+        let items = library.libraryItems(filter: selectedFilter, searchQuery: searchQuery, excluding: hiddenCopies,
             unreadOnly: browse.unreadOnly, available: downloadedOnly ? readableOfflineComics : nil,
             linked: isEditMode ? [] : linkedFiles.comics, recentlyAdded: browse.recentlyAdded)
         guard showsRemote, selectedFilter != .readingLists else { return items }
@@ -212,6 +225,9 @@ struct LibraryView: View {
                 showJellyfinBrowser = false
             }).environmentObject(library)
         }
+        .sheet(isPresented: $showShelfBrowser) {
+            BrowseJellyfinView(browser: jellyfin, query: serverSearchQuery).environmentObject(library)
+        }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: filesAction == .copy
             ? LibraryStore.importableTypes : LinkedFilesStore.supportedTypes,
             allowsMultipleSelection: filesAction == .copy) { result in
@@ -264,7 +280,7 @@ struct LibraryView: View {
         .task {
             await jellyfin.restoreDownloads(library: library)
             await catalogue.start(browser: jellyfin)
-            if catalogue.unreachable { browse.handleUnreachableLaunch() }
+            if catalogue.unreachable && !onlyAddedJellyfin { browse.handleUnreachableLaunch() }
             browse.finishLaunchCheck()
         }
     }
@@ -284,7 +300,7 @@ struct LibraryView: View {
                     .allowsHitTesting(false)
 
                 VStack(spacing: 0) {
-                    appBar(wide: window.size.width >= 840 && dynamicTypeSize < .xxxLarge)
+                    appBar(width: window.size.width, wide: window.size.width >= 840 && dynamicTypeSize < .xxxLarge)
                     if !isEditMode {
                         if window.size.width < 840 || dynamicTypeSize >= .xxxLarge { filterBar }
                         HStack(spacing: 8) {
@@ -344,8 +360,13 @@ struct LibraryView: View {
                 .environmentObject(settings)
                 .leafAppearance(settings.theme)
             }
-            .fullScreenCover(isPresented: $showMenu) {
-                MenuView(jellyfin: jellyfin, catalogue: catalogue)
+            .fullScreenCover(isPresented: $showMenu, onDismiss: {
+                if replaySetupRequested { replaySetupRequested = false; onboarding.restart() }
+            }) {
+                MenuView(jellyfin: jellyfin, catalogue: catalogue, showSetup: {
+                    replaySetupRequested = true
+                    showMenu = false
+                })
                     .environmentObject(settings)
                     .environmentObject(library)
             }
@@ -353,7 +374,10 @@ struct LibraryView: View {
                 Button("Copy from Files") { openFiles(.copy) }
                 Button("Link from Files") { openFiles(.link) }.disabled(linkingFile)
                 Button("From SMB Drive") { showSmbBrowser = true }
-                Button("From Jellyfin") { showJellyfinBrowser = true }
+                Button("From Jellyfin") {
+                    if jellyfin.connection == nil { showJellyfinBrowser = true }
+                    else { serverSearchQuery = ""; showShelfBrowser = true }
+                }
             }
             .linkedReaderPresentation(item: $openedLinkedFile, store: linkedFiles) {
                 library.refresh(backfill: false)
@@ -375,7 +399,8 @@ struct LibraryView: View {
             .navigationDestination(isPresented: $showRemoteDetail) {
                 if let remoteBook {
                     JellyfinDetailView(item: remoteBook, model: jellyfin,
-                        creatorLibraryID: catalogue.libraryID, creatorCachedBooks: catalogue.books)
+                        creatorLibraryID: catalogue.libraryID, creatorCachedBooks: catalogue.books,
+                        shelfEntry: catalogue.shelfEntry(remoteBook))
                         .environmentObject(library)
                 }
             }
@@ -475,7 +500,7 @@ struct LibraryView: View {
     }
 
     // Top App Bar
-    private func appBar(wide: Bool) -> some View {
+    private func appBar(width: CGFloat, wide: Bool) -> some View {
         VStack(spacing: 10) {
             HStack(alignment: .center) {
                 LeafWordmark()
@@ -483,6 +508,35 @@ struct LibraryView: View {
                 if wide && !isEditMode { viewSelector(onBrand: true).frame(maxWidth: 440) }
                 Spacer(minLength: wide ? 12 : 0)
                 HStack(spacing: 4) {
+                    if width >= 600 && !isEditMode {
+                        Menu {
+                            ForEach(availableColumns(for: width), id: \.self) { count in
+                                Button {
+                                    settings.libraryColumns = count
+                                } label: {
+                                    if actualColumns(for: width) == count {
+                                        Label("\(count) columns", systemImage: "checkmark")
+                                    } else {
+                                        Text("\(count) columns")
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "rectangle.split.3x1")
+                                Text(actualColumns(for: width).formatted())
+                                    .monospacedDigit()
+                            }
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(Leaf.paperWhite)
+                            .frame(minWidth: 52, minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(dynamicTypeSize.isAccessibilitySize)
+                        .accessibilityLabel(Text("Grid Columns"))
+                        .accessibilityValue(Text(actualColumns(for: width).formatted()))
+                        .accessibilityIdentifier("library.columns")
+                    }
                     UnreadFilterButton(isOn: $browse.unreadOnly, onBrand: true)
                         .accessibilityFocused($unreadButtonFocused)
                     Button {
@@ -495,7 +549,7 @@ struct LibraryView: View {
                             }
                         }
                     } label: {
-                        Image(systemName: "magnifyingglass")
+                        Image(systemName: isSearchOpen ? "xmark" : "magnifyingglass")
                             .font(.system(size: 18, weight: .bold))
                             .foregroundColor(isSearchOpen ? Leaf.ink : Leaf.paperWhite)
                             .frame(width: 36, height: 36)
@@ -541,7 +595,12 @@ struct LibraryView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(searchQuery.isEmpty ? Leaf.secondaryText : Leaf.ochre)
-                    TextField("SEARCH COMICS, SERIES OR LISTS…", text: $searchQuery)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(onlyAddedJellyfin || jellyfin.connection == nil ? "Search your Leaf library" : "Search your library and Jellyfin")
+                            .font(.caption).foregroundStyle(Leaf.secondaryText).accessibilityHidden(true)
+                        TextField("Search titles…", text: $searchQuery)
+                        .accessibilityLabel(onlyAddedJellyfin || jellyfin.connection == nil
+                            ? Text("Search your Leaf library") : Text("Search your library and Jellyfin"))
                         .font(.archivo(searchTextSize, weight: 600))
                         .foregroundColor(Leaf.text)
                         .tint(Leaf.ochre)
@@ -553,6 +612,7 @@ struct LibraryView: View {
                             searchFieldFocused = true
                             searchFieldAccessibilityFocused = true
                         }
+                    }
                     if !searchQuery.isEmpty {
                         Button {
                             searchQuery = ""
@@ -733,6 +793,17 @@ struct LibraryView: View {
                         JellyfinCatalogueStatus(catalogue: catalogue, browser: jellyfin,
                             connect: { showJellyfinBrowser = true })
                     }
+                    if onlyAddedJellyfin && isSearchOpen {
+                        Button("Search Jellyfin instead") {
+                            serverSearchQuery = searchQuery; showShelfBrowser = true
+                        }.foregroundStyle(Leaf.goldText).frame(minHeight: 44).padding(.horizontal, 18)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if onlyAddedJellyfin && !downloadedOnly && !browse.recentlyAdded && !isEditMode && selectedFilter != .readingLists {
+                        JellyfinSavedShelfSection(browser: jellyfin, query: searchQuery, unreadOnly: browse.unreadOnly,
+                            columns: cols, searching: isSearchOpen, browse: { serverSearchQuery = ""; showShelfBrowser = true },
+                            select: { remoteBook = $0; showRemoteDetail = true })
+                    }
                     if showsRemote && selectedFilter != .readingLists {
                         JellyfinMainGrid(catalogue: catalogue, browser: jellyfin, filter: selectedFilter,
                             query: searchQuery, columns: cols, downloadedOnly: false,
@@ -747,7 +818,7 @@ struct LibraryView: View {
                             unreadOnly: $browse.unreadOnly, searchQuery: searchQuery)
                             .environmentObject(library)
                     }
-                    if !searchQuery.isEmpty && items.isEmpty {
+                    if !searchQuery.isEmpty && items.isEmpty && !onlyAddedJellyfin {
                         VStack(spacing: 12) {
                             Text("No items matching “\(searchQuery)”")
                                 .font(.archivo(13))
@@ -766,7 +837,7 @@ struct LibraryView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 20)
-                    } else if items.isEmpty && !checkingOffline && !showsEmptyLibrary {
+                    } else if items.isEmpty && !checkingOffline && !showsEmptyLibrary && !onlyAddedJellyfin {
                         Text(emptyMessage)
                             .font(.archivo(13))
                             .foregroundColor(Leaf.secondaryText)
@@ -1026,10 +1097,14 @@ struct LibraryView: View {
                         .leafControlFont(11, weight: 700).tracking(0.8).foregroundColor(Leaf.goldText)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.horizontal, 18)
+                    if entries.count == 1, let entry = entries.first {
+                        continueCard(entry, wide: true, compact: true).padding(.horizontal, 18)
+                    } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: 12) {
                             ForEach(entries) { entry in continueCard(entry, wide: true).frame(width: 340) }
                         }.padding(.horizontal, 18)
+                    }
                     }
                 } else {
                     ForEach(entries) { entry in continueCard(entry, wide: false).padding(.horizontal, 18) }
@@ -1054,9 +1129,9 @@ struct LibraryView: View {
         }
     }
 
-    private func continueCard(_ item: LibraryContinueItem, wide: Bool) -> some View {
+    private func continueCard(_ item: LibraryContinueItem, wide: Bool, compact: Bool = false) -> some View {
         ContinueReadingCard(item: item, client: jellyfin.client, profileID: jellyfin.connection?.id,
-            wide: wide, linkedCover: item.linked.flatMap { linkedFiles.cover(for: $0) },
+            wide: wide, compact: compact, linkedCover: item.linked.flatMap { linkedFiles.cover(for: $0) },
             open: { resume(item) })
     }
 
@@ -1402,6 +1477,11 @@ struct ComicStackCard: View {
     var remoteProfileID = ""
     var remoteCopies: [String: URL] = [:]
     var linkedFiles: LinkedFilesStore? = nil
+    var savedIssueCount: Int? = nil
+    private var issueCountLabel: String {
+        if let savedIssueCount { return String(localized: "\(savedIssueCount) saved issues") }
+        return String(localized: "\(totalIssues) issues")
+    }
     let onOpenSeries: () -> Void
 
     // A single owned series cover should show all its artwork, not a cropped stack preview.
@@ -1657,7 +1737,7 @@ struct ComicStackCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(seriesName)
-        .accessibilityValue(Text("\(currentIssueNum) / \(count), \(currentReadingState.label)"))
+        .accessibilityValue(Text("\(issueCountLabel), \(currentReadingState.label)"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction { onOpenSeries() }
@@ -1692,8 +1772,8 @@ struct ComicStackCard: View {
     @ViewBuilder
     private func stackBadge(issueNumber: Int) -> some View {
         HStack {
-            Text(!remoteBooks.isEmpty ? String(localized: "COVER \(issueNumber) OF \(totalIssues)") : totalIssues > 1 ? String(localized: "ISSUE #\(issueNumber) OF \(totalIssues)") : (volume ?? String(localized: "1 ISSUE")))
-                .font(.anton(columns >= 4 ? 7.5 : 8.5))
+            Text(issueCountLabel)
+                .font(.anton(columns >= 4 ? 10 : 11))
                 .foregroundColor(Leaf.cream)
                 .padding(.horizontal, columns >= 4 ? 4 : 5)
                 .padding(.vertical, 2)
@@ -2157,6 +2237,7 @@ struct GeneratedCover: View {
             Leaf.inkSoft
             Halftone(color: Leaf.leafPrimary, alpha: 0.18)
             Text(title).font(.anton(fontSize)).foregroundColor(Leaf.cream).padding(columns >= 4 ? 8 : 12)
+                .padding(.bottom, 30) // Leave room for the reading-status badge on generated covers.
         }
     }
 }

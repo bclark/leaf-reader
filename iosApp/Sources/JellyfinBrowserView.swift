@@ -14,6 +14,26 @@ struct JellyfinBrowserView: View {
     @State private var password = ""
     @State private var allowHTTP = false
     @State private var didLoadConnectionForm = false
+    @State private var showConnectionOptions = false
+    private enum Field: Hashable { case server, username, password }
+    @FocusState private var focusedField: Field?
+
+    private var signingIn: Bool { model.connection == nil || model.needsSignIn }
+    private var addressError: String? {
+        guard !server.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        do { _ = try JellyfinConnection.baseURL(server, allowHTTP: allowHTTP); return nil }
+        catch { return error.localizedDescription }
+    }
+    private var canSignIn: Bool {
+        !server.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && addressError == nil &&
+            !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !password.isEmpty
+    }
+    private func signIn() {
+        guard canSignIn, !model.busy else { return }
+        focusedField = nil
+        model.signIn(url: server, username: username, password: password, allowHTTP: allowHTTP,
+            onSuccess: { password = ""; onConnected?() })
+    }
     @State private var openComic: OpenComic?
     @State private var selectedBook: JellyfinBook?
     @State private var showingDetails = false
@@ -22,25 +42,49 @@ struct JellyfinBrowserView: View {
     var body: some View {
         NavigationStack {
             List {
+                if model.busy && model.activeItemID == nil {
+                    Section {
+                        JellyfinActivityView(activity: model.activity, transferred: model.transferred,
+                            total: model.total, cancel: { password = ""; model.cancel() })
+                    }
+                }
+                if let message = model.message {
+                    Section {
+                        Text(message)
+                        Button("Retry") {
+                            if signingIn { signIn() } else { model.refresh() }
+                        }.disabled(model.busy || (signingIn && !canSignIn))
+                    }
+                }
                 if model.connection == nil || model.needsSignIn {
-                    Section("Jellyfin connection") {
+                    Section {
                         TextField("Server URL", text: $server)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .focused($focusedField, equals: .server).submitLabel(.next)
+                            .onSubmit { focusedField = .username }
                         TextField("Username", text: $username)
                             .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .focused($focusedField, equals: .username).submitLabel(.next)
+                            .onSubmit { focusedField = .password }
                         SecureField("Password", text: $password).textContentType(.password)
-                        Toggle("Allow unencrypted local HTTP", isOn: $allowHTTP)
-                        Text("HTTP exposes your password, token, and comics to others on the network. Use only with a trusted local server.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                        Button("Sign in") {
-                            model.signIn(url: server, username: username, password: password, allowHTTP: allowHTTP,
-                                onSuccess: {
-                                    password = ""
-                                    onConnected?()
-                                })
+                            .focused($focusedField, equals: .password).submitLabel(.go)
+                            .onSubmit { signIn() }
+                    } header: { Text("Jellyfin connection") } footer: {
+                        if let addressError { Text(addressError).foregroundStyle(Leaf.goldText) }
+                        else { Text("Enter your server address, for example https://comics.example.com.") }
+                    }
+                    .disabled(model.busy)
+                    Section {
+                        DisclosureGroup("Connection options", isExpanded: $showConnectionOptions) {
+                            Toggle("Allow unencrypted local HTTP", isOn: $allowHTTP)
+                            Text("HTTP exposes your password, token, and comics to others on the network. Use only with a trusted local server.")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
-                        .disabled(model.busy || username.isEmpty || password.isEmpty)
                     }.disabled(model.busy)
+                    Section {
+                        Button("Sign in") { signIn() }
+                            .disabled(model.busy || !canSignIn)
+                    }
                 } else {
                     Section {
                         Text(model.connection?.username ?? "")
@@ -87,18 +131,6 @@ struct JellyfinBrowserView: View {
                         }
                     }
                 }
-                if model.busy && model.activeItemID == nil {
-                    Section {
-                        JellyfinActivityView(activity: model.activity, transferred: model.transferred,
-                            total: model.total, cancel: { password = ""; model.cancel() })
-                    }
-                }
-                if let message = model.message {
-                    Section {
-                        Text(message)
-                        if !model.needsSignIn { Button("Retry") { model.refresh() }.disabled(model.busy) }
-                    }
-                }
                 if model.needsSignIn, model.connection != nil {
                     Button("Forget saved connection", role: .destructive) { Task { await model.disconnect() } }.disabled(model.busy)
                 }
@@ -127,6 +159,7 @@ struct JellyfinBrowserView: View {
                     server = model.connection?.baseURL.absoluteString ?? ""
                     username = model.connection?.username ?? ""
                     allowHTTP = model.connection?.allowsHTTP ?? false
+                    showConnectionOptions = allowHTTP
                     didLoadConnectionForm = true
                     await model.restoreDownloads(library: library)
                     model.refresh()
@@ -136,6 +169,11 @@ struct JellyfinBrowserView: View {
                 // Keep consent while editing; disconnecting starts a fresh connection.
                 if id == nil { allowHTTP = false }
                 Task { await model.restoreDownloads(library: library) }
+            }
+            .onChange(of: server) { value in
+                if URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines))?.scheme?.lowercased() == "http" {
+                    showConnectionOptions = true
+                }
             }
             .onChange(of: scenePhase) { phase in if phase == .background { password = ""; model.cancel() } }
             .onDisappear { password = ""; model.cancel() }

@@ -12,6 +12,28 @@ struct FirstLaunchOnboardingTests {
         return (defaults, directory, name)
     }
 
+    @Test func replayPreservesCompletedMarkerLibraryAndPreferences() throws {
+        let (defaults, directory, suite) = try fixture()
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: directory) }
+        let comic = directory.appendingPathComponent("Saved.cbz")
+        try Data("saved comic".utf8).write(to: comic)
+        defaults.set("complete", forKey: FirstLaunchOnboarding.key)
+        defaults.set(Data("saved profile".utf8), forKey: "leaf.jellyfin.profile")
+        defaults.set(6, forKey: "leaf.libraryColumns")
+        let model = FirstLaunchOnboarding(defaults: defaults, directory: directory)
+        model.restart()
+        #expect(model.step == .welcome)
+        model.showJellyfin()
+        #expect(model.step == .jellyfin)
+        #expect(defaults.string(forKey: FirstLaunchOnboarding.key) == "complete")
+        #expect(FirstLaunchOnboarding(defaults: defaults, directory: directory).isComplete)
+        model.finish()
+        #expect(model.isComplete)
+        #expect(defaults.data(forKey: "leaf.jellyfin.profile") == Data("saved profile".utf8))
+        #expect(defaults.integer(forKey: "leaf.libraryColumns") == 6)
+        #expect(try Data(contentsOf: comic) == Data("saved comic".utf8))
+    }
+
     @Test func freshMarkerSurvivesPreferencesCreatedByLaterModels() throws {
         let (defaults, directory, suite) = try fixture()
         defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: directory) }

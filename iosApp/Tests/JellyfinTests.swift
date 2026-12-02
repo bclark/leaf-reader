@@ -838,6 +838,20 @@ struct JellyfinTests {
         }
     }
 
+    @Test func coverArtistCreditsRecognizeServerRoleSpellingsWithoutHidingStoryRoles() {
+        for (type, role, expected) in [
+            ("CoverArtist", "", true), (" cover artist ", "", true),
+            ("Cover_Artist", "", true), ("Creator", "COVER-ARTIST", true),
+            ("Author", "", false), ("Penciller", "", false),
+            ("Letterer", "", false), ("Colorist", "", false),
+            ("Artist", "Story", false), ("Creator", "Custom role", false)
+        ] {
+            let person = JellyfinPerson(name: "Example", type: type, role: role, id: nil)
+            #expect(person.isCoverArtistCredit == expected)
+        }
+        #expect(!JellyfinPerson(name: "Unspecified", type: nil, role: nil, id: nil).isCoverArtistCredit)
+    }
+
     @Test func cachedDetailRoundTripPreservesStructuredCreditsWithoutServerPaths() throws {
         let data = Data(#"{"Id":"book","Name":"Fixture","Path":"/private/a.cbz","Container":"cbz","People":[{"Name":"A","Id":"person-one","Type":"Writer","Role":"Story"},{"Name":"A","Id":"person-two","Type":"Artist"},{"Name":" ","Type":"Writer"}],"IndexNumber":1.5,"Genres":["Mystery"],"MediaSources":[{"Path":"/private/a.cbz","Size":123}],"UserData":{"Played":false}}"#.utf8)
         let wire = try JSONDecoder().decode(JellyfinDetails.self, from: data)
