@@ -22,6 +22,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +51,14 @@ import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import net.digitalbc.leafreader.R
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -150,7 +159,6 @@ fun ReaderScreen(
 
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val isCompact = !isLandscape && configuration.screenWidthDp < 600
     val spreadActive = resolveSpreadLayout(isLandscape, portraitSpread, landscapeSpread)
     LaunchedEffect(spreadActive) {
         viewModel.setSpreadEnabled(spreadActive)
@@ -248,11 +256,13 @@ fun ReaderScreen(
     val view = LocalView.current
     val window = (view.context as? Activity)?.window
     val lightNavigationBar = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val originalLightStatusBars = remember(window) { window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars } ?: false }
     LaunchedEffect(chromeVisible, window) {
         window ?: return@LaunchedEffect
         val controller = WindowCompat.getInsetsController(window, view)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.isAppearanceLightNavigationBars = false
+        controller.isAppearanceLightStatusBars = false
         if (chromeVisible) controller.show(WindowInsetsCompat.Type.systemBars())
         else controller.hide(WindowInsetsCompat.Type.systemBars())
     }
@@ -261,6 +271,7 @@ fun ReaderScreen(
             window ?: return@onDispose
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightNavigationBars = lightNavigationBar
+                isAppearanceLightStatusBars = originalLightStatusBars
                 show(WindowInsetsCompat.Type.systemBars())
             }
         }
@@ -313,113 +324,63 @@ fun ReaderScreen(
             )
         }
 
+        if (!chromeVisible && state.page != null && state.error == null) {
+            val nextLabel = stringResource(R.string.reader_next)
+            val previousLabel = stringResource(R.string.reader_previous)
+            val closeLabel = stringResource(R.string.reader_close)
+            androidx.compose.material3.TextButton(
+                onClick = { chromeVisible = true },
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp).defaultMinSize(minHeight = 48.dp)
+                    .semantics { customActions = listOf(
+                        CustomAccessibilityAction(nextLabel) { if (canTurnForward) { turnForward(); true } else false },
+                        CustomAccessibilityAction(previousLabel) { if (canTurnBackward) { turnBackward(); true } else false },
+                        CustomAccessibilityAction(closeLabel) { onBack(); true }) },
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = LeafPrimary, contentColor = Cream),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            ) { Text(stringResource(R.string.reader_controls), fontFamily = Archivo) }
+        }
+
         AnimatedVisibility(
             visible = chromeVisible,
             enter = slideInVertically { -it } + fadeIn(),
             exit = slideOutVertically { -it } + fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                LeafPrimary.copy(alpha = 0.98f),
-                                LeafPrimary.copy(alpha = 0.88f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    )
-                    .statusBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 18.dp),
+            Row(
+                Modifier.fillMaxWidth().background(LeafPrimary).statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (isCompact) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box(
-                            Modifier.size(38.dp).clip(CircleShape).background(Cream.copy(alpha = 0.12f))
-                                .clickable(onClick = onBack),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack, "Back",
-                                tint = Cream, modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Spacer(Modifier.size(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                state.title, fontFamily = Archivo, fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp, color = Cream, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                pageStatus(state), fontFamily = Archivo, fontWeight = FontWeight.SemiBold,
-                                fontSize = 9.sp, letterSpacing = 1.4.sp, color = CreamMuted,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_close), tint = Cream)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(state.title, fontFamily = Archivo, fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp, color = Cream, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (net.digitalbc.leafreader.ComicReaderApp.EXPERIMENT_DISABLE_PANEL_READING)
+                            readerPositionLabel(if (state.isSpread && state.pageIndex + 1 < state.pageCount) "${state.pageIndex + 1}-${state.pageIndex + 2}" else "${state.pageIndex + 1}", state.pageCount)
+                        else pageStatus(state), fontFamily = Archivo, fontSize = 12.sp, color = Cream,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                var optionsExpanded by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { optionsExpanded = true }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Tune, stringResource(R.string.reader_options), tint = Cream)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ReaderActionChips(
-                            spreadActive = spreadActive,
-                            isLandscape = isLandscape,
-                            onToggleLandscapeSpread = onToggleLandscapeSpread,
-                            onTogglePortraitSpread = onTogglePortraitSpread,
-                            fitMode = fitMode,
-                            onSetFitMode = onSetFitMode,
-                            rightToLeft = state.rightToLeft,
-                            onToggleReadingDirection = viewModel::toggleReadingDirection,
-                            showFitMode = false,
-                        )
-                    }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box(
-                            Modifier.size(38.dp).clip(CircleShape).background(Cream.copy(alpha = 0.12f))
-                                .clickable(onClick = onBack),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack, "Back",
-                                tint = Cream, modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Spacer(Modifier.size(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                state.title, fontFamily = Archivo, fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp, color = Cream, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                pageStatus(state), fontFamily = Archivo, fontWeight = FontWeight.SemiBold,
-                                fontSize = 9.sp, letterSpacing = 1.4.sp, color = CreamMuted,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                        Spacer(Modifier.size(12.dp))
-                        ReaderActionChips(
-                            spreadActive = spreadActive,
-                            isLandscape = isLandscape,
-                            onToggleLandscapeSpread = onToggleLandscapeSpread,
-                            onTogglePortraitSpread = onTogglePortraitSpread,
-                            fitMode = fitMode,
-                            onSetFitMode = onSetFitMode,
-                            rightToLeft = state.rightToLeft,
-                            onToggleReadingDirection = viewModel::toggleReadingDirection,
-                        )
+                    androidx.compose.material3.DropdownMenu(expanded = optionsExpanded,
+                        onDismissRequest = { optionsExpanded = false }) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(if (spreadActive) R.string.reader_layout_spread else R.string.reader_layout_single)) },
+                            onClick = { optionsExpanded = false
+                                if (isLandscape) onToggleLandscapeSpread() else onTogglePortraitSpread() })
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(if (fitMode == PageFitMode.FIT_WIDTH) R.string.reader_fit_width else R.string.reader_fit_page)) },
+                            onClick = { optionsExpanded = false
+                                onSetFitMode(if (fitMode == PageFitMode.FIT_PAGE) PageFitMode.FIT_WIDTH else PageFitMode.FIT_PAGE) })
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(if (state.rightToLeft) R.string.reader_direction_rtl else R.string.reader_direction_ltr)) },
+                            onClick = { optionsExpanded = false; viewModel.toggleReadingDirection() })
                     }
                 }
             }
@@ -473,7 +434,7 @@ private fun PageScrubber(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, DeepInkSurface.copy(alpha = 0.98f))))
+            .background(DeepInkSurface)
             .navigationBarsPadding()
             .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
     ) {
@@ -509,7 +470,10 @@ private fun PageScrubber(
                     }
                 }
             }
-            PageCoin(pageLabel = shownPageLabel, total = pageCount)
+            Text(
+                readerPositionLabel(shownPageLabel, pageCount),
+                fontFamily = Archivo, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Cream,
+            )
         }
         val isRtlLayout = LocalLayoutDirection.current == LayoutDirection.Rtl
         val invertNav = if (isRtlLayout) !rightToLeft else rightToLeft
@@ -527,12 +491,17 @@ private fun PageScrubber(
             ) {
                 Icon(
                     imageVector = if (invertNav) Icons.AutoMirrored.Filled.NavigateNext else Icons.AutoMirrored.Filled.NavigateBefore,
-                    contentDescription = if (isSpread) "Previous pages" else "Previous page",
+                    contentDescription = stringResource(R.string.reader_previous),
                     tint = if (canGoPrev) Cream else CreamMuted.copy(alpha = 0.35f),
                 )
             }
+            val pageLabel = stringResource(R.string.reader_page)
+            val positionLabel = stringResource(R.string.reader_page_of, shownPageLabel, pageCount)
             Slider(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics {
+                    contentDescription = pageLabel
+                    stateDescription = positionLabel
+                },
                 value = scrub.coerceIn(0f, (pageCount - 1).toFloat()),
                 onValueChange = { scrubbing = true; scrub = it },
                 onValueChangeFinished = {
@@ -553,7 +522,7 @@ private fun PageScrubber(
             ) {
                 Icon(
                     imageVector = if (invertNav) Icons.AutoMirrored.Filled.NavigateBefore else Icons.AutoMirrored.Filled.NavigateNext,
-                    contentDescription = if (isSpread) "Next pages" else "Next page",
+                    contentDescription = stringResource(R.string.reader_next),
                     tint = if (canGoNext) Cream else CreamMuted.copy(alpha = 0.35f),
                 )
             }
@@ -573,7 +542,7 @@ private const val MESH_VERT_COUNT = (MESH_COLS + 1) * (MESH_ROWS + 1) * 2
 
 
 /** Single-page cylindrical bend: unmodified artwork on both faces, with a soft cast shadow. */
-private fun DrawScope.drawCurlTurn(
+internal fun DrawScope.drawCurlTurn(
     topBitmap: Bitmap,
     bottomBitmap: Bitmap?,
     draw: PageDraw,
@@ -592,8 +561,12 @@ private fun DrawScope.drawCurlTurn(
     val top = draw.top
     if (w <= 0f || h <= 0f) return
 
+    val apex = left + computeSinglePageCurlX(
+        if (isPeelingFromRight) 1f else 0f, w, t, isPeelingFromRight, back = false,
+    )
+
     if (bottomBitmap != null && !bottomBitmap.isRecycled && bottomDraw != null) {
-        drawIntoCanvas { canvas ->
+        fun DrawScope.drawUnderPage() = drawIntoCanvas { canvas ->
             canvas.nativeCanvas.drawBitmap(
                 bottomBitmap, Rect(0, 0, bottomBitmap.width, bottomBitmap.height),
                 android.graphics.RectF(bottomDraw.left, bottomDraw.top,
@@ -601,11 +574,23 @@ private fun DrawScope.drawCurlTurn(
                 meshPaint,
             )
         }
+
+        if (bottomDraw == draw) {
+            drawUnderPage()
+        } else {
+            // Continue the fold through the margins so a differently sized page does not flash.
+            val leading = left.coerceAtLeast(0f)
+            val trailing = (size.width - left - w).coerceAtLeast(0f)
+            val edge = (if (isPeelingFromRight) apex + trailing * (1f - t) - leading * t
+                else apex - leading * (1f - t) + trailing * t).coerceIn(0f, size.width)
+            if (isPeelingFromRight) {
+                if (edge < size.width) clipRect(left = edge) { drawUnderPage() }
+            } else if (edge > 0f) {
+                clipRect(right = edge) { drawUnderPage() }
+            }
+        }
     }
 
-    val apex = left + computeSinglePageCurlX(
-        if (isPeelingFromRight) 1f else 0f, w, t, isPeelingFromRight, back = false,
-    )
     val shadowWidth = (w * 0.06f).coerceAtLeast(4f)
     val shadowAlpha = (0.20f * kotlin.math.sin(t * kotlin.math.PI.toFloat())).coerceAtLeast(0f)
     val shadowStart = if (isPeelingFromRight) apex else (apex - shadowWidth).coerceAtLeast(left)
@@ -1273,127 +1258,12 @@ private fun clampPan(pan: Float, base: Float, size: Float, container: Float, pad
     return pan.coerceIn(minOf(minPan, maxPan), maxOf(minPan, maxPan))
 }
 
-@Composable
-private fun ReaderActionChips(
-    spreadActive: Boolean,
-    isLandscape: Boolean,
-    onToggleLandscapeSpread: () -> Unit,
-    onTogglePortraitSpread: () -> Unit,
-    fitMode: PageFitMode,
-    onSetFitMode: (PageFitMode) -> Unit,
-    rightToLeft: Boolean,
-    onToggleReadingDirection: () -> Unit,
-    modifier: Modifier = Modifier,
-    showFitMode: Boolean = true,
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SpreadChip(
-            spreadEnabled = spreadActive,
-            orientation = if (isLandscape) "Landscape" else "Portrait",
-            onClick = if (isLandscape) onToggleLandscapeSpread else onTogglePortraitSpread,
-        )
-        if (showFitMode) {
-            FitModeChip(
-                fitMode = fitMode,
-                onClick = {
-                    onSetFitMode(
-                        if (fitMode == PageFitMode.FIT_PAGE) PageFitMode.FIT_WIDTH else PageFitMode.FIT_PAGE,
-                    )
-                },
-            )
-        }
-        DirectionChip(rightToLeft = rightToLeft, onClick = onToggleReadingDirection)
-    }
-}
-
-/** Mode control that toggles between fit-to-page and fit-to-width. */
-@Composable
-private fun FitModeChip(fitMode: PageFitMode, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(Cream.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(
-            imageVector = if (fitMode == PageFitMode.FIT_WIDTH) Icons.Default.FitScreen else Icons.Default.AspectRatio,
-            contentDescription = "Switch fit mode",
-            tint = Cream,
-            modifier = Modifier.size(15.dp),
-        )
-        Text(
-            if (fitMode == PageFitMode.FIT_WIDTH) "WIDTH" else "PAGE",
-            fontFamily = Archivo,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-            letterSpacing = 1.sp,
-            color = Cream,
-        )
-    }
-}
-
-/** A single tap waits this long for a possible second tap before acting, enabling double-tap. */
+/** Existing double-tap arbitration window for zoom reset. */
 private const val DOUBLE_TAP_WINDOW_MS = 220L
 
-/** Reading-direction control that shows its current state (LTR/RTL) so its purpose is obvious. */
 @Composable
-private fun DirectionChip(rightToLeft: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(Cream.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = Cream, modifier = Modifier.size(15.dp))
-        Text(
-            if (rightToLeft) "RTL" else "LTR",
-            fontFamily = Archivo,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-            letterSpacing = 1.sp,
-            color = Cream,
-        )
-    }
-}
-
-/** Quick control for the current orientation's persisted layout preference. */
-@Composable
-private fun SpreadChip(spreadEnabled: Boolean, orientation: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(Cream.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.MenuBook,
-            contentDescription = "$orientation layout: ${if (spreadEnabled) "Two-page spread" else "Single page"}. Toggle layout",
-            tint = Cream,
-            modifier = Modifier.size(15.dp),
-        )
-        Text(
-            if (spreadEnabled) "SPREAD" else "SINGLE",
-            fontFamily = Archivo,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-            letterSpacing = 1.sp,
-            color = Cream,
-        )
-    }
-}
+private fun readerPositionLabel(page: String, total: Int): String =
+    stringResource(if (page.contains("-")) R.string.reader_pages_of else R.string.reader_page_of, page, total)
 
 private fun pageStatus(state: ReaderUiState): String {
     val page = if (state.isSpread) {

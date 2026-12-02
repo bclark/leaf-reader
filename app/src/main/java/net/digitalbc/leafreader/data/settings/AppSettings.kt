@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import net.digitalbc.leafreader.data.jellyfin.JellyfinCatalogueEntry
+import net.digitalbc.leafreader.data.jellyfin.JellyfinSnapshots
 
 /**
  * Lightweight app-wide preferences backed by [android.content.SharedPreferences].
@@ -138,6 +140,51 @@ class AppSettings internal constructor(private val prefs: android.content.Shared
             }
             return id
         }
+
+    internal val jellyfinShelfKey: String
+        get() = listOf(jellyfinServerUrl, jellyfinServerId, jellyfinUserId)
+            .joinToString(":") { "${it.length}:$it" }
+
+    internal val jellyfinShelfChanges = MutableStateFlow(0)
+
+    var onlyAddedJellyfin: Boolean
+        get() = hasJellyfinConfig && prefs.getBoolean("jellyfin_curated:$jellyfinShelfKey", false)
+        set(value) {
+            if (!hasJellyfinConfig) return
+            prefs.edit { putBoolean("jellyfin_curated:$jellyfinShelfKey", value) }
+            jellyfinShelfChanges.value++
+        }
+
+    fun jellyfinShelf(): List<JellyfinCatalogueEntry> {
+        if (!hasJellyfinConfig) return emptyList()
+        return prefs.getStringSet("jellyfin_shelf:$jellyfinShelfKey", emptySet()).orEmpty()
+            .mapNotNull { runCatching { JellyfinSnapshots.decode(it) }.getOrNull() }
+    }
+
+    fun toggleJellyfinShelf(entry: JellyfinCatalogueEntry) {
+        if (!hasJellyfinConfig || !entry.item.isImportable) return
+        val current = jellyfinShelf()
+        val next = if (current.any { it.item.id == entry.item.id })
+            current.filterNot { it.item.id == entry.item.id } else current + entry
+        prefs.edit {
+            putStringSet("jellyfin_shelf:$jellyfinShelfKey",
+                next.map { JellyfinSnapshots.encode(it) }.toSet())
+        }
+        jellyfinShelfChanges.value++
+    }
+
+    /** Membership only: never removes an archive, modifies progress, or re-adds a missing item. */
+    internal fun removeFromJellyfinShelf(expectedScope: String, itemIds: Set<String>) {
+        if (!hasJellyfinConfig || expectedScope != jellyfinShelfKey || itemIds.isEmpty()) return
+        val key = "jellyfin_shelf:$expectedScope"
+        val saved = prefs.getStringSet(key, emptySet()).orEmpty()
+        val remaining = saved.filterNot { snapshot ->
+            runCatching { JellyfinSnapshots.decode(snapshot).item.id in itemIds }.getOrDefault(false)
+        }
+        if (remaining.size == saved.size) return
+        prefs.edit { putStringSet(key, remaining.toSet()) }
+        jellyfinShelfChanges.value++
+    }
 
     val hasJellyfinConfig: Boolean
         get() = jellyfinServerUrl.isNotBlank() && jellyfinUserId.isNotBlank()

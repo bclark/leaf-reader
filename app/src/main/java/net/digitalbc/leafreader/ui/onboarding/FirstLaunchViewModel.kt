@@ -49,6 +49,7 @@ internal class FirstLaunchViewModel(
     private var connection: Deferred<Result<net.digitalbc.leafreader.data.jellyfin.JellyfinAuth>>? = null
     private val _connecting = MutableStateFlow(false)
     val connecting = _connecting.asStateFlow()
+    private var replaying = false
     private val _connectionFailed = MutableStateFlow(false)
     val connectionFailed = _connectionFailed.asStateFlow()
 
@@ -95,6 +96,15 @@ internal class FirstLaunchViewModel(
         }
     }
 
+    /** Replay is intentionally in memory; process death retains normal access to the existing library. */
+    fun restart() {
+        if (_state.value.destination != FirstLaunchState.COMPLETE || _state.value.busy) return
+        replaying = true
+        _connectionFailed.value = false
+        clearIntent()
+        _state.value = FirstLaunchUi(FirstLaunchState.WELCOME, busy = false)
+    }
+
     fun chooseFiles() {
         if (!available()) return
         _state.value = _state.value.copy(busy = true, error = null)
@@ -122,7 +132,7 @@ internal class FirstLaunchViewModel(
         viewModelScope.launch {
             try {
                 val baseline = (saved.get<LongArray>(BASELINE) ?: longArrayOf()).toSet()
-                withContext(io) { store.beginImport(baseline) }
+                if (!replaying) withContext(io) { store.beginImport(baseline) }
                 present(FirstLaunchPresentation.IMPORT)
                 saved[BATCH] = startImport(uris)
                 acceptOutcome(outcomes.value)
@@ -154,7 +164,7 @@ internal class FirstLaunchViewModel(
         _state.value = _state.value.copy(busy = true)
         viewModelScope.launch {
             try {
-                withContext(io) { store.beginSetup() }
+                if (!replaying) withContext(io) { store.beginSetup() }
                 present(FirstLaunchPresentation.SETUP)
             } catch (error: CancellationException) { throw error }
             catch (_: Exception) { returnToCard(FirstLaunchError.PREPARE) }
@@ -207,6 +217,12 @@ internal class FirstLaunchViewModel(
     }
 
     private fun save(next: FirstLaunchState) {
+        if (replaying) {
+            clearIntent()
+            _state.value = FirstLaunchUi(next, busy = false)
+            if (next == FirstLaunchState.COMPLETE) replaying = false
+            return
+        }
         saved[TARGET] = next.name
         _state.value = _state.value.copy(busy = true, error = null)
         viewModelScope.launch {

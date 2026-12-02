@@ -1180,6 +1180,35 @@ class LibraryRepositoryJellyfinTest {
     }
 
     @Test
+    fun removingShelfEntryKeepsOfflineCompletionAndDownload() = runBlocking {
+        val cbz = createValidCbzBytes(pageCount = 5)
+        server.enqueue(MockResponse().setResponseCode(200).setBody(okio.Buffer().write(cbz)))
+        credStore.saveAuth(JellyfinAuth("tok", "u", "srv", "Bryan"))
+        settings.jellyfinServerUrl = baseUrl()
+        settings.jellyfinAllowInsecureHttp = true
+        settings.jellyfinUserId = "u"
+        settings.jellyfinServerId = "srv"
+        settings.onlyAddedJellyfin = true
+        val item = JellyfinItem("shelf-issue", "Shelf.cbz", false, "cbz")
+        val entry = net.digitalbc.leafreader.data.jellyfin.JellyfinCatalogueEntry(item, "Book", false)
+        settings.toggleJellyfinShelf(entry)
+        val comicId = repository.importJellyfinComic(item).getOrThrow()
+        enableProgressFixture(comicId, ticks = 0L, played = false)
+        takeRequest()
+
+        saveOffline(comicId, page = 4)
+        settings.toggleJellyfinShelf(entry)
+        assertTrue(settings.jellyfinShelf().isEmpty())
+        assertNotNull(repository.getReadableComic(comicId))
+        assertEquals(true, outboxDao.getPendingForComic(comicId)?.markPlayed)
+
+        server.enqueue(MockResponse().setResponseCode(204))
+        repository.flushJellyfinOutbox()
+        assertProgress(takeRequest(), item.id, 4, token = "tok", played = true)
+        assertNull(outboxDao.getPendingForComic(comicId))
+    }
+
+    @Test
     fun sessionCancellationAbortsDelayedSyncOnDisconnect() = runBlocking {
         val cbzBytes = createValidCbzBytes(pageCount = 5)
         server.enqueue(

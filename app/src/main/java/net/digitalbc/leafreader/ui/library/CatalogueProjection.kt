@@ -41,6 +41,8 @@ private fun prepareCatalogue(base: CatalogueState): CatalogueState {
         (base.view == JellyfinCatalogueView.LISTS && base.collection == null) || it.played == false
     } else candidates
     val groups = if (base.view == JellyfinCatalogueView.SERIES)
-        JellyfinSeries.groups(base.accountScope, "", base.library?.id.orEmpty(), entries) else emptyList()
+        curatedShelfSeries(entries, base.library?.id).map { group ->
+            group.copy(key = "${base.accountScope.length}:${base.accountScope}:${base.library?.id.orEmpty()}:${group.key}")
+        } else emptyList()
     return base.copy(entries = entries, seriesGroups = groups)
 }

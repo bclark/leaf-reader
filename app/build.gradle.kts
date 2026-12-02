@@ -51,6 +51,14 @@ android {
     }
 
     buildTypes {
+        // Isolated Fold preview. Without the flag normal debug/release IDs are unchanged.
+        getByName("debug") {
+            if (providers.gradleProperty("leafShelfPreview").orNull == "true") {
+                applicationIdSuffix = ".shelfpreview"
+                versionNameSuffix = "-shelf-preview"
+                resValue("string", "app_name", "Leaf Shelf Preview")
+            }
+        }
         // Device fault injection has its own sandbox and is never packaged in release builds.
         create("recoveryQa") {
             initWith(getByName("debug"))

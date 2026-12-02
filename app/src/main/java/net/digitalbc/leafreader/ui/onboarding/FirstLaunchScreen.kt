@@ -110,8 +110,8 @@ internal fun FirstLaunchScreen(
                     }
                     Button(onClick = if (optional) onConnect else onChooseFile, enabled = enabled,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = if (optional) LeafSecondary else LeafAccent,
-                            contentColor = if (optional) PaperWhite else DeepInk),
+                        colors = ButtonDefaults.buttonColors(containerColor = LeafAccent,
+                            contentColor = DeepInk),
                         contentPadding = PaddingValues(16.dp),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).focusRequester(primaryFocus)) {
                         Icon(if (optional) Icons.Default.Dns else Icons.Default.FolderOpen, null)

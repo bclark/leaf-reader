@@ -113,7 +113,7 @@ class ReaderViewModel(
         if (archive.pageCount != comic.pageCount) {
             repository.updateComicPageCount(comicId, archive.pageCount)
         }
-        _state.update { it.copy(title = comic.title, pageCount = archive.pageCount, rightToLeft = rightToLeft) }
+        _state.update { it.copy(title = readerDisplayTitle(comic.title, comic.series, comic.issueNumber), pageCount = archive.pageCount, rightToLeft = rightToLeft) }
         val requestedPage = lastRequestedPage ?: comic.lastPage
         val targetPage = requestedPage.coerceIn(0, archive.pageCount - 1)
         val targetSlot = if (targetPage != comic.lastPage) 0 else comic.lastSlot
@@ -388,3 +388,7 @@ data class ReaderUiState(
     /** 1-based panel number for display, or null when showing the whole page. */
     val panelLabel: Int? get() = if (slot in 1..panels.size) slot else null
 }
+
+/** Prefer the structured library identity, falling back to the shared filename parser. */
+internal fun readerDisplayTitle(title: String, series: String?, issueNumber: Float?): String =
+    net.digitalbc.leafreader.data.archive.ComicMetadataParser.readerTitle("$title.cbz", series, issueNumber?.toString(), false)

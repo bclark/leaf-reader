@@ -102,6 +102,7 @@ fun JellyfinBrowserScreen(
 ) {
     val browser by viewModel.jellyfinBrowser.collectAsStateWithLifecycle()
     val detail by viewModel.jellyfinDetail.collectAsStateWithLifecycle()
+    val shelfRevision by viewModel.jellyfinShelfChanges.collectAsStateWithLifecycle()
     val syncingProgress by viewModel.resolvingProgress.collectAsStateWithLifecycle()
     val progressSyncError by viewModel.progressChoiceError.collectAsStateWithLifecycle()
     val syncRetryMessage = stringResource(R.string.sync_choice_retry)
@@ -189,6 +190,8 @@ fun JellyfinBrowserScreen(
                 syncing = syncingProgress,
                 syncError = progressSyncError,
                 onRemoveDownload = state.identity?.let { identity -> ({ viewModel.removeJellyfinDownload(identity, removeFailureMessage) }) },
+                inShelf = remember(state, shelfRevision) { viewModel.isDetailOnShelf(state) },
+                onToggleShelf = if (viewModel.canManageDetailShelf(state)) ({ viewModel.toggleDetailShelf(state) }) else null,
                 confirmRemovalRequired = viewModel.confirmDownloadRemoval,
                 removingDownload = removingDownload,
             )

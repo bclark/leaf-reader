@@ -13,6 +13,23 @@ data class ComicMetadata(
 
 object ComicMetadataParser {
 
+    /** Reader-only fallback for release filenames; never rewrites stored metadata or archive names. */
+    fun readerTitle(filename: String, series: String?, issueNumber: String?, preserveSeries: Boolean): String {
+        val base = filename.substringBeforeLast('.', filename)
+        val readable = base.replace(Regex("""\([^)]*\)|\[[^]]*]"""), " ")
+            .replace(Regex("""([a-z])([A-Z])"""), "$1 $2")
+            .replace(Regex("""([A-Z])([A-Z][a-z])"""), "$1 $2")
+            .trim().replace(Regex("""(?<=[A-Za-z])(\d+(?:\.\d+)?)$"""), " $1")
+        val inferred = parseFilename("$readable.cbz")
+        val issue = issueNumber?.toFloatOrNull()?.takeIf { it.isFinite() } ?: inferred.issueNumber
+        val supplied = series?.trim()?.takeIf { it.isNotEmpty() }
+        val looksLikeFilename = supplied != null && supplied == parseFilename(filename).series && (supplied.any { it == '(' || it == '[' } || Regex("""[A-Za-z]\d+$""").containsMatchIn(supplied))
+        val name = supplied?.takeIf { preserveSeries || issueNumber != null || !looksLikeFilename }
+            ?: inferred.series ?: readable.ifBlank { base }
+        return if (issue != null) "$name #${issue.toString().removeSuffix(".0")}" else name
+    }
+
+
     /**
      * Parses a comic filename into structured metadata as a heuristic fallback.
      * Handles common patterns like:

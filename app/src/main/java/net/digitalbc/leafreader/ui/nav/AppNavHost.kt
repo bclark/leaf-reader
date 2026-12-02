@@ -40,7 +40,7 @@ private object Routes {
 }
 
 @Composable
-fun AppNavHost() {
+fun AppNavHost(onShowSetup: (() -> Unit)? = null) {
     val navController = rememberNavController()
     val currentEntry by navController.currentBackStackEntryAsState()
     val app = LocalContext.current.applicationContext as ComicReaderApp
@@ -93,10 +93,10 @@ fun AppNavHost() {
                     navController.navigate(Routes.DRIVE)
                 },
                 onConnectJellyfin = { navController.navigate("menu?section=jellyfin") },
-                onOpenJellyfin = {
-                    libraryVm.setLibraryFilter(net.digitalbc.leafreader.ui.library.LibraryFilter.ALL)
-                    catalogueVm.ensureRetry()
+                onOpenJellyfin = { query ->
+                    navController.navigate("${Routes.JELLYFIN}?q=${Uri.encode(query)}") { launchSingleTop = true }
                 },
+                settings = app.settings,
             )
         }
         composable(
@@ -138,14 +138,20 @@ fun AppNavHost() {
                 onBack = { navController.popBackStack() },
             )
         }
-        // Restore older tasks into the main library; this is no longer a separate catalogue destination.
-        composable(Routes.JELLYFIN) {
-            LaunchedEffect(Unit) {
-                navController.navigate(Routes.LIBRARY) {
-                    popUpTo(navController.graph.id)
-                    launchSingleTop = true
-                }
-            }
+        composable(Routes.JELLYFIN + "?q={q}", arguments = listOf(
+            navArgument("q") { type = NavType.StringType; defaultValue = "" },
+        )) { entry ->
+            val browserCatalogue: JellyfinCatalogueViewModel = viewModel(factory = JellyfinCatalogueViewModel.factory(app))
+            val browserLibrary: LibraryViewModel = viewModel(factory = LibraryViewModel.factory(app))
+            net.digitalbc.leafreader.ui.library.ConnectedLibraryScreen(
+                catalogue = browserCatalogue,
+                library = browserLibrary,
+                settings = app.settings,
+                initialQuery = entry.arguments?.getString("q").orEmpty(),
+                onOpenComic = { navController.navigate(Routes.reader(it)) },
+                onBack = { navController.popBackStack() },
+                onOpenSettings = { navController.navigate("menu?section=jellyfin") },
+            )
         }
         composable(Routes.MENU + "?section={section}", arguments = listOf(
             navArgument("section") { type = NavType.StringType; defaultValue = "" },
@@ -155,6 +161,7 @@ fun AppNavHost() {
                 app = app,
                 openJellyfinSetup = menuEntry.arguments?.getString("section") == "jellyfin",
                 catalogueRefreshAt = { catalogueState.refreshTimeFor(catalogueVm.positionScope) },
+                onShowSetup = onShowSetup,
                 onBack = {
                     if (connectedOnEntry != libraryVm.hasJellyfinConfig) {
                         if (!libraryVm.hasJellyfinConfig) libraryVm.ensureJellyfinLanding()
