@@ -65,7 +65,9 @@ Select the **Leaf** scheme and an iOS simulator. For more details, see the [iOS 
 ## Help, credits, and license
 
 - [Report a bug or suggest a feature](https://github.com/bclark/leaf-reader/issues). Include your version, device, and whether the comic is local, from SMB, or from Jellyfin. Don't include passwords or server tokens.
-- [Privacy policies](PRIVACY.md) · [Optional Ko-fi tip](https://ko-fi.com/bryanclark)
+- [Privacy policies](PRIVACY.md)
+
+<a href="https://ko-fi.com/R6R5DAM8Z"><img src="docs/badges/support-me-on-kofi.png" height="72" alt="Support Bryan Clark on Ko-fi (optional tip)"></a>
 
 Leaf is maintained by [Bryan Clark](https://github.com/bclark) and is a fork of [Chika](https://github.com/batunii/chika) by Chakra, who created the original reader, shared architecture, and visual design.
 
