@@ -44,23 +44,22 @@ enum Leaf {
     static let creamMuted = paperWhite.opacity(0.55)
 }
 
-/// Brand type: Fraunces (display — wordmark, screen and comic titles at 15pt and up) and Archivo
-/// (UI labels, body). Small labels, chips, badges and button text use Archivo Bold caps, never Fraunces.
-/// Fraunces ships as a variable TTF (PS name "Fraunces-SemiBold", SOFT 100 / WONK 0 baked in) with
-/// `wght` 400–800 and `opsz` 9–144; CoreText applies optical size automatically.
-/// Archivo ships as a single variable TTF (PS name "Archivo-SemiBold") with a `wght` axis 100–900.
+/// Brand type: one family, Schibsted Grotesk. `leafDisplay` (ExtraBold static instance) is for the
+/// wordmark and screen and comic titles at 15pt and up, in sentence case. `leafText` drives the
+/// variable font (PS name "SchibstedGrotesk-SemiBold", `wght` 400–900) for body, buttons and small
+/// Bold caps labels.
 extension Font {
-    static func fraunces(_ size: CGFloat) -> Font { .custom("Fraunces-SemiBold", fixedSize: size) }
+    static func leafDisplay(_ size: CGFloat) -> Font { .custom("SchibstedGrotesk-ExtraBold", fixedSize: size) }
 
-    /// Archivo at a specific weight (100–900) by driving the variable font's `wght` axis directly —
+    /// Schibsted Grotesk at a specific weight (400–900) by driving the variable font's `wght` axis directly —
     /// SwiftUI's `.weight()` can't pick a variable-font instance (it would synthesize a fake bold),
     /// so Android's real ExtraBold/Bold/Medium weights are matched via the CoreText variation axis.
     /// Defaults to 600 (SemiBold), the baseline UI weight. If the axis can't be applied the font
     /// stays at its SemiBold base — never dropping to the system font.
-    static func archivo(_ size: CGFloat, weight: CGFloat = 600) -> Font {
+    static func leafText(_ size: CGFloat, weight: CGFloat = 600) -> Font {
         let wghtAxis = UInt32(0x77676874) // 'wght'
         let descriptor = UIFontDescriptor(fontAttributes: [
-            .name: "Archivo-SemiBold",
+            .name: "SchibstedGrotesk-SemiBold",
             UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wghtAxis: weight],
         ])
         return Font(UIFont(descriptor: descriptor, size: size))
@@ -79,7 +78,7 @@ extension Color {
     }
 }
 
-/// Archivo kicker: uppercase, wide tracking — the tag/label style used across the UI.
+/// Kicker: uppercase, wide tracking — the tag/label style used across the UI.
 struct KickerText: View {
     let text: String
     var size: CGFloat = 11
@@ -89,13 +88,13 @@ struct KickerText: View {
     }
     var body: some View {
         Text(text.uppercased())
-            .font(.archivo(size))
+            .font(.leafText(size))
             .tracking(2)
             .foregroundColor(color)
     }
 }
 
-/// Opt-in Dynamic Type for Archivo controls, preserving the variable-font weight.
+/// Opt-in Dynamic Type for Leaf text controls, preserving the variable-font weight.
 private struct LeafControlFont: ViewModifier {
     @ScaledMetric private var size: CGFloat
     let weight: CGFloat
@@ -106,7 +105,7 @@ private struct LeafControlFont: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.font(.archivo(size, weight: weight))
+        content.font(.leafText(size, weight: weight))
     }
 }
 

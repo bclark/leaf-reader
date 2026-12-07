@@ -15,7 +15,7 @@ struct SmbBrowserView: View {
             List {
                 Section {
                     Text(model.state.path.isEmpty ? String(localized: "Drive folder") : model.state.path)
-                        .font(.archivo(15, weight: 700))
+                        .font(.leafText(15, weight: 700))
                     HStack {
                         Button("Up") { model.up() }.disabled(model.state.path.isEmpty || model.busy)
                         Spacer()

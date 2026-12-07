@@ -47,7 +47,7 @@ Comic artwork: [**Pepper&Carrot**](https://www.peppercarrot.com) by **David Revo
 > [!NOTE]
 > **Leaf** is a friendly fork of [**Chika**](https://github.com/batunii/chika) by [Chakra](https://github.com/batunii).
 > 
-> The core on-device ML panel-detection engine, Kotlin Multiplatform architecture (`:shared`), and distinctive pulp-comic design system (Fraunces & Archivo typography with halftone ink, crimson, and cream styling) were created by Chakra for Chika. All credit for that foundational work belongs to the upstream project.
+> The core on-device ML panel-detection engine, Kotlin Multiplatform architecture (`:shared`), and distinctive pulp-comic design system (Schibsted Grotesk typography with halftone ink, crimson, and cream styling) were created by Chakra for Chika. All credit for that foundational work belongs to the upstream project.
 > 
 > * Upstream Repository: [github.com/batunii/chika](https://github.com/batunii/chika)
 > * Original Author: [Chakra (batunii)](https://github.com/batunii)
@@ -100,7 +100,7 @@ Platform-independent logic is organized in `:shared`, a Kotlin Multiplatform mod
   ui/brand       Component kit (wordmark, halftone patterns, gold leaf emblem, dog-eared bookmark badges)
   ui/library     LibraryScreen & LibraryViewModel (grid density, real-time search, batch import)
   ui/reader      ReaderScreen & ReaderViewModel (3D page curl, panel camera, gestures, page slide)
-  ui/theme       Leaf brand palette (Forest Green, Sage, Gold Accent, Deep Ink, Paper White) + Fraunces/Archivo type
+  ui/theme       Leaf brand palette (Forest Green, Sage, Gold Accent, Deep Ink, Paper White) + Schibsted Grotesk type
 
 iosApp (Native iOS SwiftUI)
   Sources/       SwiftUI views (ReaderView, LibraryView, MenuView) backed by LeafShared framework
@@ -152,7 +152,7 @@ Leaf is licensed under the **Mozilla Public License 2.0** — see [`LICENSE`](LI
 Third-party libraries, bundled models, and fonts retain their respective licenses:
 - **Chika upstream base:** [batunii/chika](https://github.com/batunii/chika) (MPL 2.0)
 - **Panel Detection Model:** [`leoxs22/manga-panel-detector-yolo26n`](https://huggingface.co/leoxs22/manga-panel-detector-yolo26n) (GNU AGPL-3.0, derived from Ultralytics YOLO; trained on Manga109-s + COMICS)
-- **Fonts:** [Fraunces](https://fonts.google.com/specimen/Fraunces) and [Archivo](https://fonts.google.com/specimen/Archivo) (SIL Open Font License 1.1)
+- **Fonts:** [Schibsted Grotesk](https://fonts.google.com/specimen/Schibsted+Grotesk) (SIL Open Font License 1.1)
 - **Libraries:** TensorFlow Lite, Apache Commons Compress, 7-Zip-JBinding (LGPL-2.1, full flavor), SMBJ
 
 Detailed license audits and source disclosures are documented in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

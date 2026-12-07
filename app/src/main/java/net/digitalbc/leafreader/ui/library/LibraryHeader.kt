@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.digitalbc.leafreader.R
-import net.digitalbc.leafreader.ui.theme.Archivo
+import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.Ochre
 
 @Composable
@@ -31,7 +31,7 @@ internal fun LibraryTabs(selected: LibraryFilter, onSelect: (LibraryFilter) -> U
                     LibraryFilter.SERIES -> R.string.library_view_series
                     LibraryFilter.READING_LISTS -> R.string.library_view_lists
                     LibraryFilter.OFFLINE -> R.string.library_view_offline
-                }), modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp), fontFamily = Archivo,
+                }), modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp), fontFamily = LeafText,
                     maxLines = if (largeType) 1 else 2, softWrap = !largeType)
             }
         }

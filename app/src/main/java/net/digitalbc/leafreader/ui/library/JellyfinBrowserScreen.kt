@@ -80,7 +80,7 @@ import net.digitalbc.leafreader.data.jellyfin.JellyfinView
 import net.digitalbc.leafreader.data.settings.ThemeMode
 import net.digitalbc.leafreader.ui.brand.OchreBadge
 import net.digitalbc.leafreader.ui.brand.halftone
-import net.digitalbc.leafreader.ui.theme.Archivo
+import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.ComicReaderTheme
 import net.digitalbc.leafreader.ui.theme.DeepInk
 import net.digitalbc.leafreader.ui.theme.Ink
@@ -326,7 +326,7 @@ fun JellyfinBrowserScreenContent(
                     OchreBadge("JELLYFIN")
                     Text(
                         browser.currentTitle,
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontSize = 11.sp,
                         color = PaperWhiteMuted,
                         maxLines = 1,
@@ -349,15 +349,15 @@ fun JellyfinBrowserScreenContent(
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                Text(stringResource(R.string.library_title), fontFamily = Archivo)
+                Text(stringResource(R.string.library_title), fontFamily = LeafText)
             }
             TextButton(onClick = onOpenLibraries, modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                Text(stringResource(R.string.jellyfin_libraries_action), fontFamily = Archivo)
+                Text(stringResource(R.string.jellyfin_libraries_action), fontFamily = LeafText)
             }
             TextButton(onClick = onOpenSettings, modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                Text(stringResource(R.string.jellyfin_settings_action), fontFamily = Archivo)
+                Text(stringResource(R.string.jellyfin_settings_action), fontFamily = LeafText)
             }
         }
 
@@ -382,7 +382,7 @@ fun JellyfinBrowserScreenContent(
                     ) {
                         Text(
                             text = if (selectedCount > 0) "$selectedCount SELECTED" else "${importableItems.size} COMICS AVAILABLE",
-                            fontFamily = Archivo,
+                            fontFamily = LeafText,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
                             color = if (selectedCount > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -404,7 +404,7 @@ fun JellyfinBrowserScreenContent(
                                 ) {
                                     Text(
                                         stringResource(R.string.jellyfin_deselect_all),
-                                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
+                                        fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                         fontSize = 10.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -424,7 +424,7 @@ fun JellyfinBrowserScreenContent(
                             ) {
                                 Text(
                                     if (allSelected) stringResource(R.string.jellyfin_clear) else stringResource(R.string.jellyfin_select_all),
-                                    fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
+                                    fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                     fontSize = 10.5.sp,
                                     color = if (allSelected) Ink else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -500,7 +500,7 @@ fun JellyfinBrowserScreenContent(
                     ) {
                         Text(
                             "DOWNLOAD $selectedCount ${if (selectedCount == 1) "COMIC" else "COMICS"}",
-                            fontFamily = Archivo, fontWeight = FontWeight.Bold,
+                            fontFamily = LeafText, fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             letterSpacing = 0.5.sp,
                             color = Ink,
@@ -521,7 +521,7 @@ fun JellyfinBrowserScreenContent(
                     ) {
                         Text(
                             importDetail ?: stringResource(R.string.importing),
-                            fontFamily = Archivo,
+                            fontFamily = LeafText,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -555,7 +555,7 @@ fun JellyfinBrowserScreenContent(
                             ) {
                                 Text(
                                     stringResource(R.string.cancel).uppercase(),
-                                    fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
+                                    fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.error,
                                 )
@@ -591,7 +591,7 @@ fun JellyfinLoadingStateView(
             )
             Text(
                 text = stringResource(if (isRoot) R.string.jellyfin_loading_libraries else R.string.jellyfin_loading_items),
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -671,7 +671,7 @@ fun JellyfinErrorStateView(
 
             Text(
                 text = stringResource(titleRes),
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.error,
@@ -680,7 +680,7 @@ fun JellyfinErrorStateView(
 
             Text(
                 text = stringResource(descRes),
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -700,7 +700,7 @@ fun JellyfinErrorStateView(
             ) {
                 Text(
                     text = stringResource(R.string.jellyfin_retry),
-                    fontFamily = Archivo, fontWeight = FontWeight.Bold,
+                    fontFamily = LeafText, fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     letterSpacing = 0.5.sp,
                     color = Ink,
@@ -738,7 +738,7 @@ fun JellyfinEmptyStateView(
             }
             Text(
                 text = stringResource(if (isRoot) R.string.jellyfin_no_libraries else R.string.jellyfin_no_items),
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -746,7 +746,7 @@ fun JellyfinEmptyStateView(
             )
             Text(
                 text = stringResource(if (isRoot) R.string.jellyfin_no_libraries_detail else R.string.jellyfin_no_items_detail),
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -781,7 +781,7 @@ private fun JellyfinViewRow(
         Column(Modifier.weight(1f)) {
             Text(
                 view.name,
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -789,7 +789,7 @@ private fun JellyfinViewRow(
             view.collectionType?.let { type ->
                 Text(
                     type.uppercase(),
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -825,7 +825,7 @@ internal fun JellyfinItemRow(
             cover(item, Modifier.size(width = 48.dp, height = 72.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(item.name, fontFamily = Archivo, fontWeight = FontWeight.Bold,
+            Text(item.name, fontFamily = LeafText, fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!item.isFolder) {

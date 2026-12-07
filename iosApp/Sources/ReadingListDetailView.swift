@@ -104,7 +104,7 @@ struct ReadingListDetailView: View {
                                 .font(.system(size: 16, weight: .bold))
                                 .foregroundColor(Leaf.ink)
                             Text("ADD COMICS")
-                                .font(.custom("Archivo-SemiBold", size: 15, relativeTo: .headline))
+                                .font(.custom("SchibstedGrotesk-SemiBold", size: 15, relativeTo: .headline))
                                 .tracking(0.8)
                                 .foregroundColor(Leaf.ink)
                         }
@@ -208,7 +208,7 @@ struct ReadingListDetailView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(currentList?.name ?? String(localized: "Reading List"))
-                    .font(.custom("Fraunces-SemiBold", size: 18, relativeTo: .headline))
+                    .font(.custom("SchibstedGrotesk-ExtraBold", size: 18, relativeTo: .headline))
                     .foregroundColor(Leaf.cream)
                     .lineLimit(1)
                 Text("CUSTOM STORYLINE / READING LIST")
@@ -337,7 +337,7 @@ struct ReadingListDetailView: View {
                 .disabled(member.book == nil && member.linked == nil)
                 HStack(alignment: .top) {
                     Text("#\(order)")
-                        .font(.archivo(columns >= 4 ? 8.5 : 10, weight: 700)).foregroundStyle(Leaf.cream)
+                        .font(.leafText(columns >= 4 ? 8.5 : 10, weight: 700)).foregroundStyle(Leaf.cream)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Leaf.ink.opacity(0.88), in: RoundedCornerShape(cornerRadius: 3))
                     Spacer()
@@ -387,7 +387,7 @@ struct ReadingListDetailView: View {
             // Left: Unified Read Badge + Slim Progress Bar
             VStack(alignment: .leading, spacing: 6) {
                 Text(statusText)
-                    .font(.custom("Archivo-SemiBold", size: 12, relativeTo: .headline))
+                    .font(.custom("SchibstedGrotesk-SemiBold", size: 12, relativeTo: .headline))
                     .tracking(0.5)
                     .foregroundColor(badgeColor)
                     .lineLimit(1)
@@ -449,7 +449,7 @@ struct ReadingListDetailView: View {
                                 Image(systemName: "play.fill")
                                     .font(.system(size: 12, weight: .bold))
                                 Text(shortActionLabel)
-                                    .font(.custom("Archivo-SemiBold", size: 13, relativeTo: .headline))
+                                    .font(.custom("SchibstedGrotesk-SemiBold", size: 13, relativeTo: .headline))
                                     .tracking(0.6)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -485,7 +485,7 @@ struct ReadingListDetailView: View {
     private var emptyStateCard: some View {
         VStack(spacing: 10) {
             Text("This list is empty")
-                .font(.custom("Fraunces-SemiBold", size: 16, relativeTo: .headline))
+                .font(.custom("SchibstedGrotesk-ExtraBold", size: 16, relativeTo: .headline))
                 .foregroundColor(Leaf.text.opacity(0.75))
             Text("Tap + ADD COMICS in the bottom corner to curate your reading order.")
                 .leafControlFont(12, weight: 500)
@@ -664,7 +664,7 @@ struct ReadingListComicCard: View {
                 VStack {
                     HStack(alignment: .top) {
                         Text("#\(sequenceNumber)")
-                            .font(.archivo(columns >= 4 ? 8.5 : 10, weight: 700))
+                            .font(.leafText(columns >= 4 ? 8.5 : 10, weight: 700))
                             .foregroundColor(Leaf.cream)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -750,7 +750,7 @@ struct ReadingListComicCard: View {
             }
 
             Text(displayTitle)
-                .font(.archivo(columns >= 4 ? 10 : 12, weight: 800))
+                .font(.leafText(columns >= 4 ? 10 : 12, weight: 800))
                 .foregroundColor(Leaf.text)
                 .lineLimit(2)
                 .padding(.top, columns >= 4 ? 6 : 9)
@@ -758,7 +758,7 @@ struct ReadingListComicCard: View {
             Text(started
                  ? String(localized: "\(progressFraction.formatted(.percent.precision(.fractionLength(0)))) · page \(lastPage + 1) of \(pageCount)")
                  : String(localized: "\(pageCount) pages"))
-                .font(.archivo(columns >= 4 ? 8.5 : 9.5, weight: 500))
+                .font(.leafText(columns >= 4 ? 8.5 : 9.5, weight: 500))
                 .foregroundColor(started ? Leaf.goldText : Leaf.secondaryText)
                 .lineLimit(1)
                 .padding(.top, 2)

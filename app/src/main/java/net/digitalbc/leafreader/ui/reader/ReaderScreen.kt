@@ -116,7 +116,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.digitalbc.leafreader.detection.Panel
 import net.digitalbc.leafreader.ui.brand.PageCoin
 import net.digitalbc.leafreader.ui.brand.Reticle
-import net.digitalbc.leafreader.ui.theme.Archivo
+import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.Cream
 import net.digitalbc.leafreader.ui.theme.CreamMuted
 import net.digitalbc.leafreader.ui.theme.PaperWhite
@@ -336,7 +336,7 @@ fun ReaderScreen(
                         CustomAccessibilityAction(closeLabel) { onBack(); true }) },
                 colors = androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = LeafPrimary, contentColor = Cream),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            ) { Text(stringResource(R.string.reader_controls), fontFamily = Archivo) }
+            ) { Text(stringResource(R.string.reader_controls), fontFamily = LeafText) }
         }
 
         AnimatedVisibility(
@@ -355,11 +355,11 @@ fun ReaderScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_close), tint = Cream)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(state.title, fontFamily = Archivo, fontWeight = FontWeight.Bold,
+                    Text(state.title, fontFamily = LeafText, fontWeight = FontWeight.Bold,
                         fontSize = 16.sp, color = Cream, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(if (net.digitalbc.leafreader.ComicReaderApp.EXPERIMENT_DISABLE_PANEL_READING)
                             readerPositionLabel(if (state.isSpread && state.pageIndex + 1 < state.pageCount) "${state.pageIndex + 1}-${state.pageIndex + 2}" else "${state.pageIndex + 1}", state.pageCount)
-                        else pageStatus(state), fontFamily = Archivo, fontSize = 12.sp, color = Cream,
+                        else pageStatus(state), fontFamily = LeafText, fontSize = 12.sp, color = Cream,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 var optionsExpanded by remember { mutableStateOf(false) }
@@ -461,7 +461,7 @@ private fun PageScrubber(
                         )
                         Text(
                             if (pageSlideEnabled) "PAGE FLIP" else "PANEL BY PANEL",
-                            fontFamily = Archivo, fontWeight = FontWeight.Bold,
+                            fontFamily = LeafText, fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             letterSpacing = 1.sp,
                             color = PaperWhite,
@@ -471,7 +471,7 @@ private fun PageScrubber(
             }
             Text(
                 readerPositionLabel(shownPageLabel, pageCount),
-                fontFamily = Archivo, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Cream,
+                fontFamily = LeafText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Cream,
             )
         }
         val isRtlLayout = LocalLayoutDirection.current == LayoutDirection.Rtl

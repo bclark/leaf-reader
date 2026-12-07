@@ -31,9 +31,9 @@ Proposed pairings: paper on forest, ink on gold, dark accent text on light surfa
 
 ## Type, spacing and motion
 
-Native fonts (approved by Bryan 2026-12-07, replacing Anton): Fraunces for display (wordmark, screen, dialog and comic titles at 15pt/sp and up, sentence case), Archivo for UI and body. Small labels, chips, badges and button text use Archivo Bold caps, never the display face. Preserve variable-font weights; use native semantic styles and relative scaling. Sentence case for actions/errors; uppercase wrappers must not impair localization or accessible names. Never solve clipping by shrinking labels.
+Native font (approved by Bryan 2026-12-07, replacing Anton and Archivo): Schibsted Grotesk throughout. Display (wordmark, screen, dialog and comic titles at 15pt/sp and up) uses ExtraBold in sentence case; body and UI use the variable weights; small labels, chips, badges and buttons use Bold caps. Preserve variable-font weights; use native semantic styles and relative scaling. Sentence case for actions/errors; uppercase wrappers must not impair localization or accessible names. Never solve clipping by shrinking labels.
 
-Proposed iOS starting sizes: 17pt body/action, 13–15pt supporting text, subject to actual scaling/layout. Android uses scalable sp/native styles. Website Inter remains appropriate for the DigitalBC shell/prose; Fraunces Leaf headings are proposed for the website, not approved.
+Proposed iOS starting sizes: 17pt body/action, 13–15pt supporting text, subject to actual scaling/layout. Android uses scalable sp/native styles. Website Inter remains appropriate for the DigitalBC shell/prose; Schibsted Grotesk Leaf headings are proposed for the website, not approved.
 
 Proposed spacing roles: 4/8/12/16/24/32 native units, adopted incrementally. Retain existing small radii/restrained hard shadows where useful; no mandatory cross-platform shadow/radius framework. Proposed motion: feedback 120–180ms, navigation 200–260ms, optional decoration. Respect platform reduced-motion settings separately from reader motion preferences.
 

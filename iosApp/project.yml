@@ -91,8 +91,8 @@ targets:
               NSExceptionAllowsInsecureHTTPLoads: true
         UILaunchScreen: {}
         UIAppFonts:
-          - Fraunces-Variable.ttf
-          - Archivo-Variable.ttf
+          - SchibstedGrotesk-Variable.ttf
+          - SchibstedGrotesk-ExtraBold.ttf
         # Landscape matters for a comic reader (wide panels/spreads); iPad must support all
         # orientations for App Store review.
         UISupportedInterfaceOrientations:

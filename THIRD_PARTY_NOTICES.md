@@ -19,8 +19,7 @@ This document details all third-party software libraries, native binaries, fonts
 | **7-Zip-JBinding-4Android** (`Release-16.02-2.03`) | **GNU LGPL-2.1** (+ unRAR restriction, BSD) | Android ONLY | Yes (native `.so`) | Retain LGPL-2.1 notice & unRAR restriction; allow library replacement (§6). See LGPL section below. |
 | **ZIPFoundation** (`0.9.19`) | MIT | iOS ONLY | Yes (compiled) | Retain MIT copyright notice. © Thomas Weichselbaumer |
 | **libarchive** (`libarchive-for-swift:1.0.0`) | BSD 2-Clause / 3-Clause / Public Domain | iOS ONLY | Yes (compiled) | Retain BSD license notice. © Tim Kientzle et al. |
-| **Fraunces Font** (`Fraunces-Variable.ttf` / `fraunces_variable.ttf`) | OFL-1.1 | Android / iOS | Yes (asset) | Retain SIL OFL text; do not sell font standalone. © The Fraunces Project Authors |
-| **Archivo Font** (`Archivo-Variable.ttf`) | OFL-1.1 | Android / iOS | Yes (asset) | Retain SIL OFL text; do not sell font standalone. © Omnibus-Type |
+| **Schibsted Grotesk Font** (`SchibstedGrotesk-Variable.ttf`, `SchibstedGrotesk-ExtraBold.ttf` / `schibsted_grotesk_variable.ttf`) | OFL-1.1 | Android / iOS | Yes (asset) | Retain SIL OFL text; do not sell font standalone. © The Schibsted-Grotesk Project Authors |
 | **Panel Detection Model** (`manga_panel_detector_int8.tflite`) | **AGPL-3.0** (Derived from Ultralytics YOLO) | Repository / training only | No (excluded from Android & iOS release builds) | Trained on Manga109-s + COMICS. Excluded from packaged app binaries. See Model section below. |
 
 MPL-2.0 (Leaf) is compatible with combining larger works governed by the above licenses (MPL-2.0 §3.3).
@@ -52,10 +51,9 @@ Full text: [`THIRD_PARTY_LICENSES/BSD-libarchive.txt`](THIRD_PARTY_LICENSES/BSD-
 - **libarchive** via `libarchive-for-swift` (`1.0.0`) — © 2003-2024 Tim Kientzle et al. Used for CBR/RAR archive decompression on iOS.
 
 ### SIL Open Font License 1.1 (OFL-1.1)
-Full texts: [`THIRD_PARTY_LICENSES/OFL-1.1-Fraunces.txt`](THIRD_PARTY_LICENSES/OFL-1.1-Fraunces.txt), [`THIRD_PARTY_LICENSES/OFL-1.1-Archivo.txt`](THIRD_PARTY_LICENSES/OFL-1.1-Archivo.txt)
+Full text: [`THIRD_PARTY_LICENSES/OFL-1.1-SchibstedGrotesk.txt`](THIRD_PARTY_LICENSES/OFL-1.1-SchibstedGrotesk.txt)
 
-- **Fraunces** (Display Font) — © 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces). Bundled as a partial instance of the upstream variable font (SOFT 100, WONK 0, weights 400–800, optical size 9–144); no Reserved Font Name is declared.
-- **Archivo** (UI Font) — © 2019 Omnibus-Type (`omnibus-type@omnibus-type.com`).
+- **Schibsted Grotesk** (Display and UI Font) — © 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk). Bundled as instances of the upstream variable font (variable with a SemiBold default, plus a static ExtraBold for iOS display text); no Reserved Font Name is declared.
 - *Obligation:* Fonts are bundled as application assets. Copyright and OFL license texts are retained. Fonts are not sold on a standalone basis.
 
 ---

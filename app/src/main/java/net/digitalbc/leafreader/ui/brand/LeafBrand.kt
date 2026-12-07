@@ -32,8 +32,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import net.digitalbc.leafreader.ui.theme.Fraunces
-import net.digitalbc.leafreader.ui.theme.Archivo
+import net.digitalbc.leafreader.ui.theme.LeafDisplay
+import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.Cream
 import net.digitalbc.leafreader.ui.theme.CreamMuted
 import net.digitalbc.leafreader.ui.theme.Crimson
@@ -147,7 +147,7 @@ fun Reticle(
 
 /* ---- Logo system --------------------------------------------------------------- */
 
-/** "Leaf" lockup (Fraunces in cream alongside Leaf icon, without kicker). */
+/** "Leaf" lockup (LeafDisplay in cream alongside Leaf icon, without kicker). */
 @Composable
 fun LeafWordmark(modifier: Modifier = Modifier) {
     Row(
@@ -162,7 +162,7 @@ fun LeafWordmark(modifier: Modifier = Modifier) {
         )
         Text(
             text = "Leaf",
-            fontFamily = Fraunces,
+            fontFamily = LeafDisplay,
             fontSize = 28.sp,
             letterSpacing = 0.sp,
             color = Cream,
@@ -175,7 +175,7 @@ fun LeafWordmark(modifier: Modifier = Modifier) {
 fun OchreBadge(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        fontFamily = Archivo, fontWeight = FontWeight.Bold,
+        fontFamily = LeafText, fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         letterSpacing = 0.6.sp,
         color = Ink,
@@ -276,21 +276,21 @@ fun PageCoin(
         ) {
             Text(
                 text = pageLabel,
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontWeight = FontWeight.Medium,
                 fontSize = 15.sp,
                 color = Ink,
             )
             Text(
                 text = "/",
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontWeight = FontWeight.Normal,
                 fontSize = 13.sp,
                 color = Ink.copy(alpha = 0.55f),
             )
             Text(
                 text = "$total",
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
                 color = Ink.copy(alpha = 0.85f),

@@ -59,7 +59,7 @@ struct FirstLaunchOnboardingView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text(LocalizedStringKey(jellyfin ? "Bring your Jellyfin library" : "Open your first comic"))
-                        .font(.custom("Fraunces-SemiBold", size: 29, relativeTo: .title))
+                        .font(.custom("SchibstedGrotesk-ExtraBold", size: 29, relativeTo: .title))
                         .foregroundStyle(Leaf.text)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
