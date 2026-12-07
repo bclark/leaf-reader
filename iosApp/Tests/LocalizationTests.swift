@@ -30,7 +30,7 @@ struct LocalizationTests {
 
     @Test func bundledFontsContainSpanishCharacters() throws {
         let characters = Array("áéíóúüñÁÉÍÓÚÜÑ¿¡".utf16)
-        for name in ["Anton", "Archivo"] {
+        for name in ["Fraunces-SemiBold", "Archivo"] {
             let font = try #require(UIFont(name: name, size: 17))
             let ctFont = CTFontCreateWithName(font.fontName as CFString, 17, nil)
             var glyphs = Array(repeating: CGGlyph(0), count: characters.count)

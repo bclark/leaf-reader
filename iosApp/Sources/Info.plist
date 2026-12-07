@@ -89,7 +89,7 @@
 	<string>Leaf connects to your SMB drive or Jellyfin server to browse and download comics you choose.</string>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Anton-Regular.ttf</string>
+		<string>Fraunces-Variable.ttf</string>
 		<string>Archivo-Variable.ttf</string>
 	</array>
 	<key>UILaunchScreen</key>

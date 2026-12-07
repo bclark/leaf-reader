@@ -460,7 +460,7 @@ struct MenuView: View {
                         .font(.system(size: 16))
                         .foregroundColor(Leaf.cream)
                     Text("LEAVE A TIP")
-                        .font(.custom("Anton-Regular", size: 15, relativeTo: .headline))
+                        .font(.custom("Archivo-SemiBold", size: 15, relativeTo: .headline))
                         .tracking(0.5)
                         .foregroundColor(Leaf.cream)
                 }
@@ -488,7 +488,7 @@ struct MenuView: View {
                         .font(.system(size: 16))
                         .foregroundColor(Leaf.goldText)
                     Text("SUPPORT ORIGINAL PROJECT")
-                        .font(.custom("Anton-Regular", size: 15, relativeTo: .headline))
+                        .font(.custom("Archivo-SemiBold", size: 15, relativeTo: .headline))
                         .tracking(0.5)
                         .foregroundColor(Leaf.text)
                 }
@@ -756,7 +756,7 @@ private struct RestorePreviewSheet: View {
                         // Backup Contents Summary
                         VStack(alignment: .leading, spacing: 10) {
                             Text("BACKUP CONTENTS")
-                                .font(.custom("Anton-Regular", size: 13, relativeTo: .headline))
+                                .font(.custom("Archivo-SemiBold", size: 13, relativeTo: .headline))
                                 .tracking(0.5)
                                 .foregroundColor(Leaf.goldText)
 
@@ -804,7 +804,7 @@ private struct RestorePreviewSheet: View {
                         // Strategy Selector
                         VStack(alignment: .leading, spacing: 10) {
                             Text("CONFLICT RESOLUTION")
-                                .font(.custom("Anton-Regular", size: 13, relativeTo: .headline))
+                                .font(.custom("Archivo-SemiBold", size: 13, relativeTo: .headline))
                                 .tracking(0.5)
                                 .foregroundColor(Leaf.goldText)
 
@@ -847,7 +847,7 @@ private struct RestorePreviewSheet: View {
                                 onApply()
                             } label: {
                                 Text("APPLY RESTORE")
-                                    .font(.custom("Anton-Regular", size: 15, relativeTo: .headline))
+                                    .font(.custom("Archivo-SemiBold", size: 15, relativeTo: .headline))
                                     .tracking(0.5)
                                     .foregroundColor(Leaf.ink)
                                     .frame(maxWidth: .infinity)

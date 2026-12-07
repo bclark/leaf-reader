@@ -169,7 +169,7 @@ See `.github/workflows/sim-check.yml` for how CI boots simulators, seeds `iosApp
 6. **Brand & Design System**
    - Follow the established Leaf pulp-comic aesthetic defined in `Color.kt` / `LeafTheme.swift` and `LeafBrand.kt` / `LeafBrand.swift`:
      - **Palette:** `Ink` (`#17100E`), `InkSoft` (`#2A201C`), `Crimson` (`#D11F2D`), `CrimsonBright` (`#E62534`), `Maroon` (`#7C1620`), `Cream` (`#F3E9D6`), `Ochre` (`#E0A22B`).
-     - **Typography:** `Anton` (display/headers, uppercase with wide tracking) and `Archivo` (UI/body).
+     - **Typography:** `Fraunces` (display: wordmark, screen/dialog/comic titles at 15pt+, sentence case) and `Archivo` (UI/body; small labels, chips, badges and buttons use Archivo Bold caps).
 
 
 ## 5. Persistent iOS coordination preference

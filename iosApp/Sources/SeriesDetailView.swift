@@ -116,7 +116,7 @@ struct SeriesDetailView: View {
                                 .font(.system(size: 16, weight: .bold))
                                 .foregroundColor(Leaf.ink)
                             Text("ADD COMICS")
-                                .font(.custom("Anton-Regular", size: 15, relativeTo: .headline))
+                                .font(.custom("Archivo-SemiBold", size: 15, relativeTo: .headline))
                                 .tracking(0.8)
                                 .foregroundColor(Leaf.ink)
                         }
@@ -179,7 +179,7 @@ struct SeriesDetailView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(seriesName)
-                    .font(.custom("Anton-Regular", size: 18, relativeTo: .headline))
+                    .font(.custom("Fraunces-SemiBold", size: 18, relativeTo: .headline))
                     .foregroundColor(Leaf.cream)
                     .lineLimit(1)
                 if let vol = volume, !vol.isEmpty {
@@ -278,7 +278,7 @@ struct SeriesDetailView: View {
             // Left: Unified Read Badge + Slim Progress Bar
             VStack(alignment: .leading, spacing: 6) {
                 Text(statusText)
-                    .font(.custom("Anton-Regular", size: 12, relativeTo: .headline))
+                    .font(.custom("Archivo-SemiBold", size: 12, relativeTo: .headline))
                     .tracking(0.5)
                     .foregroundColor(badgeColor)
                     .lineLimit(1)
@@ -336,7 +336,7 @@ struct SeriesDetailView: View {
                                 Image(systemName: "play.fill")
                                     .font(.system(size: 12, weight: .bold))
                                 Text(shortActionLabel)
-                                    .font(.custom("Anton-Regular", size: 13, relativeTo: .headline))
+                                    .font(.custom("Archivo-SemiBold", size: 13, relativeTo: .headline))
                                     .tracking(0.6)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -513,7 +513,7 @@ struct SmallCoverThumb: View {
                 ZStack {
                     Leaf.inkSoft
                     Text(url.deletingPathExtension().lastPathComponent.prefix(2).uppercased())
-                        .font(.anton(12))
+                        .font(.archivo(12, weight: 700))
                         .foregroundColor(Leaf.creamMuted)
                 }
             }
@@ -605,7 +605,7 @@ struct SeriesIssueCard: View {
                 if let badge = issueBadge {
                     HStack {
                         Text(badge)
-                            .font(.anton(columns >= 4 ? 8 : 9.5))
+                            .font(.archivo(columns >= 4 ? 8 : 9.5, weight: 700))
                             .foregroundColor(Leaf.cream)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)

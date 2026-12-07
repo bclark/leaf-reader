@@ -74,7 +74,7 @@ import net.digitalbc.leafreader.data.db.ComicEntity
 import net.digitalbc.leafreader.ui.brand.BookStatusBadgeIcon
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
-import net.digitalbc.leafreader.ui.theme.Anton
+import net.digitalbc.leafreader.ui.theme.Fraunces
 import net.digitalbc.leafreader.ui.theme.Archivo
 import net.digitalbc.leafreader.ui.theme.ComicRose
 import net.digitalbc.leafreader.ui.theme.CreamMuted
@@ -203,8 +203,8 @@ fun ReadingListDetailScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = readingList?.name?.uppercase() ?: "READING LIST",
-                        fontFamily = Anton,
+                        text = readingList?.name ?: "Reading list",
+                        fontFamily = Fraunces,
                         fontSize = 18.sp,
                         color = Color.White,
                         maxLines = 1,
@@ -320,7 +320,7 @@ fun ReadingListDetailScreen(
                                 ) {
                                     Text(
                                         text = statusText,
-                                        fontFamily = Anton,
+                                        fontFamily = Archivo, fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
                                         color = if (allCompleted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiary,
                                         letterSpacing = 0.4.sp,
@@ -405,7 +405,7 @@ fun ReadingListDetailScreen(
                                             )
                                             Text(
                                                 text = shortActionLabel,
-                                                fontFamily = Anton,
+                                                fontFamily = Archivo, fontWeight = FontWeight.Bold,
                                                 fontSize = 11.5.sp,
                                                 color = Ink,
                                                 letterSpacing = 0.5.sp,
@@ -430,8 +430,8 @@ fun ReadingListDetailScreen(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
-                                    text = if (unreadOnly) "NO UNREAD MEMBERS" else if (downloadedOnly) "NO DOWNLOADED MEMBERS" else "THIS LIST IS EMPTY",
-                                    fontFamily = Anton,
+                                    text = if (unreadOnly) "No unread members" else if (downloadedOnly) "No downloaded members" else "This list is empty",
+                                    fontFamily = Fraunces,
                                     fontSize = 16.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -447,7 +447,7 @@ fun ReadingListDetailScreen(
                 } else {
                     itemsIndexed(members, key = { _, member -> member.reference.referenceKey }) { _, member ->
                         Column {
-                            Text("#${member.reference.sortOrder + 1}", fontFamily = Anton,
+                            Text("#${member.reference.sortOrder + 1}", fontFamily = Fraunces,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             val comic = member.comic
                             val remote = member.remote
@@ -493,7 +493,7 @@ fun ReadingListDetailScreen(
                 text = {
                     Text(
                         text = "ADD COMICS",
-                        fontFamily = Anton,
+                        fontFamily = Archivo, fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = DeepInk,
                         letterSpacing = 0.6.sp,
@@ -511,8 +511,8 @@ fun ReadingListDetailScreen(
             onDismissRequest = { selectedComicForOptions = null },
             title = {
                 Text(
-                    text = comic.title.uppercase(),
-                    fontFamily = Anton,
+                    text = comic.title,
+                    fontFamily = Fraunces,
                     fontSize = 15.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
@@ -538,7 +538,7 @@ fun ReadingListDetailScreen(
                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
                         Text(
                             text = if (comic.lastPage > 0) "CONTINUE READING (PG ${comic.lastPage + 1})" else "READ COMIC",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -561,7 +561,7 @@ fun ReadingListDetailScreen(
                         Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
                         Text(
                             text = if (isRead) "MARK AS UNREAD" else "MARK AS READ",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -585,7 +585,7 @@ fun ReadingListDetailScreen(
                             Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                             Text(
                                 text = "MOVE UP IN READING ORDER",
-                                fontFamily = Anton,
+                                fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -610,7 +610,7 @@ fun ReadingListDetailScreen(
                             Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                             Text(
                                 text = "MOVE DOWN IN READING ORDER",
-                                fontFamily = Anton,
+                                fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -635,7 +635,7 @@ fun ReadingListDetailScreen(
                         Icon(Icons.Default.Close, contentDescription = null, tint = ComicRose, modifier = Modifier.size(18.dp))
                         Text(
                             text = "REMOVE FROM LIST",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             fontSize = 12.sp,
                             color = ComicRose,
                         )
@@ -645,7 +645,7 @@ fun ReadingListDetailScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { selectedComicForOptions = null }) {
-                    Text("CANCEL", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("CANCEL", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -657,7 +657,7 @@ fun ReadingListDetailScreen(
         AlertDialog(
             onDismissRequest = { comicToRemove = null },
             title = {
-                Text("REMOVE FROM READING LIST?", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface)
+                Text("Remove from reading list?", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface)
             },
             text = {
                 Text(
@@ -674,12 +674,12 @@ fun ReadingListDetailScreen(
                         comicToRemove = null
                     }
                 ) {
-                    Text("REMOVE", fontFamily = Anton, color = ComicRose)
+                    Text("REMOVE", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = ComicRose)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { comicToRemove = null }) {
-                    Text("CANCEL", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("CANCEL", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -691,7 +691,7 @@ fun ReadingListDetailScreen(
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
             title = {
-                Text("RENAME READING LIST", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface)
+                Text("Rename reading list", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface)
             },
             text = {
                 OutlinedTextField(
@@ -719,12 +719,12 @@ fun ReadingListDetailScreen(
                         }
                     }
                 ) {
-                    Text("SAVE", fontFamily = Anton, color = MaterialTheme.colorScheme.tertiary)
+                    Text("SAVE", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = MaterialTheme.colorScheme.tertiary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = false }) {
-                    Text("CANCEL", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("CANCEL", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -736,7 +736,7 @@ fun ReadingListDetailScreen(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = {
-                Text("DELETE READING LIST?", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface)
+                Text("Delete reading list?", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface)
             },
             text = {
                 Text(
@@ -754,12 +754,12 @@ fun ReadingListDetailScreen(
                         onBack()
                     }
                 ) {
-                    Text("DELETE", fontFamily = Anton, color = ComicRose)
+                    Text("DELETE", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = ComicRose)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("CANCEL", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("CANCEL", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -785,7 +785,7 @@ fun ReadingListDetailScreen(
             onDismissRequest = { showAddComicsDialog = false },
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("ADD COMICS TO LIST", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Add comics to list", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface)
                     OutlinedTextField(
                         value = addSearchQuery,
                         onValueChange = { addSearchQuery = it },
@@ -888,14 +888,14 @@ fun ReadingListDetailScreen(
                 ) {
                     Text(
                         "ADD (${selectedToAdd.size})",
-                        fontFamily = Anton,
+                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                         color = if (selectedToAdd.isNotEmpty()) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddComicsDialog = false }) {
-                    Text("CANCEL", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("CANCEL", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceVariant,

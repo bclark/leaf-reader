@@ -75,7 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.digitalbc.leafreader.data.db.ComicEntity
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
-import net.digitalbc.leafreader.ui.theme.Anton
+import net.digitalbc.leafreader.ui.theme.Fraunces
 import net.digitalbc.leafreader.ui.theme.Archivo
 import net.digitalbc.leafreader.ui.theme.ComicRose
 import net.digitalbc.leafreader.ui.theme.CreamMuted
@@ -185,8 +185,8 @@ fun SeriesDetailScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = seriesName.uppercase(),
-                        fontFamily = Anton,
+                        text = seriesName,
+                        fontFamily = Fraunces,
                         fontSize = 18.sp,
                         color = Color.White,
                         maxLines = 1,
@@ -266,7 +266,7 @@ fun SeriesDetailScreen(
                                 ) {
                                     Text(
                                         text = statusText,
-                                        fontFamily = Anton,
+                                        fontFamily = Archivo, fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
                                         color = if (allCompleted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiary,
                                         letterSpacing = 0.4.sp,
@@ -329,7 +329,7 @@ fun SeriesDetailScreen(
                                             )
                                             Text(
                                                 text = shortActionLabel,
-                                                fontFamily = Anton,
+                                                fontFamily = Archivo, fontWeight = FontWeight.Bold,
                                                 fontSize = 11.5.sp,
                                                 color = Ink,
                                                 letterSpacing = 0.5.sp,
@@ -386,7 +386,7 @@ fun SeriesDetailScreen(
                 text = {
                     Text(
                         text = "ADD COMICS",
-                        fontFamily = Anton,
+                        fontFamily = Archivo, fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = DeepInk,
                         letterSpacing = 0.6.sp,
@@ -407,7 +407,7 @@ fun SeriesDetailScreen(
                 showAddComicsDialog = false
                 selectedToAdd = emptySet()
             },
-            title = { Text("Add Comics to $seriesName", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Add Comics to $seriesName", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -516,7 +516,7 @@ fun SeriesDetailScreen(
         AlertDialog(
             onDismissRequest = { selectedComicForOptions = null },
             title = {
-                Text(comic.title.uppercase(), fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(comic.title, fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -536,7 +536,7 @@ fun SeriesDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
-                        Text(if (comic.lastPage > 0) "CONTINUE READING" else "READ COMIC", fontFamily = Anton, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text(if (comic.lastPage > 0) "CONTINUE READING" else "READ COMIC", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
 
                     Row(
@@ -562,7 +562,7 @@ fun SeriesDetailScreen(
                         )
                         Text(
                             if (isRead) "MARK AS UNREAD" else "MARK AS READ",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -584,7 +584,7 @@ fun SeriesDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Default.Close, contentDescription = null, tint = ComicRose, modifier = Modifier.size(18.dp))
-                        Text("REMOVE FROM SERIES", fontFamily = Anton, fontSize = 13.sp, color = ComicRose)
+                        Text("REMOVE FROM SERIES", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 13.sp, color = ComicRose)
                     }
                 }
             },
@@ -601,7 +601,7 @@ fun SeriesDetailScreen(
     comicToRemove?.let { comic ->
         AlertDialog(
             onDismissRequest = { comicToRemove = null },
-            title = { Text("Remove from series?", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Remove from series?", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface) },
             text = { Text("Remove \"${comic.title}\" from $seriesName? The comic will remain in your library as a standalone comic.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 TextButton(onClick = {

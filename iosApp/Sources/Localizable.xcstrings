@@ -5786,22 +5786,6 @@
         }
       }
     },
-    "LEAF": {
-      "localizations": {
-        "es-MX": {
-          "stringUnit": {
-            "state": "machine_translated",
-            "value": "LEAF"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "machine_translated",
-            "value": "LEAF"
-          }
-        }
-      }
-    },
     "Leaf connects only when you test or browse. Imported comics stay available offline. Passwords are stored in this device’s Keychain.": {
       "localizations": {
         "es-MX": {
@@ -8667,22 +8651,6 @@
         }
       }
     },
-    "THIS LIST IS EMPTY": {
-      "localizations": {
-        "es-MX": {
-          "stringUnit": {
-            "state": "machine_translated",
-            "value": "ESTA LISTA ESTÁ VACÍA"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "machine_translated",
-            "value": "CETTE LISTE EST VIDE"
-          }
-        }
-      }
-    },
     "This removes the imported copy. The original file is untouched.": {
       "localizations": {
         "es-MX": {
@@ -10357,6 +10325,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saisissez l’adresse de votre serveur, par exemple https://comics.example.com."
+          }
+        }
+      }
+    },
+    "This list is empty": {
+      "localizations": {
+        "es-MX": {
+          "stringUnit": {
+            "state": "machine_translated",
+            "value": "Esta lista está vacía"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "machine_translated",
+            "value": "Cette liste est vide"
           }
         }
       }

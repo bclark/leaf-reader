@@ -8,8 +8,19 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import net.digitalbc.leafreader.R
 
-/** Anton — the display face: wordmark, comic titles, badges, page numbers. */
-val Anton = FontFamily(Font(R.font.anton_regular, FontWeight.Normal))
+/**
+ * Fraunces (variable, SOFT 100 / WONK 0 baked in) — the display face: wordmark, screen and
+ * dialog titles, comic titles. Use it at 15sp and up; smaller labels, chips, badges and button
+ * text use Archivo Bold caps instead. Normal/Medium resolve to the 600 design weight so a bare
+ * `fontFamily = Fraunces` (or the Material headline styles) reads as a title, not body text.
+ */
+val Fraunces = FontFamily(
+    frauncesFont(FontWeight.Normal, 600),
+    frauncesFont(FontWeight.Medium, 600),
+    frauncesFont(FontWeight.SemiBold, 600),
+    frauncesFont(FontWeight.Bold, 700),
+    frauncesFont(FontWeight.ExtraBold, 800),
+)
 
 /** Archivo (variable) — UI labels, tags, body/metadata. Weights via font variation. */
 val Archivo = FontFamily(
@@ -29,15 +40,23 @@ private fun archivoFont(weight: FontWeight, axis: Int): Font =
         variationSettings = FontVariation.Settings(FontVariation.weight(axis)),
     )
 
-/** Base typography: Archivo everywhere by default; Anton is applied explicitly where it belongs. */
+@OptIn(ExperimentalTextApi::class)
+private fun frauncesFont(weight: FontWeight, axis: Int): Font =
+    Font(
+        R.font.fraunces_variable,
+        weight = weight,
+        variationSettings = FontVariation.Settings(FontVariation.weight(axis)),
+    )
+
+/** Base typography: Archivo everywhere by default; Fraunces is applied explicitly where it belongs. */
 val LeafTypography = Typography().run {
     copy(
-        displayLarge = displayLarge.copy(fontFamily = Anton),
-        displayMedium = displayMedium.copy(fontFamily = Anton),
-        displaySmall = displaySmall.copy(fontFamily = Anton),
-        headlineLarge = headlineLarge.copy(fontFamily = Anton),
-        headlineMedium = headlineMedium.copy(fontFamily = Anton),
-        headlineSmall = headlineSmall.copy(fontFamily = Anton),
+        displayLarge = displayLarge.copy(fontFamily = Fraunces),
+        displayMedium = displayMedium.copy(fontFamily = Fraunces),
+        displaySmall = displaySmall.copy(fontFamily = Fraunces),
+        headlineLarge = headlineLarge.copy(fontFamily = Fraunces),
+        headlineMedium = headlineMedium.copy(fontFamily = Fraunces),
+        headlineSmall = headlineSmall.copy(fontFamily = Fraunces),
         titleLarge = titleLarge.copy(fontFamily = Archivo, fontWeight = FontWeight.ExtraBold),
         titleMedium = titleMedium.copy(fontFamily = Archivo, fontWeight = FontWeight.Bold),
         titleSmall = titleSmall.copy(fontFamily = Archivo, fontWeight = FontWeight.Bold),

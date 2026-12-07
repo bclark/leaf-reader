@@ -32,7 +32,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import net.digitalbc.leafreader.ui.theme.Anton
+import net.digitalbc.leafreader.ui.theme.Fraunces
 import net.digitalbc.leafreader.ui.theme.Archivo
 import net.digitalbc.leafreader.ui.theme.Cream
 import net.digitalbc.leafreader.ui.theme.CreamMuted
@@ -147,7 +147,7 @@ fun Reticle(
 
 /* ---- Logo system --------------------------------------------------------------- */
 
-/** "LEAF" lockup (Anton in cream alongside Leaf icon, without kicker). */
+/** "Leaf" lockup (Fraunces in cream alongside Leaf icon, without kicker). */
 @Composable
 fun LeafWordmark(modifier: Modifier = Modifier) {
     Row(
@@ -161,10 +161,10 @@ fun LeafWordmark(modifier: Modifier = Modifier) {
             modifier = Modifier.size(36.dp),
         )
         Text(
-            text = "LEAF",
-            fontFamily = Anton,
+            text = "Leaf",
+            fontFamily = Fraunces,
             fontSize = 28.sp,
-            letterSpacing = 1.sp,
+            letterSpacing = 0.sp,
             color = Cream,
         )
     }
@@ -175,7 +175,7 @@ fun LeafWordmark(modifier: Modifier = Modifier) {
 fun OchreBadge(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        fontFamily = Anton,
+        fontFamily = Archivo, fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         letterSpacing = 0.6.sp,
         color = Ink,

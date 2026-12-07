@@ -89,7 +89,7 @@ import net.digitalbc.leafreader.ui.brand.LeafWordmark
 import net.digitalbc.leafreader.ui.brand.OchreBadge
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
-import net.digitalbc.leafreader.ui.theme.Anton
+import net.digitalbc.leafreader.ui.theme.Fraunces
 import net.digitalbc.leafreader.ui.theme.Archivo
 import net.digitalbc.leafreader.ui.theme.Cream
 import net.digitalbc.leafreader.ui.theme.Crimson
@@ -382,7 +382,7 @@ fun MenuScreen(
                         Spacer(Modifier.size(10.dp))
                         Text(
                             stringResource(R.string.support_leaf_kofi_button).uppercase(),
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             letterSpacing = 0.5.sp,
                             color = Cream,
@@ -687,7 +687,7 @@ fun MenuScreen(
                             ) {
                                 Text(
                                     stringResource(R.string.jellyfin_disconnect),
-                                    fontFamily = Anton,
+                                    fontFamily = Archivo, fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
                                     letterSpacing = 0.5.sp,
                                     color = MaterialTheme.colorScheme.error,
@@ -807,7 +807,7 @@ fun MenuScreen(
                                 }
                                 Text(
                                     if (connecting) stringResource(R.string.jellyfin_connecting) else stringResource(R.string.jellyfin_connect),
-                                    fontFamily = Anton,
+                                    fontFamily = Archivo, fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                     letterSpacing = 0.5.sp,
                                     color = Ink,
@@ -902,7 +902,7 @@ fun MenuScreen(
                         }
                         Text(
                             if (smbTesting) "TESTING…" else "SAVE & TEST CONNECTION",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             letterSpacing = 0.5.sp,
                             color = Ink,
@@ -1058,7 +1058,7 @@ fun MenuScreen(
                         ) {
                             Text(
                                 if (isExporting) "EXPORTING…" else "EXPORT BACKUP",
-                                fontFamily = Anton,
+                                fontFamily = Archivo, fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 letterSpacing = 0.5.sp,
                                 color = if (isExporting) MaterialTheme.colorScheme.onSurfaceVariant else Ink,
@@ -1078,7 +1078,7 @@ fun MenuScreen(
                         ) {
                             Text(
                                 if (isImporting) "READING…" else "RESTORE…",
-                                fontFamily = Anton,
+                                fontFamily = Archivo, fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 letterSpacing = 0.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -1114,7 +1114,7 @@ fun MenuScreen(
                     Spacer(Modifier.size(10.dp))
                     Text(
                         "SUPPORT ORIGINAL PROJECT",
-                        fontFamily = Anton,
+                        fontFamily = Archivo, fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         letterSpacing = 0.5.sp,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -1234,8 +1234,8 @@ fun MenuScreen(
             onDismissRequest = { showLicensesDialog = false },
             title = {
                 Text(
-                    text = "THIRD-PARTY NOTICES",
-                    fontFamily = Anton,
+                    text = "Third-party notices",
+                    fontFamily = Fraunces,
                     fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1283,8 +1283,8 @@ fun MenuScreen(
             onDismissRequest = { showJellyfinHttpConfirmDialog = false },
             title = {
                 Text(
-                    text = "ALLOW UNENCRYPTED HTTP?",
-                    fontFamily = Anton,
+                    text = "Allow unencrypted HTTP?",
+                    fontFamily = Fraunces,
                     fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1308,7 +1308,7 @@ fun MenuScreen(
                 ) {
                     Text(
                         "ALLOW & CONNECT",
-                        fontFamily = Anton,
+                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                         color = Ochre,
                     )
                 }
@@ -1319,7 +1319,7 @@ fun MenuScreen(
                 ) {
                     Text(
                         "CANCEL",
-                        fontFamily = Anton,
+                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -1336,8 +1336,8 @@ fun MenuScreen(
             },
             title = {
                 Text(
-                    text = "RESTORE BACKUP (v${preview.version})",
-                    fontFamily = Anton,
+                    text = "Restore backup (v${preview.version})",
+                    fontFamily = Fraunces,
                     fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

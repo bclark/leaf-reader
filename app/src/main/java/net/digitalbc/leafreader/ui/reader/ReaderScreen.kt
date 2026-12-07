@@ -116,7 +116,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.digitalbc.leafreader.detection.Panel
 import net.digitalbc.leafreader.ui.brand.PageCoin
 import net.digitalbc.leafreader.ui.brand.Reticle
-import net.digitalbc.leafreader.ui.theme.Anton
 import net.digitalbc.leafreader.ui.theme.Archivo
 import net.digitalbc.leafreader.ui.theme.Cream
 import net.digitalbc.leafreader.ui.theme.CreamMuted
@@ -462,7 +461,7 @@ private fun PageScrubber(
                         )
                         Text(
                             if (pageSlideEnabled) "PAGE FLIP" else "PANEL BY PANEL",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             letterSpacing = 1.sp,
                             color = PaperWhite,

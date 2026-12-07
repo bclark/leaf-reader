@@ -174,7 +174,7 @@ import net.digitalbc.leafreader.ui.brand.LeafShape
 import net.digitalbc.leafreader.ui.brand.OchreBadge
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
-import net.digitalbc.leafreader.ui.theme.Anton
+import net.digitalbc.leafreader.ui.theme.Fraunces
 import net.digitalbc.leafreader.ui.theme.Archivo
 import net.digitalbc.leafreader.ui.theme.ComicRose
 import net.digitalbc.leafreader.ui.theme.Crimson
@@ -1199,8 +1199,8 @@ fun LibraryScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    "NO MATCHES",
-                                    fontFamily = Anton,
+                                    "No matches",
+                                    fontFamily = Fraunces,
                                     fontSize = 22.sp,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -1220,7 +1220,7 @@ fun LibraryScreen(
                                 ) {
                                     Text(
                                         "CLEAR SEARCH",
-                                        fontFamily = Anton,
+                                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                         fontSize = 12.sp,
                                         color = Ink,
                                     )
@@ -1372,8 +1372,8 @@ fun LibraryScreen(
                             ) {
                                 if (configuration.fontScale <= 1.3f) Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                     Text(
-                                        text = "${selectedComicIds.size} ${if (selectedComicIds.size == 1) "COMIC" else "COMICS"} SELECTED",
-                                        fontFamily = Anton,
+                                        text = "${selectedComicIds.size} ${if (selectedComicIds.size == 1) "comic" else "comics"} selected",
+                                        fontFamily = Fraunces,
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -1396,7 +1396,7 @@ fun LibraryScreen(
                                     ) {
                                         Text(
                                             text = "SET SERIES",
-                                            fontFamily = Anton,
+                                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                             fontSize = 11.sp,
                                             color = Ink,
                                         )
@@ -1411,7 +1411,7 @@ fun LibraryScreen(
                                     ) {
                                         Text(
                                             text = "ADD TO LIST",
-                                            fontFamily = Anton,
+                                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                             fontSize = 11.sp,
                                             color = DeepInk,
                                         )
@@ -1426,7 +1426,7 @@ fun LibraryScreen(
                                     ) {
                                         Text(
                                             text = "DELETE",
-                                            fontFamily = Anton,
+                                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                             fontSize = 11.sp,
                                             color = Color.White,
                                         )
@@ -1466,7 +1466,7 @@ fun LibraryScreen(
     if (showSourceDialog) {
         AlertDialog(
             onDismissRequest = { showSourceDialog = false },
-            title = { Text("Load comic", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Load comic", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -1481,7 +1481,7 @@ fun LibraryScreen(
                             .padding(vertical = 12.dp, horizontal = 16.dp),
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Text("FROM DEVICE (FILES)", fontFamily = Anton, fontSize = 14.sp, color = PaperWhite)
+                        Text("FROM DEVICE (FILES)", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 14.sp, color = PaperWhite)
                     }
                     Row(
                         Modifier
@@ -1496,7 +1496,7 @@ fun LibraryScreen(
                             .padding(vertical = 12.dp, horizontal = 16.dp),
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Text("FROM DEVICE (FOLDER)", fontFamily = Anton, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text("FROM DEVICE (FOLDER)", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
                     Row(
                         Modifier
@@ -1515,7 +1515,7 @@ fun LibraryScreen(
                             .padding(vertical = 12.dp, horizontal = 16.dp),
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Text("FROM SMB DRIVE", fontFamily = Anton, fontSize = 14.sp, color = DeepInk)
+                        Text("FROM SMB DRIVE", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 14.sp, color = DeepInk)
                     }
 
                     Row(
@@ -1537,7 +1537,7 @@ fun LibraryScreen(
                             .padding(vertical = 12.dp, horizontal = 16.dp),
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Text("FROM JELLYFIN", fontFamily = Anton, fontSize = 14.sp, color = DeepInk)
+                        Text("FROM JELLYFIN", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 14.sp, color = DeepInk)
                     }
                 }
             },
@@ -1552,7 +1552,7 @@ fun LibraryScreen(
     if (showGroupDialog) {
         AlertDialog(
             onDismissRequest = { showGroupDialog = false },
-            title = { Text("Set Series Name", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Set Series Name", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -1616,7 +1616,7 @@ fun LibraryScreen(
             title = {
                 Text(
                     text = if (isCreatingListInDialog) "Create New Reading List" else "Add to Reading List",
-                    fontFamily = Anton,
+                    fontFamily = Fraunces,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             },
@@ -1662,7 +1662,7 @@ fun LibraryScreen(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, tint = DeepInk, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("+ CREATE NEW LIST", fontFamily = Anton, fontSize = 13.sp, color = DeepInk)
+                            Text("+ CREATE NEW LIST", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 13.sp, color = DeepInk)
                         }
 
                         if (readingLists.isEmpty()) {
@@ -1694,8 +1694,8 @@ fun LibraryScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
-                                            text = list.name.uppercase(),
-                                            fontFamily = Anton,
+                                            text = list.name,
+                                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                             fontSize = 13.sp,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
@@ -1750,7 +1750,7 @@ fun LibraryScreen(
                 createListNameInput = ""
             },
             title = {
-                Text("Create Reading List", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface)
+                Text("Create Reading List", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1814,7 +1814,7 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(text = list.name.uppercase(), fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    Text(text = list.name, fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(
                             modifier = Modifier
@@ -1825,7 +1825,7 @@ fun LibraryScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Icon(Icons.Default.Add, contentDescription = null, tint = DeepInk, modifier = Modifier.size(12.dp))
-                                Text("ADD COMICS", fontFamily = Anton, fontSize = 10.5.sp, color = DeepInk)
+                                Text("ADD COMICS", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 10.5.sp, color = DeepInk)
                             }
                         }
                         Box(
@@ -1839,7 +1839,7 @@ fun LibraryScreen(
                                 }
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
-                            Text("RENAME", fontFamily = Anton, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text("RENAME", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                         Box(
                             modifier = Modifier
@@ -1851,7 +1851,7 @@ fun LibraryScreen(
                                 }
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
-                            Text("DELETE", fontFamily = Anton, fontSize = 10.5.sp, color = Color.White)
+                            Text("DELETE", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 10.5.sp, color = Color.White)
                         }
                     }
                 }
@@ -1883,7 +1883,7 @@ fun LibraryScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = DeepInk, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("+ ADD COMICS TO LIST", fontFamily = Anton, fontSize = 13.sp, color = DeepInk)
+                        Text("+ ADD COMICS TO LIST", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 13.sp, color = DeepInk)
                     }
 
                     if (comicsInList.isEmpty()) {
@@ -1969,7 +1969,7 @@ fun LibraryScreen(
         val list = activeReadingList!!
         AlertDialog(
             onDismissRequest = { showRenameListDialog = false },
-            title = { Text("Rename Reading List", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Rename Reading List", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 OutlinedTextField(
                     value = renameListInput,
@@ -2016,7 +2016,7 @@ fun LibraryScreen(
                 showAddComicsToListDialog = false
                 selectedComicsForList = emptySet()
             },
-            title = { Text("Add Comics to ${list.name}", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Add Comics to ${list.name}", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -2123,7 +2123,7 @@ fun LibraryScreen(
     if (showBatchDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showBatchDeleteDialog = false },
-            title = { Text("Delete selected comics?", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Delete selected comics?", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface) },
             text = { Text("This removes ${selectedComicIds.size} imported comic copies. Original files are untouched.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 TextButton(onClick = {
@@ -2146,8 +2146,8 @@ fun LibraryScreen(
             onDismissRequest = { comicOptionsTarget = null },
             title = {
                 Text(
-                    text = comic.title.uppercase(),
-                    fontFamily = Anton,
+                    text = comic.title,
+                    fontFamily = Fraunces,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -2184,7 +2184,7 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = DeepInk, modifier = Modifier.size(18.dp))
-                        Text("ADD TO READING LIST", fontFamily = Anton, fontSize = 13.sp, color = DeepInk)
+                        Text("ADD TO READING LIST", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 13.sp, color = DeepInk)
                     }
 
                     // Option 2: SET SERIES
@@ -2209,7 +2209,7 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
-                        Text("SET SERIES NAME", fontFamily = Anton, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text("SET SERIES NAME", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
 
                     // Option 3: MARK AS READ / UNREAD
@@ -2238,7 +2238,7 @@ fun LibraryScreen(
                         )
                         Text(
                             if (isRead) "MARK AS UNREAD" else "MARK AS READ",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -2261,7 +2261,7 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, tint = ComicRose, modifier = Modifier.size(18.dp))
-                        Text("DELETE COMIC", fontFamily = Anton, fontSize = 13.sp, color = ComicRose)
+                        Text("DELETE COMIC", fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 13.sp, color = ComicRose)
                     }
                 }
             },
@@ -2277,7 +2277,7 @@ fun LibraryScreen(
     pendingDelete?.let { comic ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Remove comic?", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Remove comic?", fontFamily = Fraunces, color = MaterialTheme.colorScheme.onSurface) },
             text = { Text("This removes the imported copy. The original file is untouched.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 TextButton(onClick = { viewModel.deleteComic(comic.id); pendingDelete = null }) {
@@ -2439,8 +2439,8 @@ internal fun GeneratedCover(title: String, columns: Int = 2) {
     val padding = if (columns >= 4) 8.dp else 12.dp
     Box(Modifier.fillMaxSize().clearAndSetSemantics { }.background(MaterialTheme.colorScheme.surfaceVariant).halftone(Crimson, alpha = 0.18f)) {
         Text(
-            title.uppercase(),
-            fontFamily = Anton,
+            title,
+            fontFamily = Fraunces,
             fontSize = fontSize,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.align(Alignment.BottomStart).padding(padding),
@@ -2580,7 +2580,7 @@ fun SmbDriveScreen(
                                 ) {
                                     Text(
                                         "DESELECT ALL",
-                                        fontFamily = Anton,
+                                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                         fontSize = 10.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -2599,7 +2599,7 @@ fun SmbDriveScreen(
                             ) {
                                 Text(
                                     if (allSelected) "DESELECT ALL" else "SELECT ALL",
-                                    fontFamily = Anton,
+                                    fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                     fontSize = 10.5.sp,
                                     color = if (allSelected) DeepInk else MaterialTheme.colorScheme.onSurface,
                                 )
@@ -2684,8 +2684,8 @@ fun SmbDriveScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "$selectedCount ${if (selectedCount == 1) "COMIC" else "COMICS"} SELECTED",
-                                        fontFamily = Anton,
+                                        text = "$selectedCount ${if (selectedCount == 1) "comic" else "comics"} selected",
+                                        fontFamily = Fraunces,
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -2712,7 +2712,7 @@ fun SmbDriveScreen(
                                 ) {
                                     Text(
                                         text = "IMPORT ($selectedCount)",
-                                        fontFamily = Anton,
+                                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                         fontSize = 13.sp,
                                         color = DeepInk,
                                     )
@@ -3202,7 +3202,7 @@ private fun CoverStackCard(
                     ) {
                         Text(
                             text = layer2BadgeText,
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             fontSize = if (columns >= 4) 10.sp else 11.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -3252,7 +3252,7 @@ private fun CoverStackCard(
                 ) {
                     Text(
                         text = badgeLabel,
-                        fontFamily = Anton,
+                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                         fontSize = if (columns >= 4) 7.sp else 8.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -3406,7 +3406,7 @@ private fun ReadingListCard(
                     ) {
                         Text(
                             text = "ITEM $layer2ItemNum OF ${item.itemCount}",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             fontSize = if (columns >= 4) 7.sp else 8.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -3456,7 +3456,7 @@ private fun ReadingListCard(
                     val currentItemNum = if (totalCount > 0) (topIndex % totalCount + totalCount) % totalCount + 1 else 1
                     Text(
                         text = if (item.itemCount > 1) "ITEM $currentItemNum OF ${item.itemCount}" else "${item.itemCount} ${if (item.itemCount == 1) "ITEM" else "ITEMS"}",
-                        fontFamily = Anton,
+                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                         fontSize = if (columns >= 4) 7.sp else 8.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -3542,7 +3542,7 @@ private fun AddTile(
                     else if ((progress ?: 0f) > 0f) "LOADING $pct%"
                     else "LOADING…"
                 } else if (isListsFilter) "CREATE LIST" else "LOAD COMIC",
-                fontFamily = Anton,
+                fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                 fontSize = fontSize,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
@@ -3574,7 +3574,7 @@ private fun AddTile(
                 ) {
                     Text(
                         "CANCEL",
-                        fontFamily = Anton,
+                        fontFamily = Archivo, fontWeight = FontWeight.Bold,
                         fontSize = if (columns >= 4) 9.sp else 10.5.sp,
                         color = ComicRose,
                         letterSpacing = 0.5.sp,
@@ -3638,7 +3638,7 @@ private fun ImportProgressBanner(
                         )
                         Text(
                             text = status?.uppercase() ?: "DOWNLOADING COMIC…",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -3655,7 +3655,7 @@ private fun ImportProgressBanner(
                     ) {
                         Text(
                             text = if (progress == null) "IMPORTING" else "$pct%",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                             color = LeafAccent,
                             letterSpacing = 0.5.sp,
@@ -3702,7 +3702,7 @@ private fun ImportProgressBanner(
                             )
                             Text(
                                 text = "CANCEL",
-                                fontFamily = Anton,
+                                fontFamily = Archivo, fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
                                 color = ComicRose,
                                 letterSpacing = 0.5.sp,

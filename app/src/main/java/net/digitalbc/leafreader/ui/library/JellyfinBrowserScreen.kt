@@ -80,7 +80,6 @@ import net.digitalbc.leafreader.data.jellyfin.JellyfinView
 import net.digitalbc.leafreader.data.settings.ThemeMode
 import net.digitalbc.leafreader.ui.brand.OchreBadge
 import net.digitalbc.leafreader.ui.brand.halftone
-import net.digitalbc.leafreader.ui.theme.Anton
 import net.digitalbc.leafreader.ui.theme.Archivo
 import net.digitalbc.leafreader.ui.theme.ComicReaderTheme
 import net.digitalbc.leafreader.ui.theme.DeepInk
@@ -405,7 +404,7 @@ fun JellyfinBrowserScreenContent(
                                 ) {
                                     Text(
                                         stringResource(R.string.jellyfin_deselect_all),
-                                        fontFamily = Anton,
+                                        fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                         fontSize = 10.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -425,7 +424,7 @@ fun JellyfinBrowserScreenContent(
                             ) {
                                 Text(
                                     if (allSelected) stringResource(R.string.jellyfin_clear) else stringResource(R.string.jellyfin_select_all),
-                                    fontFamily = Anton,
+                                    fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                     fontSize = 10.5.sp,
                                     color = if (allSelected) Ink else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -501,7 +500,7 @@ fun JellyfinBrowserScreenContent(
                     ) {
                         Text(
                             "DOWNLOAD $selectedCount ${if (selectedCount == 1) "COMIC" else "COMICS"}",
-                            fontFamily = Anton,
+                            fontFamily = Archivo, fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             letterSpacing = 0.5.sp,
                             color = Ink,
@@ -556,7 +555,7 @@ fun JellyfinBrowserScreenContent(
                             ) {
                                 Text(
                                     stringResource(R.string.cancel).uppercase(),
-                                    fontFamily = Anton,
+                                    fontFamily = Archivo, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.error,
                                 )
@@ -701,7 +700,7 @@ fun JellyfinErrorStateView(
             ) {
                 Text(
                     text = stringResource(R.string.jellyfin_retry),
-                    fontFamily = Anton,
+                    fontFamily = Archivo, fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     letterSpacing = 0.5.sp,
                     color = Ink,

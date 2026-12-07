@@ -44,10 +44,13 @@ enum Leaf {
     static let creamMuted = paperWhite.opacity(0.55)
 }
 
-/// Brand type: Anton (display — wordmark, titles, page numbers) and Archivo (UI labels, body).
+/// Brand type: Fraunces (display — wordmark, screen and comic titles at 15pt and up) and Archivo
+/// (UI labels, body). Small labels, chips, badges and button text use Archivo Bold caps, never Fraunces.
+/// Fraunces ships as a variable TTF (PS name "Fraunces-SemiBold", SOFT 100 / WONK 0 baked in) with
+/// `wght` 400–800 and `opsz` 9–144; CoreText applies optical size automatically.
 /// Archivo ships as a single variable TTF (PS name "Archivo-SemiBold") with a `wght` axis 100–900.
 extension Font {
-    static func anton(_ size: CGFloat) -> Font { .custom("Anton-Regular", fixedSize: size) }
+    static func fraunces(_ size: CGFloat) -> Font { .custom("Fraunces-SemiBold", fixedSize: size) }
 
     /// Archivo at a specific weight (100–900) by driving the variable font's `wght` axis directly —
     /// SwiftUI's `.weight()` can't pick a variable-font instance (it would synthesize a fake bold),

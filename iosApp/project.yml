@@ -91,7 +91,7 @@ targets:
               NSExceptionAllowsInsecureHTTPLoads: true
         UILaunchScreen: {}
         UIAppFonts:
-          - Anton-Regular.ttf
+          - Fraunces-Variable.ttf
           - Archivo-Variable.ttf
         # Landscape matters for a comic reader (wide panels/spreads); iPad must support all
         # orientations for App Store review.
