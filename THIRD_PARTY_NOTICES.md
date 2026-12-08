@@ -87,7 +87,7 @@ Full text: [`THIRD_PARTY_LICENSES/AGPL-3.0.txt`](THIRD_PARTY_LICENSES/AGPL-3.0.t
   - Originates from [`leoxs22/manga-panel-detector-yolo26n`](https://huggingface.co/leoxs22/manga-panel-detector-yolo26n).
   - The model was trained and exported using **Ultralytics YOLO** (`yolov8n` / `yolo11n`) software and pretrained weights.
   - While originally labelled Apache-2.0 on HuggingFace, the upstream author explicitly corrected the license label to **GNU AGPL-3.0** because it derives from Ultralytics AGPL-3.0 pretrained weights.
-  - Full Python training, dataset conversion, and export scripts are located in `training/` within this repository (`train.py`, `export_tflite.py`, `manga109_to_yolo.py`, `comics_to_yolo.py`).
+  - The Ultralytics-based Python training, dataset conversion, and export scripts for this model (`train.py`, `export_tflite.py`, `manga109_to_yolo.py`, `comics_to_yolo.py`) are preserved in this repository's git history under `training/scripts/` at commit `a7762fe`. They were removed from the working tree when `training/` moved to an Apache-2.0 pipeline (D-FINE) that does not use Ultralytics.
   - *Evaluation Note:* Retaining an AGPL-3.0 model asset in an open-source App Store or Google Play release is under review. An alternative model trained from a permissively licensed base (e.g., RT-DETR or YOLOX) on public domain datasets is recommended for future releases.
 
 - **Training Data Disclosures (Manga109-s & COMICS):**

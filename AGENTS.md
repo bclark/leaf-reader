@@ -21,7 +21,7 @@ When a user opens a `.cbz` (ZIP) or `.cbr` (RAR/RAR5) archive, an on-device YOLO
 ├── shared/          # Kotlin Multiplatform (KMP) core — JVM 17 + iOS (LeafShared static framework)
 ├── app/             # Android application (Jetpack Compose, Material 3, Room, LiteRT, 7-Zip-JBinding)
 ├── iosApp/          # iOS application (SwiftUI, XcodeGen + CocoaPods + SwiftPM, LiteRT, libarchive)
-├── training/        # Python/MPS scripts for training & exporting the YOLO TFLite panel detector
+├── training/        # Python: license manifest gate, D-FINE (Apache-2.0) training, LiteRT export
 ├── fdroid/          # F-Droid build recipe (com.chakra.comicreader.yml)
 ├── fastlane/        # Store listing metadata (fastlane/metadata/android/en-US/)
 └── .github/         # CI, Android release, iOS unsigned IPA release, and iOS simulator screenshot workflows
@@ -66,7 +66,7 @@ Native SwiftUI iOS app (`iOS 16.0+`, Swift `5.9`) consuming `:shared` (`LeafShar
 - **Detection & Reader:** `LiteRTPanelDetector.swift` runs `iosApp/Sources/manga_panel_detector_int8.tflite` and calls `YoloPanelDecoder.companion.default()` + `PanelPipeline.shared.zoomRegions(...)`. `ReaderView.swift` animates panel transitions using `CameraFraming` (`GeometryEffect` wrapping `CameraTransformKt.computePageDraw`) and `ReaderGestures.swift` (UIKit gesture recognizers).
 
 ### `training/`
-Local Apple Silicon (`mps`) training pipeline (`ultralytics` YOLO) to train and export replacements for `manga_panel_detector_int8.tflite` on combined Western (`COMICS`) + manga (`Manga109-s`) datasets. See `training/README.md`.
+License-clean training pipeline for the replacement panel detector: D-FINE-N via Hugging Face `transformers` (Apache-2.0), exported with `litert-torch`. Every training image must have a row in the license manifest (`training/manifest/README.md`); `leaf_training.train` refuses to run otherwise. Never add `ultralytics` (AGPL-3.0) or any other copyleft or non-commercial code, weights or data here, and never commit dataset images. Run `python -m pytest tests` from `training/` after changes. See `training/README.md`.
 
 ---
 
