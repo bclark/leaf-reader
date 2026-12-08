@@ -438,7 +438,7 @@ struct JellyfinCinematicHero<Actions: View>: View {
 
     private var information: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(item.name).font(.custom("Anton-Regular", size: 30, relativeTo: .title))
+            Text(item.name).font(.custom("SchibstedGrotesk-ExtraBold", size: 30, relativeTo: .title))
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                 if let series = details?.item.seriesName ?? item.seriesName, !series.isEmpty {

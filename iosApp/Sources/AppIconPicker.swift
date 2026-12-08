@@ -8,7 +8,7 @@ struct AppIconPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("App Icon").font(.archivo(14, weight: 700)).foregroundColor(Leaf.text)
+            Text("App Icon").font(.leafText(14, weight: 700)).foregroundColor(Leaf.text)
             Picker("App Icon", selection: Binding(
                 get: { selection },
                 set: { changeIcon(to: $0) }
@@ -20,7 +20,7 @@ struct AppIconPicker: View {
             .pickerStyle(.segmented)
             .disabled(changing || !UIApplication.shared.supportsAlternateIcons)
             Text("Home Screen appearance and tint settings can also affect your icon.")
-                .font(.archivo(12)).foregroundColor(Leaf.secondaryText)
+                .font(.leafText(12)).foregroundColor(Leaf.secondaryText)
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active { selection = UIApplication.shared.alternateIconName ?? "" }

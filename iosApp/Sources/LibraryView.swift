@@ -601,7 +601,7 @@ struct LibraryView: View {
                         TextField("Search titles…", text: $searchQuery)
                         .accessibilityLabel(onlyAddedJellyfin || jellyfin.connection == nil
                             ? Text("Search your Leaf library") : Text("Search your library and Jellyfin"))
-                        .font(.archivo(searchTextSize, weight: 600))
+                        .font(.leafText(searchTextSize, weight: 600))
                         .foregroundColor(Leaf.text)
                         .tint(Leaf.ochre)
                         .textInputAutocapitalization(.characters)
@@ -710,7 +710,7 @@ struct LibraryView: View {
                     isEditMode = true
                 } label: {
                     Text("EDIT")
-                        .font(.custom("Anton-Regular", size: 11, relativeTo: .caption))
+                        .font(.custom("SchibstedGrotesk-SemiBold", size: 11, relativeTo: .caption))
                         .foregroundColor(Leaf.text)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -727,7 +727,7 @@ struct LibraryView: View {
                     else { selectedComics = Set(library.comics) }
                 } label: {
                     Text(allSelected ? String(localized: "DESELECT ALL") : String(localized: "SELECT ALL"))
-                        .font(.custom("Anton-Regular", size: 11, relativeTo: .caption))
+                        .font(.custom("SchibstedGrotesk-SemiBold", size: 11, relativeTo: .caption))
                         .foregroundColor(allSelected ? Leaf.ink : Leaf.text)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
@@ -743,7 +743,7 @@ struct LibraryView: View {
                     selectedComics.removeAll()
                 } label: {
                     Text("DONE")
-                        .font(.custom("Anton-Regular", size: 11, relativeTo: .caption))
+                        .font(.custom("SchibstedGrotesk-SemiBold", size: 11, relativeTo: .caption))
                         .foregroundColor(Leaf.ink)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -821,12 +821,12 @@ struct LibraryView: View {
                     if !searchQuery.isEmpty && items.isEmpty && !onlyAddedJellyfin {
                         VStack(spacing: 12) {
                             Text("No items matching “\(searchQuery)”")
-                                .font(.archivo(13))
+                                .font(.leafText(13))
                                 .foregroundColor(Leaf.secondaryText)
                                 .padding(.top, 36)
                             Button { searchQuery = "" } label: {
                                 Text("CLEAR SEARCH")
-                                    .font(.anton(12))
+                                    .font(.leafText(12, weight: 700))
                                     .foregroundColor(Leaf.ink)
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 6)
@@ -839,7 +839,7 @@ struct LibraryView: View {
                         .padding(.top, 20)
                     } else if items.isEmpty && !checkingOffline && !showsEmptyLibrary && !onlyAddedJellyfin {
                         Text(emptyMessage)
-                            .font(.archivo(13))
+                            .font(.leafText(13))
                             .foregroundColor(Leaf.secondaryText)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 18)
@@ -1155,7 +1155,7 @@ struct LibraryView: View {
                                 .font(.system(size: primaryActionTextSize, weight: .bold))
                         }
                         Text(selectedFilter == .readingLists ? "Create Reading List" : "Add comics")
-                            .font(.archivo(primaryActionTextSize, weight: 700))
+                            .font(.leafText(primaryActionTextSize, weight: 700))
                     }
                     .foregroundColor(Leaf.ink)
                     .padding(.horizontal, 18)
@@ -1207,11 +1207,11 @@ struct LibraryView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(selectedComics.count) COMICS SELECTED")
-                    .font(.anton(14))
+                    .font(.leafText(14, weight: 700))
                     .foregroundColor(Leaf.text)
                     .lineLimit(1)
                 Text("Group into series, add to list, or delete")
-                    .font(.archivo(10.5))
+                    .font(.leafText(10.5))
                     .foregroundColor(Leaf.secondaryText)
                     .lineLimit(1)
             }
@@ -1224,7 +1224,7 @@ struct LibraryView: View {
                 showSetSeriesSheet = true
             } label: {
                 Text("SET SERIES")
-                    .font(.anton(11))
+                    .font(.leafText(11, weight: 700))
                     .foregroundColor(Leaf.ink)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 8)
@@ -1238,7 +1238,7 @@ struct LibraryView: View {
                 showAddToListSheet = true
             } label: {
                 Text("ADD TO LIST")
-                    .font(.anton(11))
+                    .font(.leafText(11, weight: 700))
                     .foregroundColor(Leaf.ink)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 8)
@@ -1252,7 +1252,7 @@ struct LibraryView: View {
                 showBatchDeleteAlert = true
             } label: {
                 Text("DELETE")
-                    .font(.anton(11))
+                    .font(.leafText(11, weight: 700))
                     .foregroundColor(Leaf.text)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
@@ -1279,16 +1279,16 @@ struct LibraryView: View {
                 settings.ground.ignoresSafeArea()
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Comics with the same Series Name automatically collapse into a Series Stack.")
-                        .font(.archivo(13))
+                        .font(.leafText(13))
                         .foregroundColor(Leaf.secondaryText)
                         .padding(.top, 16)
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("SERIES NAME")
-                            .font(.anton(12))
+                            .font(.leafText(12, weight: 700))
                             .foregroundColor(Leaf.text)
                         TextField("e.g. Deadpool", text: $seriesInputName)
-                            .font(.archivo(14, weight: 600))
+                            .font(.leafText(14, weight: 600))
                             .padding(10)
                             .background(settings.groundSoft)
                             .clipShape(RoundedCornerShape(cornerRadius: 4))
@@ -1298,10 +1298,10 @@ struct LibraryView: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("VOLUME (OPTIONAL)")
-                            .font(.anton(12))
+                            .font(.leafText(12, weight: 700))
                             .foregroundColor(Leaf.text)
                         TextField("e.g. Vol. 1", text: $seriesInputVolume)
-                            .font(.archivo(14, weight: 600))
+                            .font(.leafText(14, weight: 600))
                             .padding(10)
                             .background(settings.groundSoft)
                             .clipShape(RoundedCornerShape(cornerRadius: 4))
@@ -1402,7 +1402,7 @@ struct LibraryView: View {
                                     Image(systemName: "plus.circle.fill")
                                         .foregroundColor(Leaf.goldText)
                                     Text("CREATE NEW READING LIST")
-                                        .font(.anton(13))
+                                        .font(.leafText(13, weight: 700))
                                         .foregroundColor(Leaf.text)
                                 }
                             }
@@ -1410,7 +1410,7 @@ struct LibraryView: View {
                         }
 
                         if !library.readingLists.isEmpty {
-                            Section(header: Text("EXISTING LISTS").font(.anton(11)).foregroundColor(Leaf.secondaryText)) {
+                            Section(header: Text("EXISTING LISTS").font(.leafText(11, weight: 700)).foregroundColor(Leaf.secondaryText)) {
                                 ForEach(library.readingLists) { list in
                                     Button {
                                         library.addComicsToReadingList(listId: list.id, urls: Array(selectedComics))
@@ -1423,10 +1423,10 @@ struct LibraryView: View {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 3) {
                                                 Text(list.name)
-                                                    .font(.archivo(13, weight: 600))
+                                                    .font(.leafText(13, weight: 600))
                                                     .foregroundColor(Leaf.text)
                                                 Text("\(list.itemFilenames.count) comics")
-                                                    .font(.archivo(11))
+                                                    .font(.leafText(11))
                                                     .foregroundColor(Leaf.secondaryText)
                                             }
                                             Spacer()
@@ -1773,7 +1773,7 @@ struct ComicStackCard: View {
     private func stackBadge(issueNumber: Int) -> some View {
         HStack {
             Text(issueCountLabel)
-                .font(.anton(columns >= 4 ? 10 : 11))
+                .font(.leafText(columns >= 4 ? 10 : 11, weight: 700))
                 .foregroundColor(Leaf.cream)
                 .padding(.horizontal, columns >= 4 ? 4 : 5)
                 .padding(.vertical, 2)
@@ -1905,7 +1905,7 @@ struct ReadingListCard: View {
                             .animation(.easeInOut(duration: 0.18), value: peelProgress >= 0.35))
 
                         Text("ITEM \(layer2ItemNum) OF \(itemCount)")
-                            .font(.anton(columns >= 4 ? 7.5 : 8.5))
+                            .font(.leafText(columns >= 4 ? 7.5 : 8.5, weight: 700))
                             .foregroundColor(Leaf.cream)
                             .padding(.horizontal, columns >= 4 ? 4 : 5)
                             .padding(.vertical, 2)
@@ -1942,7 +1942,7 @@ struct ReadingListCard: View {
                     .clipped()
 
                     Text("ITEM \(currentItemNum) OF \(itemCount)")
-                        .font(.anton(columns >= 4 ? 7.5 : 8.5))
+                        .font(.leafText(columns >= 4 ? 7.5 : 8.5, weight: 700))
                         .foregroundColor(Leaf.cream)
                         .padding(.horizontal, columns >= 4 ? 4 : 5)
                         .padding(.vertical, 2)
@@ -2029,7 +2029,7 @@ struct ReadingListCard: View {
 
             if settings.libraryShowTitles {
             Text(list.name)
-                .font(.archivo(columns >= 4 ? 10.5 : 12, weight: 800))
+                .font(.leafText(columns >= 4 ? 10.5 : 12, weight: 800))
                 .foregroundColor(Leaf.text)
                 .lineLimit(2)
                 .padding(.top, columns >= 4 ? 6 : 9)
@@ -2037,7 +2037,7 @@ struct ReadingListCard: View {
 
             if settings.libraryShowDetails {
             Text("\(itemCount) items")
-                .font(.archivo(columns >= 4 ? 8.5 : 9.5, weight: 600))
+                .font(.leafText(columns >= 4 ? 8.5 : 9.5, weight: 600))
                 .foregroundColor(Leaf.secondaryText)
                 .lineLimit(1)
                 .padding(.top, 2)
@@ -2176,14 +2176,14 @@ struct ComicCard: View {
 
             if settings.libraryShowTitles {
             Text(title)
-                .font(.archivo(columns >= 4 ? 10 : 12, weight: 800)).foregroundColor(Leaf.text)
+                .font(.leafText(columns >= 4 ? 10 : 12, weight: 800)).foregroundColor(Leaf.text)
                 .lineLimit(2).multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, columns >= 4 ? 6 : 9)
             }
             if settings.libraryShowDetails {
             Text("\(pageCount) pages")
-                .font(.archivo(columns >= 4 ? 8.5 : 9.5)).foregroundColor(Leaf.secondaryText)
+                .font(.leafText(columns >= 4 ? 8.5 : 9.5)).foregroundColor(Leaf.secondaryText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 2)
             }
@@ -2236,7 +2236,7 @@ struct GeneratedCover: View {
         ZStack(alignment: .bottomLeading) {
             Leaf.inkSoft
             Halftone(color: Leaf.leafPrimary, alpha: 0.18)
-            Text(title).font(.anton(fontSize)).foregroundColor(Leaf.cream).padding(columns >= 4 ? 8 : 12)
+            Text(title).font(.leafDisplay(fontSize)).foregroundColor(Leaf.cream).padding(columns >= 4 ? 8 : 12)
                 .padding(.bottom, 30) // Leave room for the reading-status badge on generated covers.
         }
     }
@@ -2265,7 +2265,7 @@ struct AddTile: View {
                         Image(systemName: "plus").font(.system(size: iconSize, weight: .bold)).foregroundColor(Leaf.ink)
                     }
                 }
-                Text(title).font(.anton(titleSize)).foregroundColor(Leaf.text)
+                Text(title).font(.leafDisplay(titleSize)).foregroundColor(Leaf.text)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .aspectRatio(0.7, contentMode: .fit)

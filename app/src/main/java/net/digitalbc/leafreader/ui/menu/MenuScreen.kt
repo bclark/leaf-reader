@@ -89,8 +89,8 @@ import net.digitalbc.leafreader.ui.brand.LeafWordmark
 import net.digitalbc.leafreader.ui.brand.OchreBadge
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
-import net.digitalbc.leafreader.ui.theme.Anton
-import net.digitalbc.leafreader.ui.theme.Archivo
+import net.digitalbc.leafreader.ui.theme.LeafDisplay
+import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.Cream
 import net.digitalbc.leafreader.ui.theme.Crimson
 import net.digitalbc.leafreader.ui.theme.Ink
@@ -336,7 +336,7 @@ fun MenuScreen(
                     )
                 }
                 Spacer(Modifier.size(14.dp))
-                Text(stringResource(R.string.jellyfin_browse_settings), fontFamily = Archivo,
+                Text(stringResource(R.string.jellyfin_browse_settings), fontFamily = LeafText,
                     fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Cream)
             }
         }
@@ -357,7 +357,7 @@ fun MenuScreen(
                 if (booleanResource(R.bool.enable_external_tips)) {
                     Text(
                         stringResource(R.string.support_leaf_description),
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
@@ -382,7 +382,7 @@ fun MenuScreen(
                         Spacer(Modifier.size(10.dp))
                         Text(
                             stringResource(R.string.support_leaf_kofi_button).uppercase(),
-                            fontFamily = Anton,
+                            fontFamily = LeafText, fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             letterSpacing = 0.5.sp,
                             color = Cream,
@@ -391,7 +391,7 @@ fun MenuScreen(
                     Spacer(Modifier.size(6.dp))
                     Text(
                         "ko-fi.com/bryanclark",
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.tertiary,
@@ -420,7 +420,7 @@ fun MenuScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             "Reading Mode",
-                            fontFamily = Archivo,
+                            fontFamily = LeafText,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -431,7 +431,7 @@ fun MenuScreen(
                             } else {
                                 "Guided reading that automatically zooms and steps through each detected panel."
                             },
-                            fontFamily = Archivo,
+                            fontFamily = LeafText,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -455,7 +455,7 @@ fun MenuScreen(
                             ) {
                                 Text(
                                     "PAGE FLIP",
-                                    fontFamily = Archivo,
+                                    fontFamily = LeafText,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     color = if (pageSlideEnabled) Ink else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -472,7 +472,7 @@ fun MenuScreen(
                             ) {
                                 Text(
                                     "PANEL BY PANEL",
-                                    fontFamily = Archivo,
+                                    fontFamily = LeafText,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     color = if (!pageSlideEnabled) Ink else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -485,7 +485,7 @@ fun MenuScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "Page Fit",
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -496,7 +496,7 @@ fun MenuScreen(
                         } else {
                             "Fit the entire page on screen."
                         },
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -520,7 +520,7 @@ fun MenuScreen(
                         ) {
                             Text(
                                 "FIT TO PAGE",
-                                fontFamily = Archivo,
+                                fontFamily = LeafText,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 color = if (pageFitMode == net.digitalbc.leafreader.ui.reader.PageFitMode.FIT_PAGE) Ink else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -537,7 +537,7 @@ fun MenuScreen(
                         ) {
                             Text(
                                 "FIT TO WIDTH",
-                                fontFamily = Archivo,
+                                fontFamily = LeafText,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 color = if (pageFitMode == net.digitalbc.leafreader.ui.reader.PageFitMode.FIT_WIDTH) Ink else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -551,7 +551,7 @@ fun MenuScreen(
                 LayoutChoice("Landscape layout", landscapeSpread, onSetLandscapeSpread)
                 Text(
                     "The cover and wide pages stay single in either layout.",
-                    fontFamily = Archivo, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = LeafText, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             }
@@ -561,7 +561,7 @@ fun MenuScreen(
                 var rightToLeft by remember { mutableStateOf(settings.defaultRightToLeft) }
                 val directionLabel = stringResource(R.string.library_default_rtl)
                 Text(directionLabel, modifier = Modifier.weight(1f),
-                    fontFamily = Archivo, color = MaterialTheme.colorScheme.onSurface)
+                    fontFamily = LeafText, color = MaterialTheme.colorScheme.onSurface)
                 Switch(checked = rightToLeft,
                     modifier = Modifier.semantics { contentDescription = directionLabel },
                     colors = SwitchDefaults.colors(
@@ -602,7 +602,7 @@ fun MenuScreen(
                         (jellyfinStatusMessage ?: if (onboardingFailure) stringResource(R.string.onboarding_connection_error) else null)?.let { status ->
                             Text(
                                 status,
-                                fontFamily = Archivo,
+                                fontFamily = LeafText,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 color = if (connecting) MaterialTheme.colorScheme.onSurfaceVariant else if (status.startsWith("✓")) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
@@ -624,14 +624,14 @@ fun MenuScreen(
                                     val serverDisplay = settings.jellyfinServerName.ifBlank { settings.jellyfinServerUrl }
                                     Text(
                                         serverDisplay,
-                                        fontFamily = Archivo,
+                                        fontFamily = LeafText,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
                                         stringResource(R.string.jellyfin_connected_as, settings.jellyfinUsername),
-                                        fontFamily = Archivo,
+                                        fontFamily = LeafText,
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -660,7 +660,7 @@ fun MenuScreen(
                                         java.text.DateFormat.getDateTimeInstance(
                                             java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
                                         ).format(java.util.Date(refreshedAt))),
-                                    fontFamily = Archivo,
+                                    fontFamily = LeafText,
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -687,7 +687,7 @@ fun MenuScreen(
                             ) {
                                 Text(
                                     stringResource(R.string.jellyfin_disconnect),
-                                    fontFamily = Anton,
+                                    fontFamily = LeafText, fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
                                     letterSpacing = 0.5.sp,
                                     color = MaterialTheme.colorScheme.error,
@@ -731,14 +731,14 @@ fun MenuScreen(
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             stringResource(R.string.jellyfin_allow_insecure_title),
-                                            fontFamily = Archivo,
+                                            fontFamily = LeafText,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.5.sp,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
                                             stringResource(R.string.jellyfin_allow_insecure_summary),
-                                            fontFamily = Archivo,
+                                            fontFamily = LeafText,
                                             fontSize = 10.5.sp,
                                             color = MaterialTheme.colorScheme.error,
                                             lineHeight = 14.sp,
@@ -807,7 +807,7 @@ fun MenuScreen(
                                 }
                                 Text(
                                     if (connecting) stringResource(R.string.jellyfin_connecting) else stringResource(R.string.jellyfin_connect),
-                                    fontFamily = Anton,
+                                    fontFamily = LeafText, fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                     letterSpacing = 0.5.sp,
                                     color = Ink,
@@ -902,7 +902,7 @@ fun MenuScreen(
                         }
                         Text(
                             if (smbTesting) "TESTING…" else "SAVE & TEST CONNECTION",
-                            fontFamily = Anton,
+                            fontFamily = LeafText, fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             letterSpacing = 0.5.sp,
                             color = Ink,
@@ -912,7 +912,7 @@ fun MenuScreen(
                     smbStatusMessage?.let { status ->
                         Text(
                             status,
-                            fontFamily = Archivo,
+                            fontFamily = LeafText,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
                             color = when (smbValid) {
@@ -954,7 +954,7 @@ fun MenuScreen(
                 )
                 Text(
                     "Your launcher controls themed icons and may take a moment to refresh the illustration.",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
@@ -971,14 +971,14 @@ fun MenuScreen(
                 ) {
                     Text(
                         "Grid Columns",
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         "Choose how many comic covers appear per row on the library screen.",
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1008,7 +1008,7 @@ fun MenuScreen(
                             ) {
                                 Text(
                                     "$count COL",
-                                    fontFamily = Archivo,
+                                    fontFamily = LeafText,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     color = if (isSelected) Ink else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1035,7 +1035,7 @@ fun MenuScreen(
                 ) {
                     Text(
                         "Export or restore reading progress, reading lists, and app preferences. Secrets (such as SMB passwords) and internal file paths are strictly excluded.",
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1058,7 +1058,7 @@ fun MenuScreen(
                         ) {
                             Text(
                                 if (isExporting) "EXPORTING…" else "EXPORT BACKUP",
-                                fontFamily = Anton,
+                                fontFamily = LeafText, fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 letterSpacing = 0.5.sp,
                                 color = if (isExporting) MaterialTheme.colorScheme.onSurfaceVariant else Ink,
@@ -1078,7 +1078,7 @@ fun MenuScreen(
                         ) {
                             Text(
                                 if (isImporting) "READING…" else "RESTORE…",
-                                fontFamily = Anton,
+                                fontFamily = LeafText, fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 letterSpacing = 0.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -1091,7 +1091,7 @@ fun MenuScreen(
             SettingsDisclosure("support", stringResource(R.string.settings_support), stringResource(R.string.settings_support_summary)) {
                 Text(
                     "Support the upstream creator of Chika:",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontWeight = FontWeight.Medium,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
@@ -1114,7 +1114,7 @@ fun MenuScreen(
                     Spacer(Modifier.size(10.dp))
                     Text(
                         "SUPPORT ORIGINAL PROJECT",
-                        fontFamily = Anton,
+                        fontFamily = LeafText, fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         letterSpacing = 0.5.sp,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -1123,7 +1123,7 @@ fun MenuScreen(
                 Spacer(Modifier.size(6.dp))
                 Text(
                     "github.com/batunii/chika",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.tertiary,
@@ -1137,7 +1137,7 @@ fun MenuScreen(
                 Spacer(Modifier.size(14.dp))
                 Text(
                     "A comic reader for Android",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -1145,7 +1145,7 @@ fun MenuScreen(
                 Spacer(Modifier.size(14.dp))
                 Text(
                     "Leaf is an offline comic reader with whole-page reading, interactive 3D page curl, optional SMB and Jellyfin sources, and multi-format support.",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
@@ -1154,7 +1154,7 @@ fun MenuScreen(
                 Spacer(Modifier.size(14.dp))
                 Text(
                     "Source: github.com/bclark/leaf-reader",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.tertiary,
@@ -1163,7 +1163,7 @@ fun MenuScreen(
                 Spacer(Modifier.size(8.dp))
                 Text(
                     "Forked with appreciation from Chika by Chakra.",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontWeight = FontWeight.Medium,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1171,7 +1171,7 @@ fun MenuScreen(
                 Spacer(Modifier.size(4.dp))
                 Text(
                     "Upstream: github.com/batunii/chika",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1181,7 +1181,7 @@ fun MenuScreen(
                 Spacer(Modifier.size(14.dp))
                 Text(
                     "Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Leaf.",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1189,19 +1189,19 @@ fun MenuScreen(
                     onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.peppercarrot.com/"))) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("Read Pepper&Carrot", fontFamily = Archivo)
+                    Text("Read Pepper&Carrot", fontFamily = LeafText)
                 }
                 TextButton(
                     onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.davidrevoy.com/"))) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("David Revoy’s website", fontFamily = Archivo)
+                    Text("David Revoy’s website", fontFamily = LeafText)
                 }
                 TextButton(
                     onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://creativecommons.org/licenses/by/4.0/"))) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("CC BY 4.0 license", fontFamily = Archivo)
+                    Text("CC BY 4.0 license", fontFamily = LeafText)
                 }
 
                 Spacer(Modifier.size(18.dp))
@@ -1234,8 +1234,8 @@ fun MenuScreen(
             onDismissRequest = { showLicensesDialog = false },
             title = {
                 Text(
-                    text = "THIRD-PARTY NOTICES",
-                    fontFamily = Anton,
+                    text = "Third-party notices",
+                    fontFamily = LeafDisplay,
                     fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1252,7 +1252,7 @@ fun MenuScreen(
                 ) {
                     Text(
                         text = licensesText,
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -1283,8 +1283,8 @@ fun MenuScreen(
             onDismissRequest = { showJellyfinHttpConfirmDialog = false },
             title = {
                 Text(
-                    text = "ALLOW UNENCRYPTED HTTP?",
-                    fontFamily = Anton,
+                    text = "Allow unencrypted HTTP?",
+                    fontFamily = LeafDisplay,
                     fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1292,7 +1292,7 @@ fun MenuScreen(
             text = {
                 Text(
                     text = "Connecting to this Jellyfin server over plain HTTP transmits your credentials and session tokens unencrypted across your local network.\n\nDo you want to enable unencrypted HTTP and connect?",
-                    fontFamily = Archivo,
+                    fontFamily = LeafText,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     lineHeight = 18.sp,
@@ -1308,7 +1308,7 @@ fun MenuScreen(
                 ) {
                     Text(
                         "ALLOW & CONNECT",
-                        fontFamily = Anton,
+                        fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                         color = Ochre,
                     )
                 }
@@ -1319,7 +1319,7 @@ fun MenuScreen(
                 ) {
                     Text(
                         "CANCEL",
-                        fontFamily = Anton,
+                        fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -1336,8 +1336,8 @@ fun MenuScreen(
             },
             title = {
                 Text(
-                    text = "RESTORE BACKUP (v${preview.version})",
-                    fontFamily = Anton,
+                    text = "Restore backup (v${preview.version})",
+                    fontFamily = LeafDisplay,
                     fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1346,7 +1346,7 @@ fun MenuScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Exported: ${SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(preview.exportedAt))} (Leaf v${preview.appVersion})",
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1357,7 +1357,7 @@ fun MenuScreen(
                                 "• Skipping ${preview.totalComicsInBackup - preview.matchingComicsCount} comics and " +
                                 "${preview.skippedReadingListItemsCount} list items with missing or ambiguous matches. " +
                                 "Their local progress and list membership will be kept.",
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -1365,7 +1365,7 @@ fun MenuScreen(
                     Spacer(Modifier.size(4.dp))
                     Text(
                         text = "Progress Conflict Strategy:",
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.tertiary,
@@ -1402,7 +1402,7 @@ fun MenuScreen(
                                 Spacer(Modifier.size(8.dp))
                                 Text(
                                     text = label,
-                                    fontFamily = Archivo,
+                                    fontFamily = LeafText,
                                     fontSize = 12.sp,
                                     color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1491,7 +1491,7 @@ private fun <T> AppearanceChoice(
             .background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(title, fontFamily = Archivo, fontWeight = FontWeight.Bold,
+        Text(title, fontFamily = LeafText, fontWeight = FontWeight.Bold,
             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEach { (value, label) ->
@@ -1504,7 +1504,7 @@ private fun <T> AppearanceChoice(
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, fontFamily = Archivo, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                    Text(label, fontFamily = LeafText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                         color = if (active) Color.White else MaterialTheme.colorScheme.onSurface)
                 }
             }
@@ -1516,7 +1516,7 @@ private fun <T> AppearanceChoice(
 private fun LinkRow(text: String, onClick: () -> Unit) {
     Text(
         text,
-        fontFamily = Archivo,
+        fontFamily = LeafText,
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
         color = MaterialTheme.colorScheme.tertiary,
@@ -1539,7 +1539,7 @@ private fun SmbField(
         onValueChange = onValueChange,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        label = { Text(label, fontFamily = Archivo, fontSize = 11.sp) },
+        label = { Text(label, fontFamily = LeafText, fontSize = 11.sp) },
         singleLine = true,
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         colors = OutlinedTextFieldDefaults.colors(
@@ -1574,14 +1574,14 @@ private fun ToggleRow(
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 title,
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 subtitle,
-                fontFamily = Archivo,
+                fontFamily = LeafText,
                 fontWeight = FontWeight.Medium,
                 fontSize = 10.5.sp,
                 lineHeight = 14.sp,
@@ -1609,7 +1609,7 @@ private fun ToggleRow(
 @Composable
 private fun LayoutChoice(title: String, spread: Boolean, onChange: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, fontFamily = Archivo, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(title, fontFamily = LeafText, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surface).padding(2.dp)
                 .selectableGroup(),
@@ -1625,7 +1625,7 @@ private fun LayoutChoice(title: String, spread: Boolean, onChange: (Boolean) -> 
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(if (option) "Two-page spread" else "Single page",
-                        fontFamily = Archivo, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                        fontFamily = LeafText, fontWeight = FontWeight.Bold, fontSize = 12.sp,
                         color = if (spread == option) Ink else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

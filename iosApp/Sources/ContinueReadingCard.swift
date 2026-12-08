@@ -35,7 +35,7 @@ struct ContinueReadingCard: View {
                             .leafControlFont(11, weight: 700).tracking(0.8).foregroundColor(Leaf.goldText)
                     }
                     Text(item.title)
-                        .font(.custom("Anton-Regular", size: wide ? 20 : 22, relativeTo: .title3))
+                        .font(.custom("SchibstedGrotesk-ExtraBold", size: wide ? 20 : 22, relativeTo: .title3))
                         .foregroundColor(Leaf.text).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .multilineTextAlignment(.leading)
                     if item.linked != nil { Text("Files").leafControlFont(11, weight: 700).foregroundStyle(Leaf.goldText) }

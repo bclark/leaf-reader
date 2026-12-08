@@ -124,7 +124,7 @@ struct LeafMark: View {
     }
 }
 
-/// "LEAF" lockup (cream Anton with Leaf icon).
+/// "Leaf" lockup (cream Schibsted Grotesk with Leaf icon).
 struct LeafWordmark: View {
     var color: Color = Leaf.cream
     var body: some View {
@@ -133,9 +133,8 @@ struct LeafWordmark: View {
                 .resizable()
                 .frame(width: 36, height: 36)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
-            Text("LEAF")
-                .font(.anton(28))
-                .tracking(1)
+            Text(verbatim: "Leaf")
+                .font(.leafDisplay(28))
                 .foregroundColor(color)
         }
         .accessibilityElement(children: .ignore)
@@ -148,7 +147,7 @@ struct OchreBadge: View {
     let text: LocalizedStringKey
     var body: some View {
         Text(text)
-            .font(.custom("Anton-Regular", size: 15, relativeTo: .subheadline))
+            .font(.custom("SchibstedGrotesk-SemiBold", size: 15, relativeTo: .subheadline))
             .fixedSize(horizontal: false, vertical: true)
             .tracking(0.6)
             .foregroundColor(Leaf.ink)
@@ -229,14 +228,14 @@ struct PageCoin: View {
     var body: some View {
         HStack(spacing: 6) {
             Text("\(page)")
-                .font(.archivo(15, weight: 500))
+                .font(.leafText(15, weight: 500))
                 .foregroundColor(Leaf.ink)
                 .accessibilityIdentifier("PageCoinCurrentPage")
             Text("/")
-                .font(.archivo(13, weight: 400))
+                .font(.leafText(13, weight: 400))
                 .foregroundColor(Leaf.ink.opacity(0.55))
             Text("\(total)")
-                .font(.archivo(14, weight: 400))
+                .font(.leafText(14, weight: 400))
                 .foregroundColor(Leaf.ink.opacity(0.85))
         }
         .accessibilityElement(children: .contain)

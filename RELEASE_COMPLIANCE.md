@@ -56,7 +56,7 @@ This document is the single source of truth for verified legal/compliance requir
   - SMBJ 0.13.0 (Apache-2.0)
   - 7-Zip-JBinding-4Android Release-16.02-2.03 (LGPL-2.1 + unRAR restriction; `full` flavor only, excluded from `fdroid`)
   - ZIPFoundation 0.9.19 (iOS, MIT) & libarchive / SwiftArchive 1.0.0 (iOS, BSD)
-  - Anton & Archivo Fonts (SIL OFL-1.1)
+  - Schibsted Grotesk Font (SIL OFL-1.1)
 - [x] **F-Droid Build Flavors:** `full` and `fdroid` product flavors build cleanly; `7-Zip-JBinding-4Android` is completely excluded from the `fdroid` dependency graph and APK (`app-fdroid-release-unsigned.apk` has zero native `.so` libraries beyond `libandroidx.graphics.path.so`).
 - [x] **Store Metadata & Assets:**
   - Added `fastlane/metadata/android/en-US/changelogs/30700.txt`.

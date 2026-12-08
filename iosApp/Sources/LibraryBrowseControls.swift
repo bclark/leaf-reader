@@ -173,7 +173,7 @@ private struct LibrarySegmentedControl: UIViewRepresentable {
     private static func font(weight: CGFloat) -> UIFont {
         let wghtAxis = UInt32(0x77676874) // 'wght'
         let descriptor = UIFontDescriptor(fontAttributes: [
-            .name: "Archivo-SemiBold",
+            .name: "SchibstedGrotesk-SemiBold",
             UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wghtAxis: weight],
         ])
         return UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: UIFont(descriptor: descriptor, size: 15))
@@ -267,8 +267,7 @@ struct EmptyLibraryView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .accessibilityHidden(true)
                 Text("Your comics, your way")
-                    .textCase(.uppercase)
-                    .font(.custom("Anton-Regular", size: 30, relativeTo: .title))
+                    .font(.custom("SchibstedGrotesk-ExtraBold", size: 30, relativeTo: .title))
                     .foregroundColor(Leaf.text)
                     .padding(.top, 8)
                     .accessibilityAddTraits(.isHeader)
