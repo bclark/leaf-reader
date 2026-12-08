@@ -432,7 +432,7 @@ final class LibraryHeaderUITests: XCTestCase {
         let selectAll = app.buttons["SELECT ALL"]
         XCTAssertTrue(selectAll.waitForExistence(timeout: 5))
         selectAll.tap()
-        XCTAssertTrue(app.staticTexts["16 SELECTED"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["16 comics selected"].waitForExistence(timeout: 5))
         app.buttons["DELETE"].tap()
         let confirm = app.alerts.buttons["Delete"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))

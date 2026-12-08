@@ -131,7 +131,7 @@ struct MenuView: View {
         ) { result in
             switch result {
             case .success:
-                showToast(String(localized: "✓ Backup exported successfully"))
+                showToast(String(localized: "Backup exported"))
             case .failure(let error):
                 errorMessage = String(localized: "Export failed: \(error.localizedDescription)")
                 showingErrorAlert = true
@@ -190,7 +190,7 @@ struct MenuView: View {
                         )
                         library.refresh()
                         showingRestoreSheet = false
-                        showToast(String(localized: "✓ Restored \(result.restoredComics) comics · \(result.restoredLists) lists"))
+                        showToast(String(localized: "Restored \(result.restoredComics) comics · \(result.restoredLists) lists"))
                     },
                     onCancel: {
                         showingRestoreSheet = false
@@ -513,7 +513,8 @@ struct MenuView: View {
     private var aboutSettings: some View {
         SettingsDisclosure("About", summary: "Version, privacy and open-source notices", identifier: "about") {
             LeafWordmark(color: Leaf.text)
-            OchreBadge(text: "VERSION \(version)")
+            Text("Version \(version)")
+                .leafControlFont(12, weight: 500).foregroundColor(Leaf.secondaryText)
             Text("A comic reader for iOS")
                 .leafControlFont(14, weight: 600).foregroundColor(Leaf.text)
             Text("Leaf is an offline comic reader with interactive page turns, reading lists, and support for CBZ, CBR, and PDF files.")
@@ -709,7 +710,10 @@ private struct RestorePreviewSheet: View {
             VStack(spacing: 0) {
                 // Sheet Header
                 HStack {
-                    OchreBadge(text: "RESTORE BACKUP (v\(preview.version))")
+                    Text("Restore backup")
+                        .leafControlFont(17, weight: 700)
+                        .foregroundColor(Leaf.text)
+                        .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button {
                         onCancel()
@@ -877,16 +881,6 @@ private struct RestorePreviewSheet: View {
                 }
             }
         }
-    }
-}
-
-/// Uppercase ochre section kicker (Archivo, wide tracking) — matches the Android SectionLabel.
-private struct SectionLabel: View {
-    let text: LocalizedStringKey
-    init(_ text: LocalizedStringKey) { self.text = text }
-    var body: some View {
-        Text(text)
-            .leafControlFont(9, weight: 800).tracking(2.5).foregroundColor(Leaf.goldText)
     }
 }
 
