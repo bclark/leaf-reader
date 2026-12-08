@@ -87,7 +87,7 @@ Full text: [`THIRD_PARTY_LICENSES/AGPL-3.0.txt`](https://github.com/bclark/leaf-
   - Originates from [`leoxs22/manga-panel-detector-yolo26n`](https://huggingface.co/leoxs22/manga-panel-detector-yolo26n).
   - The model was trained and exported using **Ultralytics YOLO** (`yolov8n` / `yolo11n`) software and pretrained weights.
   - While originally labelled Apache-2.0 on HuggingFace, the upstream author explicitly corrected the license label to **GNU AGPL-3.0** because it derives from Ultralytics AGPL-3.0 pretrained weights.
-  - Full Python training, dataset conversion, and export scripts are located in `training/` within this repository (`train.py`, `export_tflite.py`, `manga109_to_yolo.py`, `comics_to_yolo.py`).
+  - Full Python training, dataset conversion, and export scripts for this model (`train.py`, `export_tflite.py`, `manga109_to_yolo.py`, `comics_to_yolo.py`) are preserved in the repository's git history under `training/scripts/` at commit `a7762fe`; the current `training/` folder is an Apache-2.0 pipeline (D-FINE) that does not use Ultralytics.
   - *Release Scope:* The whole-page Android app does not run panel detection or distribute this model. The historical provenance and training disclosures below are retained for repository material, without adding a model or dataset to the Android package.
 
 - **Training Data Disclosures (Manga109-s & COMICS):**

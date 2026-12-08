@@ -36,6 +36,9 @@ training/data/
 training/dataset/
 training/runs/
 training/yolo*.pt
+training/.venv/
+training/**/__pycache__/
+training/.pytest_cache/
 training/*.tflite
 training/*.npy
 

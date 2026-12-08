@@ -1,64 +1,143 @@
 # Leaf panel-detector training
 
-Train a replacement for the bundled `manga_panel_detector_int8.tflite` on **diverse** data so it
-works on color/Western comics *and* manga — fixing the root cause (the current model is trained
-only on B&W Manga109) instead of patching its output. Runs locally on Apple Silicon (**MPS**).
+Trains the panel and balloon detector for Leaf's guided view from a license-clean chain:
 
-Output model matches the app's decoder with **zero pipeline changes**: input `[1,640,640,3]`
-float32, output `[1,N,6]` (`x1,y1,x2,y2,score,cls`), classes **panel=0, text=1**.
+- **Model:** D-FINE-N (Apache-2.0), through the D-FINE implementation in Hugging Face
+  `transformers` (Apache-2.0), starting from the D-FINE authors' COCO checkpoint (Apache-2.0).
+- **Data:** only images recorded in the [license manifest](manifest/README.md). Training refuses
+  to start otherwise.
+- **Export:** `litert-torch` (Apache-2.0) to a `.tflite` file for the LiteRT runtimes the apps
+  already use.
 
-> ⚠️ **Disk:** this machine had ~21 GB free. The full COMICS page set (129 GB) is **not** needed —
-> the panel-annotation zip already bundles its images. Manga109 (~20 GB) may need you to free space
-> or extract it to an external drive and point `--root` at it.
+Nothing here uses Ultralytics code or weights (AGPL-3.0). The earlier Ultralytics scripts and
+run logs were removed from this folder; they remain in git history at commit `a7762fe`.
 
-> ⚠️ **License:** Manga109 is academic/research-licensed; a model trained on it carries the same
-> distribution ambiguity already noted in `THIRD_PARTY_NOTICES.md`. COMICS images are public domain.
+## Status
 
-## What's already done
-- **Western data ready:** `data/panels_annotations.zip` (COMICS, UMIACS) downloaded + converted to
-  YOLO into `dataset/` (443 public-domain pages, panel boxes). See `scripts/comics_to_yolo.py`.
-- All scripts written + the full chain sanity-checked on MPS.
+This is Phase 0 of the guided view model plan: the pipeline and the license gate. No Leaf model
+has been trained with it yet, and the app still contains the old model, which is excluded from
+release builds. What has and has not been verified:
 
-## Step 1 — get the manga data (the gated part)
-Manga109 panel boxes are the only real manga source and need a one-time form (no academic email
-required — just describe the use case; approval ~2–3 days):
-- Request **Manga109-s** (the research dataset subset) here: http://www.manga109.org/en/download_s.html
-  *(Note: Manga109-s is available upon approved request for academic/research purposes; it is not a freely redistributable dataset).*
-- Unzip the approved download somewhere with space; you want this layout:
-  `<root>/annotations/<Title>.xml` and `<root>/images/<Title>/<index>.jpg`
+- Verified by the tests in `tests/`: the manifest validator, the training loop end to end on a
+  small random D-FINE (including a check that it learns drawn pages to AP50 above 0.9), the license gate refusing unlisted or changed images, the AP metric, and
+  LiteRT export of that small model matching PyTorch.
+- Not yet verified: fine-tuning from the pretrained D-FINE-N checkpoint, export of the full
+  D-FINE-N, speed on a phone, and loading the exported file with the LiteRT 1.4.2 runtime the
+  Android app pins. These belong to Phase 1.
 
-## Step 2 — convert + merge into the YOLO dataset
+## Layout
+
+```
+training/
+  leaf_training/        manifest gate, dataset, metric, training, export
+  manifest/             license manifest format, policy and example
+  scripts/              dataset converters
+  tests/                run with: python -m pytest tests
+  MODEL_CARD_TEMPLATE.md
+  requirements.txt      training
+  requirements-export.txt   training plus LiteRT export
+dataset/                not committed: images/ and annotations/{train,val}.json
+```
+
+## Setup
+
+Python 3.11 or newer (tested on 3.13).
+
 ```bash
 cd training
-# (COMICS already converted into dataset/. If starting fresh:)
-python scripts/comics_to_yolo.py   --src data/peek/panels --out dataset
-# Add manga once you have it:
-python scripts/manga109_to_yolo.py --root /path/to/manga109 --out dataset
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt            # or requirements-export.txt to also export
+python -m pytest tests
 ```
-Both write into `dataset/images/{train,val}` + `dataset/labels/{train,val}` (panel=0, text=1).
 
-## Step 3 — train on MPS
+## Dependencies and their licenses
+
+| Package | License | Used for |
+| --- | --- | --- |
+| `torch` | BSD-3-Clause | Training |
+| `transformers` | Apache-2.0 | D-FINE model code |
+| `numpy` | BSD-3-Clause | Arrays, metric |
+| `pillow` | MIT-CMU (HPND) | Image loading |
+| `scipy` | BSD-3-Clause | Hungarian matching in the D-FINE loss |
+| `litert-torch` | Apache-2.0 | Export only |
+| `pytest` | MIT | Tests only |
+
+The pretrained checkpoint `ustc-community/dfine-nano-coco` is Apache-2.0 and is pinned to
+revision `066438d3d8f0da137a37b38fdf3368fd4afceced` in `leaf_training/train.py`. It is downloaded
+at training time and is never committed.
+
+Transitive packages installed by the two requirements files were checked on 2026-12-08: all are
+Apache-2.0, BSD, MIT, ISC, PSF or MPL-2.0. On Linux, `torch` from PyPI also installs NVIDIA's
+proprietary CUDA runtime libraries. They are used only on the training machine and are not part
+of Leaf or of the trained model.
+
+## Workflow
+
+### 1. Assemble the dataset and its manifest
+
+Place images under `dataset/images/...`, write a manifest row for each one, and check it:
+
 ```bash
-python scripts/train.py --dataset dataset --model yolo11n.pt --epochs 100 --batch 16
-# best weights → runs/detect/leaf_panels/weights/best.pt
+python -m leaf_training.manifest manifest --dataset-root dataset --strict-files
 ```
-Heavy color augmentation (HSV/mosaic/mixup) is on by default — it's what bridges B&W↔color.
 
-## Step 4 — export the tflite
+See [manifest/README.md](manifest/README.md) for the format. Version 1 trains on open data only:
+public domain, CC BY, CC0, author grants that allow commercial reuse, and synthetic pages.
+Manga109-s is not used. Its terms allow commercial use of trained models with disclosure, and it
+would be reconsidered only if the benchmark shows a manga gap.
+
+### 2. Labels
+
+COCO JSON at `dataset/annotations/train.json` and `val.json`, with `images[].file_name` equal to
+the manifest `file`. Categories are matched by name:
+
+| Index | Name | Notes |
+| --- | --- | --- |
+| 0 | `panel` | |
+| 1 | `balloon` | Speech and thought balloons |
+| 2 | `caption` | Narration boxes |
+| 3 | `sfx` | Sound effects |
+
+`scripts/comics_to_coco.py` converts the COMICS panel annotations into this layout. It writes
+labels only; those images still need manifest rows.
+
+### 3. Train
+
 ```bash
-python scripts/export_tflite.py --weights runs/detect/leaf_panels/weights/best.pt \
-  --out manga_panel_detector_int8.tflite
+python -m leaf_training.train --dataset dataset --manifest manifest --epochs 60 --batch 8
 ```
 
-## Step 5 — drop into the app (iOS; Android intentionally left as-is)
+The device is picked automatically (CUDA, then Apple MPS, then CPU). Each epoch reports AP50 and
+AP75 on the validation split. Outputs go to `runs/leaf_panels/`: `best/` and `last/` weights and
+`run.json`, which records the base checkpoint, settings, metrics and the license bases and
+sources of the images used. `run.json` feeds the model card.
+
+Preprocessing matches the app: letterbox into 640x640 with gray (114) padding, RGB in [0, 1].
+
+### 4. Export
+
 ```bash
-cp manga_panel_detector_int8.tflite ../iosApp/Sources/manga_panel_detector_int8.tflite
-# rebuild the iOS app; the shared decoder consumes [1,N,6] unchanged.
+pip install -r requirements-export.txt
+python -m leaf_training.export_litert --weights runs/leaf_panels/best --out leaf_panels_v1.tflite
 ```
-Then sanity-check in the simulator with the debug overlay (see `leaf-ios-test-loop` memory).
 
-## Honest expectations
-- **Will improve a lot:** color/Western comics (Batman), clean manga grids.
-- **Won't fully fix:** truly *borderless* dynamic manga spreads (Dandadan) — there's no panel edge
-  to learn; those keep using the reliability whole-page fallback. That's a fundamental limit, not a
-  data gap you can close with Manga109 (which is mostly traditional layouts).
+The exported model keeps the tensor layout the shared decoder already reads:
+
+- input `[1, 640, 640, 3]` float32
+- output `[1, 300, 6]` float32, rows of `[x1, y1, x2, y2, score, class]` in input pixels
+
+There is one row per decoder query and no NMS is needed. The export runs the converted model and
+fails if it differs from PyTorch by more than the tolerance. Three adjustments are made to the
+graph for the converter, all checked by that comparison: GELU is written with a sigmoid, the sine
+position embeddings are stored as constants for the fixed input size, and top-k uses LiteRT's
+built-in op.
+
+### 5. Model card
+
+Fill in [MODEL_CARD_TEMPLATE.md](MODEL_CARD_TEMPLATE.md) for every model that leaves this folder.
+
+## Expectations
+
+- Borderless spreads have no panel edge to learn, so the app's whole-page fallback stays.
+- Golden Age public-domain art differs from modern color comics. Augmentation (color, grayscale,
+  scale and position) helps, and the benchmark should report results per style.
