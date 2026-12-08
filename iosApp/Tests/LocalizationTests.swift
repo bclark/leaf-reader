@@ -68,9 +68,9 @@ struct LocalizationTests {
         let permission = french.localizedString(forKey: "NSLocalNetworkUsageDescription", value: nil, table: "InfoPlist")
         #expect(permission != "NSLocalNetworkUsageDescription")
         #expect(permission.contains("SMB"))
-        let selected = french.localizedString(forKey: "%lld selected", value: nil, table: nil)
-        #expect(String.localizedStringWithFormat(selected, Int64(1)) == "1 BD sélectionnée")
-        #expect(String.localizedStringWithFormat(selected, Int64(11)) == "11 BD sélectionnées")
+        let selected = french.localizedString(forKey: "%lld COMICS SELECTED", value: nil, table: nil)
+        #expect(String.localizedStringWithFormat(selected, Int64(1)) == "1 BD SÉLECTIONNÉE")
+        #expect(String.localizedStringWithFormat(selected, Int64(11)) == "11 BD SÉLECTIONNÉES")
     }
 
     @Test func unicodeReaderContentSurvivesBackupWithoutTranslatingSchema() throws {

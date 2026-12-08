@@ -687,15 +687,11 @@ struct LibraryView: View {
         }
     }
 
-    /// Shows only state that changes: the selection count in edit mode or the result count while
-    /// searching. The view selector already names the current tab, so nothing is repeated here.
+    /// Shows only state that changes: the result count while searching. The view selector already
+    /// names the current tab, and in Select mode the bottom action bar shows the selection count.
     @ViewBuilder
     private var libraryStatusBadge: some View {
-        if isEditMode {
-            Text("\(selectedComics.count) selected")
-                .leafControlFont(14, weight: 700)
-                .foregroundColor(Leaf.text)
-        } else if !searchQuery.isEmpty {
+        if !isEditMode && !searchQuery.isEmpty {
             Text("\(currentItems.count) results")
                 .leafControlFont(14, weight: 600)
                 .foregroundColor(Leaf.secondaryText)
