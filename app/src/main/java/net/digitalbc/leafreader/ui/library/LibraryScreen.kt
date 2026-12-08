@@ -171,7 +171,6 @@ import net.digitalbc.leafreader.data.library.CoverImageDecoder
 import net.digitalbc.leafreader.data.smb.SmbEntry
 import net.digitalbc.leafreader.ui.brand.LeafWordmark
 import net.digitalbc.leafreader.ui.brand.LeafShape
-import net.digitalbc.leafreader.ui.brand.OchreBadge
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
 import net.digitalbc.leafreader.ui.theme.Anton
@@ -938,7 +937,13 @@ fun LibraryScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OchreBadge("${selectedComicIds.size} SELECTED")
+                            Text(
+                                androidx.compose.ui.res.pluralStringResource(net.digitalbc.leafreader.R.plurals.compact_selected,
+                                    selectedComicIds.size, selectedComicIds.size),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            )
                             val allSelected = preparedLocalRows.selectableComicIds.isNotEmpty() &&
                                 preparedLocalRows.selectableComicIds.all { it in selectedComicIds }
                             androidx.compose.material3.TextButton(onClick = {
@@ -2525,7 +2530,11 @@ fun SmbDriveScreen(
                 }
                 Spacer(Modifier.size(14.dp))
                 Column {
-                    OchreBadge("SMB DRIVE")
+                    Text(
+                        androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.settings_smb),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PaperWhite,
+                    )
                     if (path.isNotEmpty()) {
                         Text(
                             path,

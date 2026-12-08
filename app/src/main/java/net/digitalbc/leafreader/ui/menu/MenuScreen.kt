@@ -34,6 +34,8 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.AlertDialog
@@ -86,7 +88,6 @@ import net.digitalbc.leafreader.data.jellyfin.JellyfinServerConfig
 import kotlinx.coroutines.CancellationException
 import androidx.compose.material3.Surface
 import net.digitalbc.leafreader.ui.brand.LeafWordmark
-import net.digitalbc.leafreader.ui.brand.OchreBadge
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
 import net.digitalbc.leafreader.ui.theme.Anton
@@ -161,7 +162,7 @@ fun MenuScreen(
     var smbPassword by remember { mutableStateOf(settings.smbPassword) }
     var smbTesting by remember { mutableStateOf(false) }
     var smbValid by remember { mutableStateOf<Boolean?>(null) }
-    var smbStatusMessage by remember { mutableStateOf<String?>(null) }
+    var smbStatusMessage by remember { mutableStateOf<StatusLine?>(null) }
 
     val jellyfinUsernameFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val jellyfinPasswordFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -172,7 +173,7 @@ fun MenuScreen(
     var jellyfinConnecting by remember { mutableStateOf(false) }
     val connecting = onboardingConnecting ?: jellyfinConnecting
     var jellyfinConnected by remember { mutableStateOf(settings.hasJellyfinConfig && repository?.getJellyfinAuth() != null) }
-    var jellyfinStatusMessage by remember { mutableStateOf<String?>(null) }
+    var jellyfinStatusMessage by remember { mutableStateOf<StatusLine?>(null) }
     var showJellyfinHttpConfirmDialog by remember { mutableStateOf(false) }
 
     var jellyfinJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -186,7 +187,7 @@ fun MenuScreen(
 
     fun connectToJellyfin(allowHttp: Boolean) {
         jellyfinConnecting = true
-        jellyfinStatusMessage = "Connecting to Jellyfin…"
+        jellyfinStatusMessage = StatusLine("Connecting to Jellyfin…")
         jellyfinJob = scope.launch {
             val result = if (onboardingConnector != null)
                 onboardingConnector(jellyfinUrl, allowHttp, jellyfinUsername, jellyfinPassword)
@@ -201,11 +202,11 @@ fun MenuScreen(
                 jellyfinPassword = ""
                 jellyfinConnected = true
                 val auth = result.getOrNull()
-                jellyfinStatusMessage = "✓ Connected to ${auth?.serverName ?: "Jellyfin"}"
+                jellyfinStatusMessage = StatusLine("Connected to ${auth?.serverName ?: "Jellyfin"}", StatusTone.Success)
                 onJellyfinConnected()
             } else {
                 val err = result?.exceptionOrNull()
-                jellyfinStatusMessage = "✕ ${err?.message ?: "Connection failed"}"
+                jellyfinStatusMessage = StatusLine(err?.message ?: "Connection failed", StatusTone.Failure)
             }
         }
     }
@@ -252,9 +253,9 @@ fun MenuScreen(
                         out.write(json.toByteArray(Charsets.UTF_8))
                     }
                 }
-                Toast.makeText(context, "✓ Backup exported successfully", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Backup exported", Toast.LENGTH_SHORT).show()
             } catch (t: Throwable) {
-                Toast.makeText(context, "✕ Export failed: ${t.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Export failed: ${t.message}", Toast.LENGTH_LONG).show()
             } finally {
                 isExporting = false
             }
@@ -279,10 +280,10 @@ fun MenuScreen(
                     restorePreview = previewResult.getOrThrow()
                 } else {
                     val err = previewResult.exceptionOrNull()?.message ?: "Unknown error"
-                    Toast.makeText(context, "✕ Invalid backup: $err", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Invalid backup: $err", Toast.LENGTH_LONG).show()
                 }
             } catch (t: Throwable) {
-                Toast.makeText(context, "✕ Failed to open backup: ${t.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Couldn’t open backup: ${t.message}", Toast.LENGTH_LONG).show()
             } finally {
                 isImporting = false
             }
@@ -585,12 +586,12 @@ fun MenuScreen(
             Spacer(Modifier.size(8.dp))
             Box(Modifier.onGloballyPositioned { jellyfinOffset = it.positionInParent().y.roundToInt() }) {
                 SettingsDisclosure("jellyfin", "Jellyfin",
-                    jellyfinStatusMessage ?: if (onboardingFailure) stringResource(R.string.onboarding_connection_error)
+                    jellyfinStatusMessage?.text ?: if (onboardingFailure) stringResource(R.string.onboarding_connection_error)
                     else if (jellyfinConnected) listOf(settings.jellyfinServerName.ifBlank { settings.jellyfinServerUrl }, settings.jellyfinUsername)
                         .filter { it.isNotBlank() }.joinToString(" · ")
                     else stringResource(R.string.settings_jellyfin_summary),
                     forceOpen = openJellyfinSetup || onboardingFailure,
-                    error = onboardingFailure || jellyfinStatusMessage?.startsWith("✕") == true) {
+                    error = onboardingFailure || jellyfinStatusMessage?.tone == StatusTone.Failure) {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -599,16 +600,13 @@ fun MenuScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        (jellyfinStatusMessage ?: if (onboardingFailure) stringResource(R.string.onboarding_connection_error) else null)?.let { status ->
-                            Text(
-                                status,
-                                fontFamily = Archivo,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = if (connecting) MaterialTheme.colorScheme.onSurfaceVariant else if (status.startsWith("✓")) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+                        (jellyfinStatusMessage ?: if (onboardingFailure)
+                            StatusLine(stringResource(R.string.onboarding_connection_error), StatusTone.Failure) else null)?.let { status ->
+                            StatusMessage(
+                                status = if (connecting) status.copy(tone = StatusTone.Neutral) else status,
                                 modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                             )
-                            if (!jellyfinConnected && !connecting && (onboardingFailure || status.startsWith("✕"))) {
+                            if (!jellyfinConnected && !connecting && (onboardingFailure || status.tone == StatusTone.Failure)) {
                                 TextButton(onClick = { requestConnection() }, enabled = canConnect) {
                                     Text(stringResource(R.string.jellyfin_retry), color = MaterialTheme.colorScheme.tertiary)
                                 }
@@ -636,7 +634,6 @@ fun MenuScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                OchreBadge("CONNECTED")
                             }
                             var onlyAdded by remember(jellyfinConnected) { mutableStateOf(settings.onlyAddedJellyfin) }
                             Text(stringResource(R.string.jellyfin_visibility), style = MaterialTheme.typography.titleSmall)
@@ -678,7 +675,7 @@ fun MenuScreen(
                                         scope.launch {
                                             repository?.disconnectJellyfin()
                                             jellyfinConnected = false
-                                            jellyfinStatusMessage = "Disconnected from Jellyfin"
+                                            jellyfinStatusMessage = StatusLine("Disconnected from Jellyfin")
                                         }
                                     }
                                     .padding(vertical = 12.dp),
@@ -827,7 +824,7 @@ fun MenuScreen(
                     }
                 }
             }
-            SettingsDisclosure("smb", stringResource(R.string.settings_smb), smbStatusMessage ?: smbHost.ifBlank { stringResource(R.string.settings_smb_summary) }, error = smbValid == false) {
+            SettingsDisclosure("smb", stringResource(R.string.settings_smb), smbStatusMessage?.text ?: smbHost.ifBlank { stringResource(R.string.settings_smb_summary) }, error = smbValid == false) {
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -871,7 +868,7 @@ fun MenuScreen(
                                 settings.smbPassword = smbPassword
                                 smbTesting = true
                                 smbValid = null
-                                smbStatusMessage = "Testing connection…"
+                                smbStatusMessage = StatusLine("Testing connection…")
                                 scope.launch {
                                     val res = withContext(Dispatchers.IO) {
                                         try { Result.success(SmbClient.testConnection(settings)) }
@@ -881,10 +878,10 @@ fun MenuScreen(
                                     smbTesting = false
                                     res.onSuccess {
                                         smbValid = true
-                                        smbStatusMessage = "✓ Connection valid — saved"
+                                        smbStatusMessage = StatusLine("Connected. Settings saved.", StatusTone.Success)
                                     }.onFailure { err ->
                                         smbValid = false
-                                        smbStatusMessage = "✕ ${SmbErrors.message(err)}"
+                                        smbStatusMessage = StatusLine(SmbErrors.message(err), StatusTone.Failure)
                                     }
                                 }
                             }
@@ -909,19 +906,7 @@ fun MenuScreen(
                         )
                     }
 
-                    smbStatusMessage?.let { status ->
-                        Text(
-                            status,
-                            fontFamily = Archivo,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = when (smbValid) {
-                                true -> Ochre
-                                false -> Crimson
-                                null -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
+                    smbStatusMessage?.let { status -> StatusMessage(status) }
                 }
             }
             Spacer(Modifier.size(24.dp))
@@ -1133,7 +1118,11 @@ fun MenuScreen(
             SettingsDisclosure("about", stringResource(R.string.settings_about), stringResource(R.string.settings_about_summary)) {
                 LeafWordmark()
                 Spacer(Modifier.size(12.dp))
-                OchreBadge("VERSION $version")
+                Text(
+                    stringResource(R.string.settings_version, version),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.size(14.dp))
                 Text(
                     "A comic reader for Android",
@@ -1419,9 +1408,9 @@ fun MenuScreen(
                             scope.launch {
                                 val result = repository.applyBackup(json, selectedStrategy)
                                 result.onSuccess { count ->
-                                    Toast.makeText(context, "✓ Restored progress for $count comic(s)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Restored progress for $count comic(s)", Toast.LENGTH_SHORT).show()
                                 }.onFailure { err ->
-                                    Toast.makeText(context, "✕ Restore failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "Restore failed: ${err.message}", Toast.LENGTH_LONG).show()
                                 }
                                 restorePreview = null
                                 pendingBackupJson = null
@@ -1630,5 +1619,28 @@ private fun LayoutChoice(title: String, spread: Boolean, onChange: (Boolean) -> 
                 }
             }
         }
+    }
+}
+
+/** How a settings status line reads: in progress or informational, succeeded, or failed. */
+internal enum class StatusTone { Neutral, Success, Failure }
+
+internal data class StatusLine(val text: String, val tone: StatusTone = StatusTone.Neutral)
+
+/** A status line whose icon and colour come from [StatusLine.tone], not from glyphs in the text. */
+@Composable
+private fun StatusMessage(status: StatusLine, modifier: Modifier = Modifier) {
+    val color = when (status.tone) {
+        StatusTone.Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
+        StatusTone.Success -> MaterialTheme.colorScheme.tertiary
+        StatusTone.Failure -> MaterialTheme.colorScheme.error
+    }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        when (status.tone) {
+            StatusTone.Success -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+            StatusTone.Failure -> Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+            StatusTone.Neutral -> Unit
+        }
+        Text(status.text, style = MaterialTheme.typography.labelMedium, color = color)
     }
 }

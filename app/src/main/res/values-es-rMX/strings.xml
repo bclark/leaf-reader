@@ -160,6 +160,7 @@
     <string name="settings_support_summary">El proyecto original</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_about_summary">Versión, privacidad y avisos de código abierto</string>
+    <string name="settings_version">Versión %1$s</string>
     <string name="settings_smb">Unidad SMB</string>
     <string name="settings_smb_summary">Conecta una carpeta de red</string>
     <string name="settings_jellyfin_summary">Inicia sesión para explorar tu biblioteca</string>
