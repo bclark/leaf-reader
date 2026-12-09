@@ -50,6 +50,26 @@ pip install -r requirements.txt            # or requirements-export.txt to also 
 python -m pytest tests
 ```
 
+### Windows with an NVIDIA card
+
+`torch` from PyPI is CPU-only on Windows, so install the CUDA build from PyTorch's own index
+(checked on an RTX 5070 with `torch 2.14.1+cu130` and Python 3.13):
+
+```powershell
+cd training
+python -m venv .venv; .venv\Scripts\Activate.ps1
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu130 "torch==2.14.1+cu130"
+python -m pytest tests
+```
+
+Export does not install on Windows: `litert-torch` depends on `litert-converter`, which has wheels
+for Linux and Apple Silicon macOS only. Train on Windows, then run step 4 on Linux, WSL or a Mac
+from the saved `best/` folder.
+
+`leaf_training` sets `USE_HUB_KERNELS=NO` so that `transformers` does not fetch compiled kernels
+from Hugging Face at run time. Besides being outside the dependency list below, that lookup is
+rate limited and stalled training for minutes per epoch.
+
 ## Dependencies and their licenses
 
 | Package | License | Used for |
