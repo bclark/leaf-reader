@@ -21,10 +21,12 @@ import struct
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime
+from urllib.parse import urlsplit
 
 DEFAULT_POLICY = os.path.join(os.path.dirname(__file__), "..", "manifest", "policy.json")
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff")
 SYNTHETIC_BASIS = "leaf-synthetic"
+STRICT_FOLDER = "images"  # the only folder --strict-files walks for unlisted images
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REQUIRED_STRINGS = ("page_id", "file", "sha256", "source", "license_basis", "retrieved_at")
@@ -38,7 +40,19 @@ class ManifestError(Exception):
         self.errors = errors
         shown = "\n  ".join(errors[:50])
         more = f"\n  ... and {len(errors) - 50} more" if len(errors) > 50 else ""
-        super().__init__(f"{len(errors)} manifest problem(s):\n  {shown}{more}")
+        kinds = "\n  ".join(f"{count:>6}  {kind}" for kind, count in summarize(errors))
+        super().__init__(f"{len(errors)} manifest problem(s):\n  {shown}{more}\nBy kind:\n  {kinds}")
+
+
+def summarize(messages: list[str]) -> list[tuple[str, int]]:
+    """Groups messages by kind (location, numbers and quoted values removed), most common first."""
+    counts: dict[str, int] = {}
+    for message in messages:
+        kind = message.split(": ", 1)[-1]
+        kind = re.sub(r"'[^']*'", "'...'", kind)
+        kind = re.sub(r"\b\d+\b", "N", kind)
+        counts[kind] = counts.get(kind, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 @dataclass
@@ -47,6 +61,7 @@ class Manifest:
     sources: dict
     policy: dict
     by_file: dict[str, dict] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
 
     def __post_init__(self):
         self.by_file = {row["file"]: row for row in self.rows}
@@ -137,6 +152,19 @@ def _check_basis(obj: dict, where: str, policy: dict, errors: list[str], synthet
     if rule.get("requires_credit") and not obj.get("credit_line"):
         errors.append(f"{where}: license_basis {basis} requires a credit_line")
     return rule
+
+
+def _url_warnings(row: dict, where: str) -> list[str]:
+    """Things that pass validation but usually mean item_url does not point at the book."""
+    item, download = row.get("item_url"), row.get("download_url")
+    if not _is_url(item):
+        return []
+    if item == download:
+        return [f"{where}: item_url is the same as download_url; it should be the book or issue page"]
+    parts = urlsplit(item)
+    if parts.path in ("", "/") and not parts.query:
+        return [f"{where}: item_url is a bare site root; it should be the book or issue page"]
+    return []
 
 
 def _check_row(row: dict, where: str, policy: dict, sources: dict, errors: list[str]) -> None:
@@ -249,7 +277,8 @@ def check_files(manifest: Manifest, dataset_root: str, files: list[str] | None =
     """Checks that listed images exist under dataset_root and match sha256, width and height.
 
     `files` limits the check to those manifest paths. With `strict`, any image file under
-    dataset_root that has no manifest row is also an error.
+    `<dataset_root>/images/` that has no manifest row is also an error. Only `images/` is walked,
+    so review material (thumbnails, contact sheets, quarantined pages) can sit beside it.
     """
     errors: list[str] = []
     for rel in (files if files is not None else list(manifest.by_file)):
@@ -268,13 +297,13 @@ def check_files(manifest: Manifest, dataset_root: str, files: list[str] | None =
         if size is not None and tuple(size) != (row["width"], row["height"]):
             errors.append(f"{rel}: is {size[0]}x{size[1]}, manifest says {row['width']}x{row['height']}")
     if strict:
-        for base, _dirs, names in os.walk(dataset_root):
+        for base, _dirs, names in os.walk(os.path.join(dataset_root, STRICT_FOLDER)):
             for name in names:
                 if not name.lower().endswith(IMAGE_EXTENSIONS):
                     continue
                 rel = os.path.relpath(os.path.join(base, name), dataset_root).replace(os.sep, "/")
                 if rel not in manifest.by_file:
-                    errors.append(f"{rel}: image is in the dataset folder but not in the manifest")
+                    errors.append(f"{rel}: image is under {STRICT_FOLDER}/ but not in the manifest")
     return errors
 
 
@@ -303,10 +332,12 @@ def load_manifest(manifest_dir: str, policy_path: str | None = None) -> Manifest
         sources = {}
 
     rows: list[dict] = []
+    warnings: list[str] = []
     seen: dict[str, dict[str, int]] = {"page_id": {}, "file": {}, "sha256": {}}
     for lineno, row in _read_jsonl(manifest_path, errors):
         where = f"manifest.jsonl:{lineno}"
         _check_row(row, where, policy, sources, errors)
+        warnings.extend(_url_warnings(row, where))
         for key, index in seen.items():
             value = row.get(key)
             if not isinstance(value, str):
@@ -327,7 +358,7 @@ def load_manifest(manifest_dir: str, policy_path: str | None = None) -> Manifest
 
     if errors:
         raise ManifestError(errors)
-    return Manifest(rows=rows, sources=sources, policy=policy)
+    return Manifest(rows=rows, sources=sources, policy=policy, warnings=warnings)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -335,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("manifest_dir", help="folder holding manifest.jsonl and sources.json")
     ap.add_argument("--dataset-root", help="also check each image's presence, sha256 and size")
     ap.add_argument("--strict-files", action="store_true",
-                    help="with --dataset-root: fail on any image file that has no manifest row")
+                    help="with --dataset-root: fail on any image file under images/ that has no manifest row")
     ap.add_argument("--policy", help="alternative policy.json (default: training/manifest/policy.json)")
     a = ap.parse_args(argv)
 
@@ -348,6 +379,13 @@ def main(argv: list[str] | None = None) -> int:
     except ManifestError as e:
         print(e, file=sys.stderr)
         return 1
+
+    if manifest.warnings:
+        print(f"{len(manifest.warnings)} warning(s), not failures:", file=sys.stderr)
+        for kind, count in summarize(manifest.warnings):
+            print(f"  {count:>6}  {kind}", file=sys.stderr)
+        for warning in manifest.warnings[:20]:
+            print(f"  {warning}", file=sys.stderr)
 
     by_basis: dict[str, int] = {}
     for row in manifest.rows:

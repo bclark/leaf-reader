@@ -103,4 +103,12 @@ python -m leaf_training.manifest manifest --dataset-root dataset --strict-files
 ```
 
 The second form also checks that each image exists, matches its `sha256`, `width` and `height`,
-and that no image file sits in the dataset folder without a row.
+and that no image file sits under `<dataset root>/images/` without a row. Only `images/` is
+walked, so review material such as thumbnails, contact sheets and quarantined pages can live in
+other folders beside it. Keep every image that is meant for training under `images/`.
+
+A failing run lists the first 50 problems and then a count per kind of problem. Some things pass
+but print a warning: an `item_url` that equals the `download_url`, or that is a bare site root.
+
+Evidence may carry more entries than the required type, with any `type` names you find useful
+(for example `rights-statement` or `indicia`). They are kept as written.

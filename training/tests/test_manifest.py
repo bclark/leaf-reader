@@ -126,7 +126,7 @@ def test_files_on_disk_must_match(tmp_path, write_manifest, example_rows):
     errors = "\n".join(check_files(manifest, root, strict=True))
     assert "sha256 does not match" in errors
     assert "file is missing" in errors
-    assert "images/stray.png: image is in the dataset folder but not in the manifest" in errors
+    assert "images/stray.png: image is under images/ but not in the manifest" in errors
     assert check_files(manifest, root, files=["images/stray.png"]) == ["images/stray.png: not in the manifest"]
 
 
@@ -135,3 +135,44 @@ def test_size_mismatch_is_reported(tmp_path, write_manifest, example_rows):
     rows[0]["width"] = 999
     manifest = load_manifest(write_manifest(rows))
     assert "manifest says 999x90" in check_files(manifest, root)[0]
+
+
+def test_strict_check_ignores_review_material_outside_images(tmp_path, write_manifest, example_rows):
+    from PIL import Image
+
+    root, _rows, manifest = _dataset(tmp_path, write_manifest, example_rows)
+    for folder in ("cache", "raw", "quarantine"):
+        os.makedirs(os.path.join(root, folder))
+        Image.new("RGB", (5, 5)).save(os.path.join(root, folder, "sheet.png"))
+    assert check_files(manifest, root, strict=True) == []
+
+
+def test_error_report_summarises_problems_by_kind(write_manifest, example_rows):
+    for row in example_rows:
+        row["sha256"] = "bad"
+    example_rows[0]["source"] = "nowhere"
+    with pytest.raises(ManifestError) as caught:
+        load_manifest(write_manifest(example_rows))
+    report = str(caught.value)
+    assert "By kind:" in report
+    assert "     3  sha256 must be N lowercase hex characters" in report
+    assert "     1  source '...' has no entry in sources.json" in report
+
+
+def test_weak_item_urls_warn_but_do_not_fail(write_manifest, example_rows, capsys):
+    example_rows[0]["item_url"] = example_rows[0]["download_url"]
+    example_rows[1]["item_url"] = "https://example.org/"
+    folder = write_manifest(example_rows)
+    warnings = load_manifest(folder).warnings
+    assert len(warnings) == 2
+    assert "manifest.jsonl:1: item_url is the same as download_url" in warnings[0]
+    assert "manifest.jsonl:2: item_url is a bare site root" in warnings[1]
+    assert main([folder]) == 0
+    assert "2 warning(s), not failures" in capsys.readouterr().err
+
+
+def test_extra_evidence_types_are_accepted(write_manifest, example_rows):
+    for kind in ("rights-statement", "copyright-notice-as-printed", "indicia"):
+        example_rows[0]["evidence"].append({"type": kind, "quote": "as printed", "checked_at": "2026-12-08T00:00:00Z"})
+    manifest = load_manifest(write_manifest(example_rows))
+    assert len(manifest.rows[0]["evidence"]) == 4 and manifest.warnings == []
