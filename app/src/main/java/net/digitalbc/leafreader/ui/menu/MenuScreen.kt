@@ -702,6 +702,8 @@ fun MenuScreen(
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
                                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { jellyfinUsernameFocus.requestFocus() }),
                                 onValueChange = {
+                                    // A password typed or autofilled for one server must never be sent to another.
+                                    if (jellyfinDestinationChanged(jellyfinUrl, it)) jellyfinPassword = ""
                                     jellyfinUrl = it
                                     jellyfinStatusMessage = null
                                 },
@@ -1526,6 +1528,20 @@ private fun LinkRow(text: String, onClick: () -> Unit) {
         color = MaterialTheme.colorScheme.tertiary,
         modifier = Modifier.clickable(onClick = onClick).padding(vertical = 2.dp),
     )
+}
+
+/**
+ * LEAF-41: true when an edit to the Jellyfin server URL points the form at a different server,
+ * so the entered or autofilled password must be cleared. Whitespace and letter case in the host
+ * are not a different destination; scheme, host, port and path are.
+ */
+internal fun jellyfinDestinationChanged(previous: String, next: String): Boolean {
+    fun destination(url: String): String {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return ""
+        return runCatching { JellyfinServerConfig.normalizeUrl(trimmed) }.getOrDefault(trimmed.lowercase())
+    }
+    return destination(previous) != destination(next)
 }
 
 @Composable

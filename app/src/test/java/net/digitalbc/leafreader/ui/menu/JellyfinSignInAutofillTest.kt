@@ -19,6 +19,8 @@ import net.digitalbc.leafreader.data.settings.AppSettings
 import net.digitalbc.leafreader.data.settings.LauncherIcon
 import net.digitalbc.leafreader.data.settings.ThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -91,6 +93,33 @@ class JellyfinSignInAutofillTest {
         compose.runOnIdle {
             assertEquals(listOf("test-user" to "test-password"), submissions)
         }
+    }
+
+    private fun SemanticsNodeInteraction.text(): String =
+        fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+
+    @Test fun changingTheServerClearsTheAutofilledPasswordBeforeAnySubmission() {
+        show(openJellyfinSetup = true)
+        fillCredentials()
+        compose.runOnIdle { assertTrue(field("Password").text().isNotEmpty()) }
+        // Whitespace around the same server is not a new destination.
+        field("Server URL").performTextReplacement("  https://example.invalid ")
+        compose.runOnIdle { assertTrue(field("Password").text().isNotEmpty()) }
+        field("Server URL").performTextReplacement("https://other.invalid")
+        compose.runOnIdle { assertEquals("", field("Password").text()) }
+        field("Password").performImeAction()
+        compose.runOnIdle { assertEquals(0, submissions.size) }
+        assertEquals("test-user", field("Username").text())
+    }
+
+    @Test fun destinationChangeIgnoresWhitespaceAndHostCaseOnly() {
+        assertFalse(jellyfinDestinationChanged("https://Example.invalid", " https://example.invalid/ "))
+        assertFalse(jellyfinDestinationChanged("", "   "))
+        assertTrue(jellyfinDestinationChanged("https://example.invalid", "https://example.invalid.evil"))
+        assertTrue(jellyfinDestinationChanged("https://example.invalid", "http://example.invalid"))
+        assertTrue(jellyfinDestinationChanged("https://example.invalid", "https://example.invalid:8920"))
+        assertTrue(jellyfinDestinationChanged("https://example.invalid/jf", "https://example.invalid"))
+        assertTrue(jellyfinDestinationChanged("", "https://example.invalid"))
     }
 
     @Test fun onboardingJellyfinFormExposesCredentialAutofillHints() {
