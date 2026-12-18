@@ -48,7 +48,7 @@ class ReaderViewModel(
     private val progressMutex = Mutex()
     @Volatile private var latestProgressTarget: ProgressRecord? = null
     @Volatile private var lastSavedProgress: ProgressRecord? = null
-    // DIG-20: true from opening an unread comic until this session leaves page 1 (null until first open).
+    // LEAF-20: true from opening a comic saved on page 1 until this session leaves page 1 (null until first open).
     private var untouchedFirstRead: Boolean? = null
 
     private val _state = MutableStateFlow(ReaderUiState())
@@ -116,7 +116,7 @@ class ReaderViewModel(
             repository.updateComicPageCount(comicId, archive.pageCount)
         }
         _state.update { it.copy(title = readerDisplayTitle(comic.title, comic.series, comic.issueNumber), pageCount = archive.pageCount, rightToLeft = rightToLeft) }
-        if (untouchedFirstRead == null) untouchedFirstRead = comic.lastPage == 0 && !comic.isCompleted
+        if (untouchedFirstRead == null) untouchedFirstRead = comic.lastPage == 0
         val requestedPage = lastRequestedPage ?: comic.lastPage
         val targetPage = requestedPage.coerceIn(0, archive.pageCount - 1)
         val targetSlot = if (targetPage != comic.lastPage) 0 else comic.lastSlot

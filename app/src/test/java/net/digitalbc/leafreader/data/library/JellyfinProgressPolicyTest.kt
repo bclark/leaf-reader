@@ -578,6 +578,50 @@ class JellyfinProgressPolicyTest {
         }
     }
 
+    @Test fun untouchedSaveStillQueuesACompletionItCauses() = runBlocking {
+        // A one-page comic is finished on its first page: that completion is a real edit.
+        val id = db.comicDao().insert(ComicEntity(title = "single", filePath = "/fixture/single.cbz", coverPath = null,
+            format = "CBZ", pageCount = 1, completionOverride = false, dateAdded = 1, lastOpened = 2))
+        db.remoteComicLinkDao().insert(RemoteComicLinkEntity(comicId = id,
+            serverId = auth.serverId, userId = auth.userId, itemId = "single"))
+        settings.jellyfinServerUrl = ""
+        try { repository.saveProgress(id, 0, 0, isEdit = false) } finally { settings.jellyfinServerUrl = url() }
+        assertTrue(db.comicDao().getById(id)!!.isCompleted)
+        assertEquals(true, db.jellyfinSyncOutboxDao().getPendingForComic(id)?.markPlayed)
+    }
+
+    @Test fun readerUntouchedOpenOfACompletedComicOnPageOneQueuesNothing() = runBlocking {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val file = File.createTempFile("completed", ".cbz").apply { deleteOnExit() }
+            ZipOutputStream(file.outputStream()).use { zip -> repeat(4) { i ->
+                val png = ByteArrayOutputStream().use { out ->
+                    android.graphics.Bitmap.createBitmap(32, 64, android.graphics.Bitmap.Config.ARGB_8888)
+                        .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                    out.toByteArray()
+                }
+                zip.putNextEntry(ZipEntry("%04d.png".format(i))); zip.write(png); zip.closeEntry()
+            } }
+            val id = db.comicDao().insert(ComicEntity(title = "completed", filePath = file.path, coverPath = null,
+                format = "CBZ", pageCount = 4, lastPage = 0, completionOverride = true, dateAdded = 1, lastOpened = 2))
+            db.remoteComicLinkDao().insert(RemoteComicLinkEntity(comicId = id,
+                serverId = auth.serverId, userId = auth.userId, itemId = "completed"))
+            settings.jellyfinServerUrl = ""
+            val store = ViewModelStore()
+            val vm = ReaderViewModel(id, repository, NoopPanelSource)
+            store.put("reader", vm)
+            withTimeout(10_000) { vm.state.first { it.page != null && !it.loading && it.error == null } }
+            store.clear()
+            withTimeout(5_000) { while (db.comicDao().getById(id)!!.lastOpened == 2L) delay(10) }
+            delay(200)
+            assertNull(db.jellyfinSyncOutboxDao().getPendingForComic(id))
+            assertTrue(db.comicDao().getById(id)!!.isCompleted)
+        } finally {
+            settings.jellyfinServerUrl = url()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test fun readerClosedBeforeTheFirstPageShowsKeepsTheSavedBookmarkAndQueuesNothing() = runBlocking {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {

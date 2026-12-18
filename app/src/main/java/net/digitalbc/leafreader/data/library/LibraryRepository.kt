@@ -293,7 +293,10 @@ class LibraryRepository(
                 val completed = explicitPlayed ?: if (comic.pageCount > 0 && page >= comic.pageCount - 1)
                     true else comic.completionOverride
                 dao.updateCompletion(id, completed)
-                queued = isEdit || jellyfinSyncOutboxDao?.getPendingForComic(id) != null
+                // Reaching the last page of a one-page comic is a real completion, so it still syncs.
+                val nowCompleted = completed ?: (comic.pageCount > 0 && page >= comic.pageCount - 1)
+                queued = isEdit || nowCompleted != comic.isCompleted ||
+                    jellyfinSyncOutboxDao?.getPendingForComic(id) != null
                 if (queued) recordJellyfinOutboxInTransaction(id, page, explicitPlayed)
                 return count
             }
