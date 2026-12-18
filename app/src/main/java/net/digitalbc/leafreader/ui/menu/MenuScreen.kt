@@ -70,6 +70,8 @@ import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import net.digitalbc.leafreader.R
@@ -759,6 +761,7 @@ fun MenuScreen(
                                 label = stringResource(R.string.jellyfin_username_label),
                                 value = jellyfinUsername,
                                 modifier = Modifier.focusRequester(jellyfinUsernameFocus),
+                                autofillContentType = ContentType.Username,
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Next),
                                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { jellyfinPasswordFocus.requestFocus() }),
                                 onValueChange = {
@@ -772,6 +775,7 @@ fun MenuScreen(
                                 value = jellyfinPassword,
                                 modifier = Modifier.focusRequester(jellyfinPasswordFocus),
                                 password = true,
+                                autofillContentType = ContentType.Password,
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { requestConnection() }),
                                 onValueChange = {
@@ -1533,6 +1537,9 @@ private fun SmbField(
     keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
     keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
     modifier: Modifier = Modifier,
+    // Android Autofill hint (e.g. 1Password). Only set on sign-in credentials; leave null for
+    // server addresses and other fields so providers don't treat them as login fields.
+    autofillContentType: ContentType? = null,
 ) {
     OutlinedTextField(
         value = value,
@@ -1551,7 +1558,9 @@ private fun SmbField(
             unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
             cursorColor = MaterialTheme.colorScheme.tertiary,
         ),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (autofillContentType != null) Modifier.semantics { contentType = autofillContentType } else Modifier),
     )
 }
 

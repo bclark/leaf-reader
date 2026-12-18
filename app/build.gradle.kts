@@ -165,6 +165,9 @@ dependencies {
     implementation(libs.smbj)
     implementation(libs.okhttp)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.test.manifest)
 }
 
 // Generate explicitly on a dedicated QA device; normal assemblies never start device tests.
