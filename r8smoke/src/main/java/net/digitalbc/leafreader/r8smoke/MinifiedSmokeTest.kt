@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.json.JSONObject
@@ -109,6 +110,26 @@ class MinifiedSmokeTest {
         val device = UiDevice.getInstance(instrumentation)
         assertTrue("Leaf did not display a window", device.wait(Until.hasObject(By.pkg(target.packageName)), 15_000))
         assertFalse("Backup recovery blocked library startup", device.hasObject(By.text("Finish restoring Leaf")))
-        assertTrue("Library did not finish composing", device.wait(Until.hasObject(By.desc("Menu")), 15_000))
+        // Each run is a fresh install, which opens first-launch onboarding: leave it as a user would.
+        val title = By.text(targetString("onboarding_welcome_title"))
+        if (!device.wait(Until.hasObject(title), 15_000)) {
+            fail("First-launch onboarding did not compose; on screen: ${visibleText(device)}")
+        }
+        val laterText = By.text(targetString("onboarding_later"))
+        val later = device.findObject(laterText)
+            ?: device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(laterText))
+        checkNotNull(later) { "Onboarding has no reachable Later button; on screen: ${visibleText(device)}" }.click()
+        if (!device.wait(Until.hasObject(By.desc("Menu")), 15_000)) {
+            fail("Library did not finish composing; on screen: ${visibleText(device)}")
+        }
     }
+
+    private fun targetString(name: String): String {
+        val id = target.resources.getIdentifier(name, "string", target.packageName)
+        assertNotEquals("$name missing from the minified app", 0, id)
+        return target.resources.getString(id)
+    }
+
+    private fun visibleText(device: UiDevice): List<String> = device.findObjects(By.pkg(target.packageName))
+        .mapNotNull { it.text ?: it.contentDescription }.distinct().take(40)
 }
