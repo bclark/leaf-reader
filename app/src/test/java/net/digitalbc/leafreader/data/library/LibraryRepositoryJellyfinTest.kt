@@ -1193,6 +1193,7 @@ class LibraryRepositoryJellyfinTest {
     fun removingShelfEntryKeepsOfflineCompletionAndDownload() = runBlocking {
         val cbz = createValidCbzBytes(pageCount = 5)
         server.enqueue(MockResponse().setResponseCode(200).setBody(okio.Buffer().write(cbz)))
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
         credStore.saveAuth(JellyfinAuth("tok", "u", "srv", "Bryan"))
         settings.jellyfinServerUrl = baseUrl()
         settings.jellyfinAllowInsecureHttp = true
@@ -1782,6 +1783,33 @@ class LibraryRepositoryJellyfinTest {
         }
     }
 
+    // LEAF-20: inspect the queue before any flush, on an import that recorded the server baseline.
+    @Test fun untouchedFirstOpenQueuesNothingBeforeFlushAndAdoptsLaterServerProgress() = runBlocking {
+        val item = "untouched-before-flush"
+        val id = importWithProgress(item, MockResponse().setBody(
+            """{"UserData":{"PlaybackPositionTicks":0,"Played":false}}"""))
+        saveOffline(id, 0, isEdit = false)
+        assertNull(outboxDao.getPendingForComic(id))
+        // Another device reads to page 4 before this one syncs.
+        val protocol = SyncProtocolDispatcher().also {
+            it.position(item, 30_000, false, "2026-12-18T00:00:00Z")
+            server.dispatcher = it
+        }
+        repository.flushJellyfinOutbox()
+        repository.reconcileItemProgressFromRemote(JellyfinItem(item, "$item.cbz", false, container = "cbz"))
+        assertTrue(repository.progressConflicts.value.isEmpty())
+        assertEquals(0, protocol.writes.size)
+        assertEquals(3, comicDao.getById(id)!!.lastPage)
+    }
+
+    @Test fun advancingThenReturningToFirstPageIsQueuedBeforeFlush() = runBlocking {
+        val id = importWithProgress("returned-before-flush", MockResponse().setBody(
+            """{"UserData":{"PlaybackPositionTicks":0,"Played":false}}"""))
+        saveOffline(id, 1)
+        saveOffline(id, 0)
+        assertEquals(0, outboxDao.getPendingForComic(id)?.pageIndex)
+    }
+
     @Test fun firstReadRetainsUnconfirmedSaveAndRetriesWithoutConflict() = runBlocking {
         val id = importWithProgress("retry-first-read", MockResponse().setBody(
             """{"UserData":{"PlaybackPositionTicks":0,"Played":false}}"""))
@@ -2118,11 +2146,11 @@ class LibraryRepositoryJellyfinTest {
         }
     }
 
-    private suspend fun saveOffline(comic: Long, page: Int, played: Boolean? = null) {
+    private suspend fun saveOffline(comic: Long, page: Int, played: Boolean? = null, isEdit: Boolean = true) {
         // Persist with no configured endpoint so no debounce can race test-driven flushes.
         settings.jellyfinServerUrl = ""
         try {
-            repository.saveProgress(comic, page, 0, explicitPlayed = played)
+            repository.saveProgress(comic, page, 0, explicitPlayed = played, isEdit = isEdit)
         } finally {
             settings.jellyfinServerUrl = baseUrl()
         }
