@@ -109,6 +109,11 @@ class MinifiedSmokeTest {
         val device = UiDevice.getInstance(instrumentation)
         assertTrue("Leaf did not display a window", device.wait(Until.hasObject(By.pkg(target.packageName)), 15_000))
         assertFalse("Backup recovery blocked library startup", device.hasObject(By.text("Finish restoring Leaf")))
+        // Each run is a fresh install, which opens first-launch onboarding: leave it as a user would.
+        val laterId = target.resources.getIdentifier("onboarding_later", "string", target.packageName)
+        assertNotEquals("onboarding_later missing from the minified app", 0, laterId)
+        val later = device.wait(Until.findObject(By.text(target.resources.getString(laterId))), 15_000)
+        checkNotNull(later) { "First-launch onboarding did not compose" }.click()
         assertTrue("Library did not finish composing", device.wait(Until.hasObject(By.desc("Menu")), 15_000))
     }
 }
