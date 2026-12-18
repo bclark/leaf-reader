@@ -280,7 +280,7 @@ class LibraryRepository(
     }
 
     /**
-     * `isEdit = false` saves an untouched first read as a local resume point only (DIG-20): it queues
+     * `isEdit = false` saves an untouched first read as a local resume point only (LEAF-20): it queues
      * no Jellyfin write, so sync can adopt the server position. An already queued edit stays an edit.
      */
     suspend fun saveProgress(id: Long, page: Int, slot: Int, explicitPlayed: Boolean? = null,
@@ -498,11 +498,8 @@ class LibraryRepository(
                 publishProgressConflict(conflict, review = true)
                 error("The reading positions changed. Review the updated choices.")
             }
-            // DIG-20: unread page-1 progress with no queued edit and no baseline is nothing to push,
-            // so the server position is adopted instead of asking. A differing baseline still conflicts.
-            val untouchedFirstRead = pending == null && comic.lastPage == 0 && !comic.isCompleted
-            val untrackedLocal = if (baseline == null) !untouchedFirstRead
-                else localTicks != baseline.positionTicks || localPlayed != baseline.played
+            // LEAF-20: a missing baseline is not proof that local progress is untouched, so it still asks.
+            val untrackedLocal = baseline == null || localTicks != baseline.positionTicks || localPlayed != baseline.played
             val action = when (choice) {
                 JellyfinProgressChoice.DEVICE -> JellyfinSyncAction.UPLOAD
                 JellyfinProgressChoice.SERVER -> JellyfinSyncAction.DOWNLOAD

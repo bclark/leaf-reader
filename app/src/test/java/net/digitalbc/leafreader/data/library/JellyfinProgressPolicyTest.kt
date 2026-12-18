@@ -423,6 +423,7 @@ class JellyfinProgressPolicyTest {
 
     @Test fun untouchedFirstOpenAdoptsTheServerPositionWithoutAWriteOrPrompt() = runBlocking {
         val id = comic("untouched")
+        baseline("untouched", 0, false) // recorded at import (#73)
         remote.position("untouched", 50_000, false)
         repository.saveProgress(id, 0, 0, isEdit = false)
         assertNull(db.jellyfinSyncOutboxDao().getPendingForComic(id))
@@ -435,8 +436,21 @@ class JellyfinProgressPolicyTest {
         assertTrue(remote.writes.isEmpty())
     }
 
+    @Test fun untouchedFirstOpenWithoutABaselineStillAsks() = runBlocking {
+        // Bryan, Dec 18: a missing baseline is not proof that local progress is untouched.
+        val id = comic("no-baseline")
+        remote.position("no-baseline", 50_000, false)
+        repository.saveProgress(id, 0, 0, isEdit = false)
+        assertNull(db.jellyfinSyncOutboxDao().getPendingForComic(id))
+        repository.reconcileItemProgressFromRemote(item("no-baseline"))
+        assertEquals(id, repository.progressConflicts.value.single().comicId)
+        assertEquals(0, db.comicDao().getById(id)!!.lastPage)
+        assertTrue(remote.writes.isEmpty())
+    }
+
     @Test fun neverOpenedComicDownloadsTheServerPositionSilently() = runBlocking {
         val id = comic("never")
+        baseline("never", 0, false) // recorded at import (#73)
         remote.position("never", 30_000, true)
         repository.reconcileItemProgressFromRemote(item("never"))
         assertTrue(repository.progressConflicts.value.isEmpty())
@@ -554,6 +568,7 @@ class JellyfinProgressPolicyTest {
             }
             settings.jellyfinServerUrl = "" // keep the reader's background flush out of these assertions
             val untouched = readerComic("reader-untouched")
+            baseline("reader-untouched", 0, false) // recorded at import (#73)
             read(untouched, emptyList())
             withTimeout(5_000) { while (db.comicDao().getById(untouched)!!.lastOpened == 2L) delay(10) }
             delay(200)
