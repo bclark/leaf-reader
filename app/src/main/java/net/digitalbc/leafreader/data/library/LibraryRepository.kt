@@ -281,7 +281,9 @@ class LibraryRepository(
 
     /**
      * `isEdit = false` saves an untouched first read as a local resume point only (LEAF-20): it queues
-     * no Jellyfin write, so sync can adopt the server position. An already queued edit stays an edit.
+     * no Jellyfin write, so sync can adopt the server position when a baseline shows local progress is
+     * unchanged; without a baseline it still asks. An already queued edit, or a completion this save causes,
+     * stays an edit.
      */
     suspend fun saveProgress(id: Long, page: Int, slot: Int, explicitPlayed: Boolean? = null,
         isEdit: Boolean = true): Int =

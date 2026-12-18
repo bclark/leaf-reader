@@ -437,7 +437,7 @@ class JellyfinProgressPolicyTest {
     }
 
     @Test fun untouchedFirstOpenWithoutABaselineStillAsks() = runBlocking {
-        // Bryan, Dec 18: a missing baseline is not proof that local progress is untouched.
+        // LEAF-20 decision: a missing baseline is not proof that local progress is untouched.
         val id = comic("no-baseline")
         remote.position("no-baseline", 50_000, false)
         repository.saveProgress(id, 0, 0, isEdit = false)
