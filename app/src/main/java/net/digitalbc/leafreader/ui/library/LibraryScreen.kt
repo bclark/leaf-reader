@@ -396,12 +396,16 @@ fun LibraryScreen(
         catalogueLifecycle.lifecycle.addObserver(observer)
         onDispose { catalogueLifecycle.lifecycle.removeObserver(observer) }
     }
-    BackHandler(enabled = jellyfinDetail == null && !isSearchOpen &&
-        (activeShelfSeries != null || remoteSeries != null || catalogueState?.collection != null)) {
-        when {
-            activeShelfSeries != null -> openedShelfSeries = null
-            remoteSeries != null -> remoteSeries = null
-            else -> closeRemoteCollection()
+    val libraryBack = libraryBackTarget(detailOpen = jellyfinDetail != null, searchOpen = isSearchOpen,
+        recentlyAdded = recentlyAdded, shelfSeriesOpen = activeShelfSeries != null,
+        remoteSeriesOpen = remoteSeries != null, remoteCollectionOpen = catalogueState?.collection != null)
+    BackHandler(enabled = libraryBack != null) {
+        when (libraryBack) {
+            LibraryBackTarget.RECENTLY_ADDED -> viewModel.toggleRecentlyAdded()
+            LibraryBackTarget.SHELF_SERIES -> openedShelfSeries = null
+            LibraryBackTarget.REMOTE_SERIES -> remoteSeries = null
+            LibraryBackTarget.REMOTE_COLLECTION -> closeRemoteCollection()
+            null -> Unit
         }
     }
 
@@ -715,7 +719,7 @@ fun LibraryScreen(
                                         else net.digitalbc.leafreader.R.string.library_recently_added)) },
                                     onClick = {
                                         menuExpanded = false
-                                        remoteSeries = null
+                                        // LEAF-23: the local sort keeps the open server series to return to.
                                         viewModel.toggleRecentlyAdded()
                                         menuFocus.requestFocus()
                                     })
@@ -3737,3 +3741,26 @@ private fun ColumnDensityIcon(columns: Int, modifier: Modifier = Modifier, tint:
 
 private fun libraryCoverScale(cover: ImageBitmap): ContentScale =
     if (cover.width > cover.height) ContentScale.Fit else ContentScale.Crop
+
+internal enum class LibraryBackTarget { RECENTLY_ADDED, SHELF_SERIES, REMOTE_SERIES, REMOTE_COLLECTION }
+
+/**
+ * What the library's Back handler closes, innermost first. Recently Added is a local-only view drawn
+ * over any open server series or collection (LEAF-23), so Back leaves it first and the hidden server
+ * navigation is untouched until it is visible again. Null leaves Back to other handlers.
+ */
+internal fun libraryBackTarget(
+    detailOpen: Boolean,
+    searchOpen: Boolean,
+    recentlyAdded: Boolean,
+    shelfSeriesOpen: Boolean,
+    remoteSeriesOpen: Boolean,
+    remoteCollectionOpen: Boolean,
+): LibraryBackTarget? = when {
+    detailOpen || searchOpen -> null
+    recentlyAdded -> LibraryBackTarget.RECENTLY_ADDED
+    shelfSeriesOpen -> LibraryBackTarget.SHELF_SERIES
+    remoteSeriesOpen -> LibraryBackTarget.REMOTE_SERIES
+    remoteCollectionOpen -> LibraryBackTarget.REMOTE_COLLECTION
+    else -> null
+}
