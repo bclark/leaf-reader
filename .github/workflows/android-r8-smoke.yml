@@ -66,9 +66,9 @@ jobs:
           disable-animations: false
           # Never fall back to -accel off: the emulator refuses software CPU emulation anyway.
           disable-linux-hw-accel: false
+          # The action runs each script line in its own shell, so VARIANT must be set on the same line.
           script: |
-            case "$FLAVOR" in full) VARIANT=Full ;; fdroid) VARIANT=Fdroid ;; *) exit 1 ;; esac
-            ./gradlew ":r8smoke:connected${VARIANT}PerformanceAndroidTest" --stacktrace
+            case "$FLAVOR" in full) VARIANT=Full ;; fdroid) VARIANT=Fdroid ;; *) exit 1 ;; esac; ./gradlew ":r8smoke:connected${VARIANT}PerformanceAndroidTest" --stacktrace
       - name: Preserve minified evidence
         if: always()
         uses: actions/upload-artifact@v4
