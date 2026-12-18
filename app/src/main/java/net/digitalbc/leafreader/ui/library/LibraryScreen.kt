@@ -292,7 +292,9 @@ fun LibraryScreen(
     val savedSeriesCounts = remember(allShelfSeries) { allShelfSeries.associate { it.key to it.entries.size } }
     var openedShelfSeries by rememberSaveable(catalogue?.positionScope) { mutableStateOf<String?>(null) }
     var openedShelfSeriesName by rememberSaveable(catalogue?.positionScope) { mutableStateOf("") }
-    val activeShelfSeries = selectedSavedSeries(allShelfSeries, openedShelfSeries.takeUnless { isSearchOpen }, openedShelfSeriesName)
+    // LEAF-23: Recently Added is local-only, so an open saved series stays hidden underneath it until it ends.
+    val activeShelfSeries = selectedSavedSeries(allShelfSeries,
+        openedShelfSeries.takeUnless { isSearchOpen || recentlyAdded }, openedShelfSeriesName)
     val visibleShelfIds = remember(visibleShelf) { visibleShelf.map { it.item.id }.toSet() }
     val shelfScope = settings?.jellyfinShelfKey
     var shelfRemoval by remember(shelfScope, onlyAdded) {
