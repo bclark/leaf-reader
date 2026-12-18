@@ -4,6 +4,21 @@ Instructions and architectural context for AI coding agents working in this repo
 
 ---
 
+## Start here: Linear → pull request
+
+Linear owns scope, current status, blockers, and who has the next move. GitHub owns the diff, review, and merge. A ticket link should be enough to start; don't leave decisions or test results only in chat.
+
+1. **Pick up assigned or explicitly approved work.** Read the issue, acceptance checks, dependencies, and linked design/PRs. Check who's already working on it. Reuse the existing branch or PR when appropriate; otherwise branch from current `main` in an isolated checkout. Avoid overlapping changes and keep unrelated work out of the PR.
+2. **Make the next move visible.** When work starts, set **In Progress** and record the owner, next action, and checkpoint in Linear. Keep idle work out of In Progress. When blocked, use the existing team workflow and name the missing decision/access/check and who can unblock it. Use **Needs Bryan** only for a specific action he must take. If an integration already manages a transition, verify it rather than competing with it.
+3. **Use the right lane.** Design links the proposal, edge states, and approval before implementation when required. R&D records the baseline, fixture, exact configuration, metric, and promotion criteria; an experiment is not a release change. Engineering implements the accepted scope, tests the affected platforms, and links evidence.
+4. **Open a linked PR.** Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Put the Linear issue ID in the PR title and link the issue in the body; add the PR link to Linear. A draft may be linked while work is still underway. Move to **In Review** when the next move belongs to a reviewer or QA, and name that person or lane and the pending check. If you can't access Linear, leave a ready-to-paste receipt in the PR and say what wasn't updated.
+5. **Show what's verified.** Review the exact PR head against current base and record commands/results, build number, and device or simulator as relevant. No CI run is not a CI pass. Use physical QA when behavior depends on hardware or an installed build, and safe fixtures for data preservation, sync, and sign-in. Record skipped, failed, or unrun checks. Get independent review; review again and rerun affected checks if the candidate changes materially.
+6. **Keep merge and release separate.** Mark ready to merge only after required checks pass and blocking findings are resolved. Merge only with explicit authorization and never bypass repository rules. Record the merge SHA in Linear; mark **Done** only after the issue's acceptance checks pass. Record beta or store availability separately with the verified build and channel. Merging does not authorize distribution.
+
+**Linear handoff:** PR + head/base SHAs · affected platforms · evidence and gaps · reviewer/verdict · next owner and action. Keep credentials, private server details, comics, and private test artifacts out of public GitHub.
+
+---
+
 ## 1. Project Overview
 
 **Leaf** (forked from Chika / Chitra Katha) is an offline, panel-by-panel comic and manga reader for **Android** and **iOS**.
