@@ -67,8 +67,9 @@ jobs:
           # Never fall back to -accel off: the emulator refuses software CPU emulation anyway.
           disable-linux-hw-accel: false
           # The action runs each script line in its own shell, so VARIANT must be set on the same line.
+          # On failure only, print the crash buffer, foreground activity and screen so the cause is in the job log.
           script: |
-            case "$FLAVOR" in full) VARIANT=Full ;; fdroid) VARIANT=Fdroid ;; *) exit 1 ;; esac; ./gradlew ":r8smoke:connected${VARIANT}PerformanceAndroidTest" --stacktrace
+            case "$FLAVOR" in full) VARIANT=Full ;; fdroid) VARIANT=Fdroid ;; *) exit 1 ;; esac; ./gradlew ":r8smoke:connected${VARIANT}PerformanceAndroidTest" --stacktrace || { echo "::group::Emulator diagnostics"; "$ANDROID_HOME/platform-tools/adb" logcat -d -b crash; "$ANDROID_HOME/platform-tools/adb" shell dumpsys activity activities | grep -E 'ResumedActivity' ; "$ANDROID_HOME/platform-tools/adb" shell uiautomator dump /sdcard/leaf-ui.xml >/dev/null && "$ANDROID_HOME/platform-tools/adb" shell cat /sdcard/leaf-ui.xml | tr '>' '\n' | grep -oE '(text|content-desc|package)="[^"]+"' | sort -u | head -80; "$ANDROID_HOME/platform-tools/adb" logcat -d -s AndroidRuntime:E ActivityTaskManager:I ActivityManager:I | grep -iE 'leafreader|FATAL|ANR' | tail -60; echo "::endgroup::"; exit 1; }
       - name: Preserve minified evidence
         if: always()
         uses: actions/upload-artifact@v4
