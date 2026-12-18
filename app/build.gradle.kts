@@ -109,6 +109,9 @@ android {
         compose = true
     }
 
+    // Robolectric Compose tests need the merged debug manifest and string resources.
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     // Exclude .tflite model assets from Android packaging while panel detection is disabled.
     androidResources {
         ignoreAssetsPatterns += listOf("*.tflite")

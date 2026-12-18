@@ -1,6 +1,7 @@
 package net.digitalbc.leafreader.ui.menu
 
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -9,7 +10,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
 import net.digitalbc.leafreader.data.settings.AppSettings
 import net.digitalbc.leafreader.data.settings.LauncherIcon
 import net.digitalbc.leafreader.data.settings.ThemeMode
@@ -33,6 +38,8 @@ import org.robolectric.annotation.Config
 class JellyfinSignInAutofillTest {
     @get:Rule val compose = createComposeRule()
 
+    private val submissions = mutableListOf<Pair<String, String>>()
+
     private fun show(openJellyfinSetup: Boolean) {
         val settings = AppSettings(RuntimeEnvironment.getApplication())
         compose.setContent {
@@ -48,6 +55,10 @@ class JellyfinSignInAutofillTest {
                 settings = settings,
                 repository = null,
                 openJellyfinSetup = openJellyfinSetup,
+                onboardingConnector = { _, _, username, password ->
+                    submissions.add(username to password)
+                    Result.failure(IllegalStateException("Synthetic connection"))
+                },
                 onBack = {},
             )
         }
@@ -65,9 +76,29 @@ class JellyfinSignInAutofillTest {
         assertNull(field("Server URL").contentType())
     }
 
+    private fun fillCredentials() {
+        field("Server URL").performTextReplacement("https://example.invalid")
+        field("Username").performSemanticsAction(SemanticsActions.OnAutofillText) {
+            it(AnnotatedString("test-user"))
+        }
+        field("Password").performSemanticsAction(SemanticsActions.OnAutofillText) {
+            it(AnnotatedString("test-password"))
+        }
+        compose.runOnIdle { assertEquals(0, submissions.size) }
+    }
+
+    private fun assertSubmittedOnce() {
+        compose.runOnIdle {
+            assertEquals(listOf("test-user" to "test-password"), submissions)
+        }
+    }
+
     @Test fun onboardingJellyfinFormExposesCredentialAutofillHints() {
         show(openJellyfinSetup = true)
         assertAutofillHints()
+        fillCredentials()
+        field("Password").performImeAction()
+        assertSubmittedOnce()
     }
 
     @Test fun settingsJellyfinFormExposesCredentialAutofillHints() {
@@ -75,5 +106,8 @@ class JellyfinSignInAutofillTest {
         compose.onNodeWithTag("settings.jellyfin").performScrollTo().performClick()
         compose.waitForIdle()
         assertAutofillHints()
+        fillCredentials()
+        compose.onNode(hasText("CONNECT TO JELLYFIN")).performScrollTo().performClick()
+        assertSubmittedOnce()
     }
 }
