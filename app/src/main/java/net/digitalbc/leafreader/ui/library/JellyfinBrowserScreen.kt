@@ -78,7 +78,6 @@ import net.digitalbc.leafreader.data.jellyfin.JellyfinItem
 import net.digitalbc.leafreader.data.jellyfin.JellyfinProgress
 import net.digitalbc.leafreader.data.jellyfin.JellyfinView
 import net.digitalbc.leafreader.data.settings.ThemeMode
-import net.digitalbc.leafreader.ui.brand.OchreBadge
 import net.digitalbc.leafreader.ui.brand.halftone
 import net.digitalbc.leafreader.ui.theme.Anton
 import net.digitalbc.leafreader.ui.theme.Archivo
@@ -324,7 +323,11 @@ fun JellyfinBrowserScreenContent(
                 }
                 Spacer(Modifier.size(10.dp))
                 Column {
-                    OchreBadge("JELLYFIN")
+                    Text(
+                        "Jellyfin",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PaperWhite,
+                    )
                     Text(
                         browser.currentTitle,
                         fontFamily = Archivo,

@@ -687,19 +687,14 @@ struct LibraryView: View {
         }
     }
 
+    /// Shows only state that changes: the result count while searching. The view selector already
+    /// names the current tab, and in Select mode the bottom action bar shows the selection count.
     @ViewBuilder
     private var libraryStatusBadge: some View {
-        if isEditMode {
-            OchreBadge(text: "\(selectedComics.count) SELECTED")
-        } else if !searchQuery.isEmpty {
-            OchreBadge(text: "FOUND \(currentItems.count) ITEMS")
-        } else {
-            switch selectedFilter {
-            case .all: OchreBadge(text: "YOUR LIBRARY")
-            case .series: OchreBadge(text: "SERIES STACKS")
-            case .readingLists: OchreBadge(text: "READING LISTS")
-            case .unread: OchreBadge(text: "UNREAD COMICS")
-            }
+        if !isEditMode && !searchQuery.isEmpty {
+            Text("\(currentItems.count) results")
+                .leafControlFont(14, weight: 600)
+                .foregroundColor(Leaf.secondaryText)
         }
     }
 
