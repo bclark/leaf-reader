@@ -1428,8 +1428,10 @@ class LibraryRepository(
                                 }?.forEach { readingListDao.insertItem(it.copy(comicId = comicId)) }
 
                                 // Establish local state and baseline atomically, without replacing retained sync history.
+                                // A new row (e.g. a reimport after deletion) has no history, so a baseline left from the
+                                // deleted row is stale and the observed position replaces it.
                                 if (initialProgress != null && existingLink == null &&
-                                    readProgressBaseline(auth, config.baseUrl, item.id) == null &&
+                                    (comicId == indexedId || readProgressBaseline(auth, config.baseUrl, item.id) == null) &&
                                     jellyfinSyncOutboxDao?.getPendingForComic(comicId) == null) {
                                     val imported = checkNotNull(dao.getById(comicId))
                                     dao.updateProgress(comicId, JellyfinProgress.ticksToPage(initialProgress.positionTicks!!,

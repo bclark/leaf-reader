@@ -2330,5 +2330,23 @@ class LibraryRepositoryJellyfinTest {
         assertAsksAndKeepsCompletion(f)
     }
 
+    @Test fun aReimportAfterDeletionStartsFromTheServerEvenWhenAnOldBaselineSurvives() = runBlocking {
+        for ((ticks, played) in listOf(30_000L to false, 0L to true)) {
+            server.dispatcher = okhttp3.mockwebserver.QueueDispatcher()
+            val item = "reimport-$ticks-$played"
+            val first = importWithProgress(item, MockResponse().setBody(
+                """{"UserData":{"PlaybackPositionTicks":10000,"Played":false}}"""))
+            repository.deleteComic(first)
+            val id = importWithProgress(item, MockResponse().setBody(
+                """{"UserData":{"PlaybackPositionTicks":$ticks,"Played":$played,"LastPlayedDate":"2026-12-18T09:00:00Z"}}"""))
+            val comic = comicDao.getById(id)!!
+            assertEquals(net.digitalbc.leafreader.data.jellyfin.JellyfinProgress.ticksToPage(ticks, comic.pageCount), comic.lastPage)
+            assertEquals(played, comic.isCompleted)
+            val baseline = JSONObject(db.jellyfinMetadataCacheDao().get("srv", "u", baseUrl(), "progress-baseline:$item")!!)
+            assertEquals(ticks, baseline.getLong("ticks"))
+            assertEquals(played, baseline.getBoolean("played"))
+        }
+    }
+
     private companion object { const val SERVER_DATE = "2026-12-16T20:00:00Z" }
 }
