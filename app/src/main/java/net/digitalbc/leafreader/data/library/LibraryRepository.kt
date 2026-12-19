@@ -279,19 +279,31 @@ class LibraryRepository(
         dao.getById(id)?.takeIf { fileAvailability.isReadable(it, force = true) }
     }
 
-    suspend fun saveProgress(id: Long, page: Int, slot: Int, explicitPlayed: Boolean? = null): Int =
+    /**
+     * `isEdit = false` saves an untouched first read as a local resume point only (LEAF-20): it queues
+     * no Jellyfin write, so sync can adopt the server position when a baseline shows local progress is
+     * unchanged; without a baseline it still asks. An already queued edit, or a completion this save causes,
+     * stays an edit.
+     */
+    suspend fun saveProgress(id: Long, page: Int, slot: Int, explicitPlayed: Boolean? = null,
+        isEdit: Boolean = true): Int =
         withContext(NonCancellable + Dispatchers.IO) {
+            var queued = true
             suspend fun update(): Int {
                 val comic = dao.getById(id) ?: return 0
                 val count = dao.updateProgress(id, page, slot, System.currentTimeMillis())
                 val completed = explicitPlayed ?: if (comic.pageCount > 0 && page >= comic.pageCount - 1)
                     true else comic.completionOverride
                 dao.updateCompletion(id, completed)
-                recordJellyfinOutboxInTransaction(id, page, explicitPlayed)
+                // Reaching the last page of a one-page comic is a real completion, so it still syncs.
+                val nowCompleted = completed ?: (comic.pageCount > 0 && page >= comic.pageCount - 1)
+                queued = isEdit || nowCompleted != comic.isCompleted ||
+                    jellyfinSyncOutboxDao?.getPendingForComic(id) != null
+                if (queued) recordJellyfinOutboxInTransaction(id, page, explicitPlayed)
                 return count
             }
             val updated = if (db != null) db.withTransaction { update() } else update()
-            triggerJellyfinProgressSync(id, page, explicitPlayed = explicitPlayed)
+            if (queued) triggerJellyfinProgressSync(id, page, explicitPlayed = explicitPlayed)
             updated
         }
 
@@ -401,7 +413,8 @@ class LibraryRepository(
             "progress-baseline:$itemId") ?: return null
         return runCatching {
             val json = JSONObject(payload)
-            JellyfinProgressSnapshot(json.getLong("ticks"), json.getBoolean("played"))
+            JellyfinProgressSnapshot(json.getLong("ticks"), json.getBoolean("played"),
+                lastPlayedDate = if (json.isNull("lastPlayedDate")) null else json.getString("lastPlayedDate"))
                 .takeIf { it.isAvailable }
         }.getOrNull()
     }
@@ -412,7 +425,15 @@ class LibraryRepository(
         val database = checkNotNull(db) { "Progress storage is unavailable" }
         database.jellyfinMetadataCacheDao().put(net.digitalbc.leafreader.data.db.JellyfinMetadataCache(
             auth.serverId, auth.userId, url, "progress-baseline:$itemId",
-            JSONObject().put("ticks", snapshot.positionTicks).put("played", snapshot.played).toString()))
+            JSONObject().put("ticks", snapshot.positionTicks).put("played", snapshot.played)
+                .put("lastPlayedDate", snapshot.lastPlayedDate ?: JSONObject.NULL).toString()))
+    }
+
+    /** False for a baseline stored before activity dates were kept; an observed absent date is stored as null. */
+    private suspend fun progressBaselineRecordsActivity(auth: JellyfinAuth, url: String, itemId: String): Boolean {
+        val payload = db?.jellyfinMetadataCacheDao()?.get(auth.serverId, auth.userId, url,
+            "progress-baseline:$itemId") ?: return false
+        return runCatching { JSONObject(payload).has("lastPlayedDate") }.getOrDefault(false)
     }
 
     private fun publishProgressConflict(conflict: JellyfinProgressConflict, review: Boolean = false) {
@@ -472,7 +493,8 @@ class LibraryRepository(
             val localPage = pending?.pageIndex ?: comic.lastPage
             val localPlayed = pending?.markPlayed ?: if (pending != null) baseline?.played ?: comic.isCompleted
                 else comic.isCompleted
-            val localTicks = if (pending == null && baseline != null &&
+            // Panel-only saves must preserve an exact server bookmark within the same displayed page.
+            val localTicks = if (baseline != null && (pending == null || pending.markPlayed == null) &&
                 JellyfinProgress.ticksToPage(baseline.positionTicks!!, comic.pageCount) == localPage &&
                 baseline.played == localPlayed) baseline.positionTicks
                 else if (pending == null && baseline == null &&
@@ -485,14 +507,22 @@ class LibraryRepository(
                 publishProgressConflict(conflict, review = true)
                 error("The reading positions changed. Review the updated choices.")
             }
+            // LEAF-20: a missing baseline is not proof that local progress is untouched, so it still asks.
+            val untrackedLocal = baseline == null || localTicks != baseline.positionTicks || localPlayed != baseline.played
             val action = when (choice) {
                 JellyfinProgressChoice.DEVICE -> JellyfinSyncAction.UPLOAD
                 JellyfinProgressChoice.SERVER -> JellyfinSyncAction.DOWNLOAD
                 null -> JellyfinSyncPolicy.decide(localTicks!!, localPlayed, remote.positionTicks, remote.played,
-                    baseline?.positionTicks, baseline?.played, pending != null,
-                    baseline == null || localTicks != baseline.positionTicks || localPlayed != baseline.played)
+                    baseline?.positionTicks, baseline?.played, pending != null, untrackedLocal)
             }
-            when (action) {
+            // A new first-page save can leave ticks/Played unchanged while recording server activity.
+            // A baseline stored before activity was recorded has nothing to compare (LEAF-39): its
+            // unchanged ticks/Played already decided UPLOAD, as before this guard existed.
+            val serverActivityChanged = remote.lastPlayedDate != baseline?.lastPlayedDate &&
+                progressBaselineRecordsActivity(auth, config.baseUrl, link.itemId)
+            val guardedAction = if (choice == null && action == JellyfinSyncAction.UPLOAD && serverActivityChanged)
+                JellyfinSyncAction.CONFLICT else action
+            when (guardedAction) {
                 JellyfinSyncAction.CONFLICT -> publishProgressConflict(conflict, reviewConflict)
                 JellyfinSyncAction.UNAVAILABLE -> Unit
                 JellyfinSyncAction.DOWNLOAD, JellyfinSyncAction.EQUAL -> {
@@ -1348,6 +1378,19 @@ class LibraryRepository(
                     partFile.delete()
                 }
 
+                // A catalogue item's default zero is not evidence of an unread server position.
+                // Observe before publishing a new comic so its first save has a three-way baseline.
+                val initialProgress = if (existingLink == null && db != null) {
+                    try {
+                        jellyfinClient.getProgress(config, auth, item.id).takeIf { it.isAvailable }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null // Import remains available; unknown progress must not become an unread baseline.
+                    }
+                } else null
+                requireCurrentSession()
+
                 withContext(NonCancellable) {
                     requireCurrentSession()
                     val result = indexCopiedFile(dest, coversDir, token, title, source = "jellyfin")
@@ -1384,9 +1427,21 @@ class LibraryRepository(
                                     it.serverId == auth.serverId && it.userId == auth.userId && it.itemId == item.id
                                 }?.forEach { readingListDao.insertItem(it.copy(comicId = comicId)) }
 
-                                // Seed initial progress from Jellyfin if remote position or played status exists
+                                // Establish local state and baseline atomically, without replacing retained sync history.
+                                // A new row (e.g. a reimport after deletion) has no history, so a baseline left from the
+                                // deleted row is stale and the observed position replaces it.
+                                if (initialProgress != null && existingLink == null &&
+                                    (comicId == indexedId || readProgressBaseline(auth, config.baseUrl, item.id) == null) &&
+                                    jellyfinSyncOutboxDao?.getPendingForComic(comicId) == null) {
+                                    val imported = checkNotNull(dao.getById(comicId))
+                                    dao.updateProgress(comicId, JellyfinProgress.ticksToPage(initialProgress.positionTicks!!,
+                                        imported.pageCount), 0, imported.lastOpened)
+                                    dao.updateCompletion(comicId, initialProgress.played)
+                                    writeProgressBaseline(auth, config.baseUrl, item.id, initialProgress)
+                                }
+                                // Preserve the existing catalogue fallback when a complete observation is unavailable.
                                 val importedComic = dao.getById(comicId)
-                                if (comicId == indexedId && importedComic != null && (item.playbackPositionTicks > 0L || item.played)) {
+                                if (initialProgress == null && comicId == indexedId && importedComic != null && (item.playbackPositionTicks > 0L || item.played)) {
                                     val initialPage = JellyfinProgress.ticksToPage(item.playbackPositionTicks, importedComic.pageCount)
                                     dao.updateProgress(comicId, initialPage, 0, System.currentTimeMillis())
                                     if (item.played) dao.updateCompletion(comicId, true)

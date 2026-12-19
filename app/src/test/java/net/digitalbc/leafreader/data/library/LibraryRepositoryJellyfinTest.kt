@@ -179,6 +179,7 @@ class LibraryRepositoryJellyfinTest {
         settings.jellyfinServerUrl = baseUrl()
         settings.jellyfinAllowInsecureHttp = true
         server.enqueue(MockResponse().setBody(okio.Buffer().write(createValidCbzBytes())))
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
         val downloaded = repository.importJellyfinComic(item).getOrThrow()
         val attached = repository.observeListReferences(list).first().first()
         assertEquals(downloaded, attached.comicId)
@@ -386,6 +387,7 @@ class LibraryRepositoryJellyfinTest {
             vm.openJellyfinDetail(item)
             withTimeout(5000) { vm.jellyfinDetail.first { it?.loading == false && !it.checkingLocal } }
             server.enqueue(MockResponse().setBody(okio.Buffer().write(createValidCbzBytes(3))))
+            server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
             vm.downloadJellyfinDetail(openWhenReady = true)
             val ready = withTimeout(10000) { vm.jellyfinDetail.first { it?.readyComicId != null } }!!
             val comic = comicDao.getById(ready.readyComicId!!)!!
@@ -394,7 +396,7 @@ class LibraryRepositoryJellyfinTest {
             assertEquals(comic.id, vm.consumeJellyfinRead())
             assertNull(vm.consumeJellyfinRead())
             assertEquals("/Items/read-on-demand/Download", server.takeRequest().path)
-            assertEquals(1, server.requestCount)
+            assertEquals(2, server.requestCount)
         } finally { clearModels(store); kotlinx.coroutines.Dispatchers.resetMain() }
     }
 
@@ -636,6 +638,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth(
             accessToken = "tok-1",
@@ -845,6 +848,7 @@ class LibraryRepositoryJellyfinTest {
         for ((index, names) in cases.withIndex()) {
             val (name, expectedTitle) = names
             server.enqueue(MockResponse().setBody(okio.Buffer().write(bytes)))
+            server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
             val item = JellyfinItem(
                 id = "dotted-title-$index", name = name, isFolder = false, container = "cbz",
             )
@@ -946,6 +950,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -980,6 +985,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1028,6 +1034,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1069,6 +1076,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1111,6 +1119,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1144,6 +1153,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1183,6 +1193,7 @@ class LibraryRepositoryJellyfinTest {
     fun removingShelfEntryKeepsOfflineCompletionAndDownload() = runBlocking {
         val cbz = createValidCbzBytes(pageCount = 5)
         server.enqueue(MockResponse().setResponseCode(200).setBody(okio.Buffer().write(cbz)))
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
         credStore.saveAuth(JellyfinAuth("tok", "u", "srv", "Bryan"))
         settings.jellyfinServerUrl = baseUrl()
         settings.jellyfinAllowInsecureHttp = true
@@ -1218,6 +1229,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1228,6 +1240,7 @@ class LibraryRepositoryJellyfinTest {
         val item = JellyfinItem(id = "cancel-item-1", name = "CancelTest.cbz", isFolder = false, container = "cbz")
         val comicId = repository.importJellyfinComic(item).getOrThrow()
         server.takeRequest(5, TimeUnit.SECONDS) // consume download
+        server.takeRequest(5, TimeUnit.SECONDS) // consume import-time progress read
 
         // Trigger sync with 600ms debounce
         repository.triggerJellyfinProgressSync(comicId, page = 2, debounceMs = 600L)
@@ -1253,6 +1266,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1294,6 +1308,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1326,6 +1341,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1365,6 +1381,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1375,6 +1392,7 @@ class LibraryRepositoryJellyfinTest {
         val item = JellyfinItem(id = "pending-outbox-item", name = "PendingOutbox.cbz", isFolder = false, container = "cbz")
         val comicId = repository.importJellyfinComic(item).getOrThrow()
         server.takeRequest(5, TimeUnit.SECONDS) // consume download
+        server.takeRequest(5, TimeUnit.SECONDS) // consume import-time progress read
 
         // Set local page to 2
         comicDao.updateProgress(comicId, 2, 0, System.currentTimeMillis())
@@ -1419,6 +1437,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1429,6 +1448,7 @@ class LibraryRepositoryJellyfinTest {
         val item = JellyfinItem(id = "atomic-item-1", name = "AtomicTest.cbz", isFolder = false, container = "cbz")
         val comicId = repository.importJellyfinComic(item).getOrThrow()
         server.takeRequest(5, TimeUnit.SECONDS) // consume download
+        server.takeRequest(5, TimeUnit.SECONDS) // consume import-time progress read
 
         // Call saveProgress with page 4
         repository.saveProgress(comicId, page = 4, slot = 0)
@@ -1452,6 +1472,7 @@ class LibraryRepositoryJellyfinTest {
                 .setHeader("Content-Length", cbzBytes.size)
                 .setBody(okio.Buffer().write(cbzBytes))
         )
+        server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
 
         val auth = JellyfinAuth("tok", "u", "srv", "Bryan")
         credStore.saveAuth(auth)
@@ -1717,6 +1738,7 @@ class LibraryRepositoryJellyfinTest {
             val (pages, ticks, played) = snapshot
             val bytes = createValidCbzBytes(pages)
             server.enqueue(MockResponse().setBody(okio.Buffer().write(bytes)))
+            server.enqueue(MockResponse().setBody("{}")) // Unknown import-time progress
             val item = JellyfinItem("fresh-$index", "Fresh.cbz", false, container = "cbz", playbackPositionTicks = ticks, played = played)
             val id = repository.importJellyfinComic(item).getOrThrow()
             takeRequest()
@@ -1729,6 +1751,169 @@ class LibraryRepositoryJellyfinTest {
         }
     }
 
+    private suspend fun importWithProgress(itemId: String, response: MockResponse): Long {
+        credStore.saveAuth(JellyfinAuth("token-u", "u", "srv", "Reader"))
+        settings.jellyfinServerUrl = baseUrl()
+        settings.jellyfinAllowInsecureHttp = true
+        settings.jellyfinUserId = "u"
+        enqueueArchive()
+        response.getBody()?.clone()?.readUtf8()?.takeIf { it.isNotBlank() }?.let { body ->
+            val json = JSONObject(body)
+            if (!json.has("Id")) response.setBody(json.put("Id", itemId).toString())
+        }
+        server.enqueue(response)
+        return repository.importJellyfinComic(
+            JellyfinItem(itemId, "$itemId.cbz", false, container = "cbz")).getOrThrow()
+    }
+
+    @Test fun firstReadUsesObservedBaselineForImmediateExitAndPageTurn() = runBlocking {
+        for (page in listOf(0, 1)) {
+            server.dispatcher = okhttp3.mockwebserver.QueueDispatcher()
+            val item = "fresh-$page"
+            val id = importWithProgress(item, MockResponse().setBody(
+                """{"UserData":{"PlaybackPositionTicks":0,"Played":false}}"""))
+            val protocol = SyncProtocolDispatcher().also { server.dispatcher = it }
+            saveOffline(id, page)
+            repository.flushJellyfinOutbox()
+            assertTrue(repository.progressConflicts.value.isEmpty())
+            assertNull(outboxDao.getPendingForComic(id))
+            assertEquals(page, comicDao.getById(id)!!.lastPage)
+            assertEquals(page * 10_000L, protocol.position(item).positionTicks)
+            assertEquals(if (page == 0) 0 else 1, protocol.writes.size)
+        }
+    }
+
+    // LEAF-20: inspect the queue before any flush, on an import that recorded the server baseline.
+    @Test fun untouchedFirstOpenQueuesNothingBeforeFlushAndAdoptsLaterServerProgress() = runBlocking {
+        val item = "untouched-before-flush"
+        val id = importWithProgress(item, MockResponse().setBody(
+            """{"UserData":{"PlaybackPositionTicks":0,"Played":false}}"""))
+        saveOffline(id, 0, isEdit = false)
+        assertNull(outboxDao.getPendingForComic(id))
+        // Another device reads to page 4 before this one syncs.
+        val protocol = SyncProtocolDispatcher().also {
+            it.position(item, 30_000, false, "2026-12-18T00:00:00Z")
+            server.dispatcher = it
+        }
+        repository.flushJellyfinOutbox()
+        repository.reconcileItemProgressFromRemote(JellyfinItem(item, "$item.cbz", false, container = "cbz"))
+        assertTrue(repository.progressConflicts.value.isEmpty())
+        assertEquals(0, protocol.writes.size)
+        assertEquals(3, comicDao.getById(id)!!.lastPage)
+    }
+
+    @Test fun advancingThenReturningToFirstPageIsQueuedBeforeFlush() = runBlocking {
+        val id = importWithProgress("returned-before-flush", MockResponse().setBody(
+            """{"UserData":{"PlaybackPositionTicks":0,"Played":false}}"""))
+        saveOffline(id, 1)
+        saveOffline(id, 0)
+        assertEquals(0, outboxDao.getPendingForComic(id)?.pageIndex)
+    }
+
+    @Test fun firstReadRetainsUnconfirmedSaveAndRetriesWithoutConflict() = runBlocking {
+        val id = importWithProgress("retry-first-read", MockResponse().setBody(
+            """{"UserData":{"PlaybackPositionTicks":0,"Played":false}}"""))
+        val protocol = SyncProtocolDispatcher().also {
+            it.acknowledgeWrites = false
+            server.dispatcher = it
+        }
+        saveOffline(id, 1)
+        repository.flushJellyfinOutbox()
+        assertEquals(1, comicDao.getById(id)!!.lastPage)
+        assertNotNull(outboxDao.getPendingForComic(id))
+        assertTrue(repository.progressConflicts.value.isEmpty())
+        protocol.acknowledgeWrites = true
+        repository.flushJellyfinOutbox()
+        assertNull(outboxDao.getPendingForComic(id))
+        assertEquals(10_000L, protocol.position("retry-first-read").positionTicks)
+    }
+
+    @Test fun savedFirstPageAndRemoteResetStillRequireConflict() = runBlocking {
+        // 5,000 ticks is a real saved position that displays as page 1.
+        for ((initial, remote) in listOf(0L to 5_000L, 20_000L to 0L, 0L to 30_000L)) {
+            server.dispatcher = okhttp3.mockwebserver.QueueDispatcher()
+            val item = "changed-$initial-$remote"
+            val id = importWithProgress(item, MockResponse().setBody(
+                """{"UserData":{"PlaybackPositionTicks":$initial,"Played":false,"LastPlayedDate":"2026-11-24T12:00:00Z"}}"""))
+            val protocol = SyncProtocolDispatcher().also {
+                it.position(item, remote, false)
+                server.dispatcher = it
+            }
+            saveOffline(id, 1)
+            repository.flushJellyfinOutbox()
+            assertNotNull(outboxDao.getPendingForComic(id))
+            assertTrue(repository.progressConflicts.value.any { it.comicId == id })
+            assertTrue(protocol.writes.none { it.path!!.startsWith("/UserItems/$item/") })
+        }
+    }
+
+    @Test fun genuineFirstPageBookmarkIsCapturedExactlyAndCanAdvanceNormally() = runBlocking {
+        val date = "2026-11-23T12:00:00Z"
+        val id = importWithProgress("page-one-bookmark", MockResponse().setBody(
+            """{"UserData":{"PlaybackPositionTicks":5000,"Played":false,"LastPlayedDate":"$date"}}"""))
+        assertEquals(0, comicDao.getById(id)!!.lastPage)
+        val baseline = JSONObject(db.jellyfinMetadataCacheDao().get("srv", "u", baseUrl(),
+            "progress-baseline:page-one-bookmark")!!)
+        assertEquals(5000L, baseline.getLong("ticks"))
+        assertEquals(date, baseline.getString("lastPlayedDate"))
+        val protocol = SyncProtocolDispatcher().also {
+            it.position("page-one-bookmark", 5000, false, date)
+            server.dispatcher = it
+        }
+        saveOffline(id, 0)
+        repository.flushJellyfinOutbox()
+        assertTrue(protocol.writes.isEmpty())
+        assertEquals(5000L, protocol.position("page-one-bookmark").positionTicks)
+        saveOffline(id, 1)
+        repository.flushJellyfinOutbox()
+        assertTrue(repository.progressConflicts.value.isEmpty())
+        assertNull(outboxDao.getPendingForComic(id))
+        assertEquals(10_000L, protocol.position("page-one-bookmark").positionTicks)
+    }
+
+    @Test fun firstPageSaveAfterImportIsNotAnUntouchedDefault() = runBlocking {
+        val id = importWithProgress("saved-first-page", MockResponse().setBody(
+            """{"UserData":{"PlaybackPositionTicks":0,"Played":false}}"""))
+        val protocol = SyncProtocolDispatcher().also {
+            it.position("saved-first-page", 0, false, "2026-11-24T12:00:00Z")
+            server.dispatcher = it
+        }
+        saveOffline(id, 1)
+        repository.flushJellyfinOutbox()
+        assertTrue(repository.progressConflicts.value.any { it.comicId == id })
+        assertNotNull(outboxDao.getPendingForComic(id))
+        assertTrue(protocol.writes.isEmpty())
+    }
+
+    @Test fun incompleteOrFailedImportObservationNeverCreatesUnreadBaseline() = runBlocking {
+        for ((index, response) in listOf(
+            MockResponse().setBody("{}"),
+            MockResponse().setBody("""{"UserData":{"PlaybackPositionTicks":0}}"""),
+            MockResponse().setBody("""{"UserData":{"Played":false}}"""),
+            MockResponse().setBody("""{"Id":"different-item","UserData":{"PlaybackPositionTicks":0,"Played":false}}"""),
+            MockResponse().setResponseCode(503),
+        ).withIndex()) {
+            server.dispatcher = okhttp3.mockwebserver.QueueDispatcher()
+            val item = "unknown-$index"
+            val id = importWithProgress(item, response)
+            assertNull(db.jellyfinMetadataCacheDao().get("srv", "u", baseUrl(), "progress-baseline:$item"))
+            val protocol = SyncProtocolDispatcher().also {
+                it.position(item, null, null)
+                server.dispatcher = it
+            }
+            saveOffline(id, 1)
+            repository.flushJellyfinOutbox()
+            assertEquals(1, comicDao.getById(id)!!.lastPage)
+            assertNotNull(outboxDao.getPendingForComic(id))
+            assertTrue(protocol.writes.isEmpty())
+            // A later complete zero cannot retroactively prove it was untouched at import.
+            protocol.position(item, 0, false)
+            repository.flushJellyfinOutbox()
+            assertTrue(repository.progressConflicts.value.any { it.comicId == id })
+            assertTrue(protocol.writes.isEmpty())
+        }
+    }
+
     private suspend fun importedRetentionFixture(itemId: String): Pair<JellyfinItem, Long> {
         credStore.saveAuth(JellyfinAuth("token-u", "u", "srv", "Reader"))
         settings.jellyfinServerUrl = baseUrl()
@@ -1736,6 +1921,7 @@ class LibraryRepositoryJellyfinTest {
         settings.jellyfinUserId = "u"
         val item = JellyfinItem(itemId, "Retained.cbz", false, container = "cbz")
         enqueueArchive()
+        server.enqueue(MockResponse().setBody("{}"))
         val id = repository.importJellyfinComic(item).getOrThrow()
         assertTrue(takeRequest().path!!.contains("/Download"))
         return item to id
@@ -1754,6 +1940,8 @@ class LibraryRepositoryJellyfinTest {
         fun open() = Room.databaseBuilder(context, AppDatabase::class.java, "sync-durability.db").allowMainThreadQueries().build()
         db = open(); refreshDaos(); repository = newRepository(JellyfinClient("retention"))
         val (item, id) = importedRetentionFixture("retention")
+        seedBaseline(id, 20_000L, false)
+        val baseline = db.jellyfinMetadataCacheDao().get("srv", "u", baseUrl(), "progress-baseline:${item.id}")
         saveOffline(id, 3, true)
         val list = repository.createReadingList("Retained order")
         repository.addComicToReadingList(list, id)
@@ -1784,6 +1972,7 @@ class LibraryRepositoryJellyfinTest {
         assertEquals(true, restored.completionOverride)
         assertEquals(before.lastOpened, restored.lastOpened)
         assertEquals(before.dateAdded, restored.dateAdded)
+        assertEquals(baseline, db.jellyfinMetadataCacheDao().get("srv", "u", baseUrl(), "progress-baseline:${item.id}"))
         assertTrue(File(restored.filePath).isFile)
         assertEquals(pending, outboxDao.getPendingForComic(id))
         assertEquals(members, db.readingListDao().getAllItems())
@@ -1957,11 +2146,11 @@ class LibraryRepositoryJellyfinTest {
         }
     }
 
-    private suspend fun saveOffline(comic: Long, page: Int, played: Boolean? = null) {
+    private suspend fun saveOffline(comic: Long, page: Int, played: Boolean? = null, isEdit: Boolean = true) {
         // Persist with no configured endpoint so no debounce can race test-driven flushes.
         settings.jellyfinServerUrl = ""
         try {
-            repository.saveProgress(comic, page, 0, explicitPlayed = played)
+            repository.saveProgress(comic, page, 0, explicitPlayed = played, isEdit = isEdit)
         } finally {
             settings.jellyfinServerUrl = baseUrl()
         }
@@ -2034,4 +2223,130 @@ class LibraryRepositoryJellyfinTest {
             return response
         }
     }
+
+    // LEAF-39: finishing an issue whose server position is unchanged must not ask Device or Jellyfin,
+    // including for a baseline stored before activity dates were kept. Real divergence still asks.
+    private class LostAckDispatcher : SyncProtocolDispatcher() {
+        @Volatile var dropNextConfirmation = false
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            val response = super.dispatch(request)
+            val segments = request.requestUrl!!.pathSegments
+            val stateWrite = request.method == "POST" && segments.size == 3 && segments[0] == "UserItems"
+            if (stateWrite && dropNextConfirmation) {
+                dropNextConfirmation = false
+                return MockResponse().setResponseCode(500)
+            }
+            return response
+        }
+    }
+
+    private class Finish(val comic: Long, val server: LostAckDispatcher, val item: String)
+
+    private suspend fun finishAt7Of10(item: String, baseline: (Long) -> Unit, remoteDate: String? = SERVER_DATE,
+        remoteAfterBaseline: Pair<Long, Boolean>? = null): Finish {
+        val d = LostAckDispatcher()
+        server.dispatcher = d
+        credStore.saveAuth(JellyfinAuth("token-u", "u", "srv", "Bryan"))
+        settings.jellyfinServerUrl = baseUrl()
+        settings.jellyfinAllowInsecureHttp = true
+        settings.jellyfinUserId = "u"
+        d.position(item, 70_000L, false, remoteDate)
+        val comic = comicDao.insert(net.digitalbc.leafreader.data.db.ComicEntity(
+            title = item, filePath = "/$item.cbz", coverPath = null, format = "CBZ",
+            pageCount = 10, dateAdded = 1000, lastOpened = 1000, completionOverride = false))
+        linkDao.insert(net.digitalbc.leafreader.data.db.RemoteComicLinkEntity(
+            comicId = comic, provider = "jellyfin", serverId = "srv", userId = "u", itemId = item))
+        comicDao.updateProgress(comic, 7, 0, 1000)
+        comicDao.updateCompletion(comic, false)
+        baseline(comic)
+        remoteAfterBaseline?.let { (ticks, played) -> d.position(item, ticks, played, remoteDate) }
+        saveOffline(comic, 9)
+        return Finish(comic, d, item)
+    }
+
+    private fun legacyBaseline(comic: Long) = runBlocking { seedBaseline(comic, 70_000L, false) }
+
+    private suspend fun assertCompletedAndSent(f: Finish) {
+        assertTrue(repository.progressConflicts.value.none { it.comicId == f.comic })
+        assertNull(outboxDao.getPendingForComic(f.comic))
+        assertEquals(1, f.server.writes.size)
+        assertEquals(90_000L, f.server.position(f.item).positionTicks)
+        assertEquals(true, f.server.position(f.item).played)
+        assertTrue(comicDao.getById(f.comic)!!.isCompleted)
+    }
+
+    private suspend fun assertAsksAndKeepsCompletion(f: Finish) {
+        assertTrue(repository.progressConflicts.value.any { it.comicId == f.comic })
+        assertEquals(true, outboxDao.getPendingForComic(f.comic)!!.markPlayed)
+        assertEquals(0, f.server.writes.size)
+        assertTrue(comicDao.getById(f.comic)!!.isCompleted)
+        assertEquals(9, comicDao.getById(f.comic)!!.lastPage)
+    }
+
+    @Test fun finishingWithALegacyBaselineAndUnchangedServerSendsCompletionWithoutAsking() = runBlocking {
+        val f = finishAt7Of10("legacy-finish", ::legacyBaseline)
+        repository.flushJellyfinOutbox()
+        assertCompletedAndSent(f)
+        val stored = JSONObject(db.jellyfinMetadataCacheDao().get("srv", "u", baseUrl(), "progress-baseline:legacy-finish")!!)
+        assertEquals("The confirmed write replaces the legacy baseline", 90_000L, stored.getLong("ticks"))
+    }
+
+    @Test fun aLostConfirmationWithALegacyBaselineIsAcknowledgedWithoutASecondWrite() = runBlocking {
+        val f = finishAt7Of10("legacy-lost-ack", ::legacyBaseline)
+        f.server.dropNextConfirmation = true
+        repository.flushJellyfinOutbox()
+        assertNotNull(outboxDao.getPendingForComic(f.comic))
+        repository.flushJellyfinOutbox()
+        assertCompletedAndSent(f)
+    }
+
+    @Test fun aLegacyBaselineStillAsksWhenTheServerPositionMoved() = runBlocking {
+        val f = finishAt7Of10("legacy-moved", ::legacyBaseline, remoteAfterBaseline = 30_000L to false)
+        repository.flushJellyfinOutbox()
+        assertAsksAndKeepsCompletion(f)
+    }
+
+    @Test fun aLegacyBaselineStillAsksWhenTheServerWasReset() = runBlocking {
+        val f = finishAt7Of10("legacy-reset", ::legacyBaseline, remoteAfterBaseline = 0L to false)
+        repository.flushJellyfinOutbox()
+        assertAsksAndKeepsCompletion(f)
+    }
+
+    @Test fun aMissingBaselineStillAsksOnFinish() = runBlocking {
+        val f = finishAt7Of10("no-baseline", baseline = {})
+        repository.flushJellyfinOutbox()
+        assertAsksAndKeepsCompletion(f)
+    }
+
+    @Test fun aDatedBaselineStillAsksWhenOnlyServerActivityChanged() = runBlocking {
+        val f = finishAt7Of10("dated-activity", baseline = { comic -> runBlocking {
+            seedBaseline(comic, 70_000L, false)
+            val link = linkDao.findByComicId(comic)!!
+            db.jellyfinMetadataCacheDao().put(net.digitalbc.leafreader.data.db.JellyfinMetadataCache(
+                link.serverId, link.userId, baseUrl(), "progress-baseline:${link.itemId}",
+                JSONObject().put("ticks", 70_000L).put("played", false).put("lastPlayedDate", "2026-12-15T08:00:00Z").toString()))
+        } })
+        repository.flushJellyfinOutbox()
+        assertAsksAndKeepsCompletion(f)
+    }
+
+    @Test fun aReimportAfterDeletionStartsFromTheServerEvenWhenAnOldBaselineSurvives() = runBlocking {
+        for ((ticks, played) in listOf(30_000L to false, 0L to true)) {
+            server.dispatcher = okhttp3.mockwebserver.QueueDispatcher()
+            val item = "reimport-$ticks-$played"
+            val first = importWithProgress(item, MockResponse().setBody(
+                """{"UserData":{"PlaybackPositionTicks":10000,"Played":false}}"""))
+            repository.deleteComic(first)
+            val id = importWithProgress(item, MockResponse().setBody(
+                """{"UserData":{"PlaybackPositionTicks":$ticks,"Played":$played,"LastPlayedDate":"2026-12-18T09:00:00Z"}}"""))
+            val comic = comicDao.getById(id)!!
+            assertEquals(net.digitalbc.leafreader.data.jellyfin.JellyfinProgress.ticksToPage(ticks, comic.pageCount), comic.lastPage)
+            assertEquals(played, comic.isCompleted)
+            val baseline = JSONObject(db.jellyfinMetadataCacheDao().get("srv", "u", baseUrl(), "progress-baseline:$item")!!)
+            assertEquals(ticks, baseline.getLong("ticks"))
+            assertEquals(played, baseline.getBoolean("played"))
+        }
+    }
+
+    private companion object { const val SERVER_DATE = "2026-12-16T20:00:00Z" }
 }
