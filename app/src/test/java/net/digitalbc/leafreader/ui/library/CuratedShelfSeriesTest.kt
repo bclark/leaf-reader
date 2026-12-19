@@ -152,4 +152,15 @@ class CuratedShelfSeriesTest {
         assertEquals(setOf(setOf("1"), setOf("2")),
             curatedShelfSeries(issues).map { g -> g.entries.map { it.item.id }.toSet() }.toSet())
     }
+
+    @Test fun aNumberedTitleWithADifferentVolumeKeepsItsOwnStack() {
+        val issues = listOf(
+            issue("1", "Alpha #1", "Alpha").copy(volumeNumber = 1),
+            issue("2", "Alpha #2").copy(volumeNumber = 2),
+            issue("3", "Alpha #3").copy(volumeNumber = 1),
+            issue("4", "Alpha #4"),
+        )
+        assertEquals(setOf(setOf("1", "3", "4"), setOf("2")),
+            curatedShelfSeries(issues).map { g -> g.entries.map { it.item.id }.toSet() }.toSet())
+    }
 }

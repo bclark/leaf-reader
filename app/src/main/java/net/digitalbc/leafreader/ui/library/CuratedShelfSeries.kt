@@ -62,6 +62,12 @@ internal fun curatedShelfSeries(
     // A SeriesId the issue carries is run identity: no folder or name evidence overrides a different one.
     fun sameSeriesId(entry: JellyfinCatalogueEntry, key: String) =
         entry.seriesId.isNullOrBlank() || firstByKey.getValue(key).seriesId == entry.seriesId
+    // A metadata run without a SeriesId is told apart by its volume, so a different volume can't join it.
+    fun sameVolume(entry: JellyfinCatalogueEntry, key: String): Boolean {
+        val run = firstByKey.getValue(key)
+        return !key.startsWith("metadata:") || !run.seriesId.isNullOrBlank() ||
+            entry.volumeNumber == null || entry.volumeNumber == run.volumeNumber
+    }
     val resolved = distinct.associate { entry ->
         val key = primary.getValue(entry.item.id)
         val strongSeriesId = key.startsWith("metadata:") && !entry.seriesId.isNullOrBlank()
@@ -70,7 +76,7 @@ internal fun curatedShelfSeries(
         // A volume-only metadata key stays as JellyfinSeries chose it; only a numbered title is weak.
         val namedRun = if (!key.startsWith("title:")) null else strongByName[ComicSeriesKey.series(displayName(key, firstByKey.getValue(key)))]
             ?.distinct()?.singleOrNull()?.takeIf { it != key }
-            ?.takeIf { sameName(entry, it) && sameSeriesId(entry, it) }
+            ?.takeIf { sameName(entry, it) && sameSeriesId(entry, it) && sameVolume(entry, it) }
         entry.item.id to (folderRun ?: namedRun ?: key)
     }
     return distinct.filter { it.item.id in shown }.groupBy { resolved.getValue(it.item.id) }.map { (key, issues) ->
