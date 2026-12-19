@@ -130,4 +130,17 @@ class CuratedShelfSeriesTest {
         assertEquals(setOf(setOf("1", "2", "4"), setOf("3")),
             curatedShelfSeries(issues).map { g -> g.entries.map { it.item.id }.toSet() }.toSet())
     }
+
+    @Test fun aFolderIssueWithADifferentSeriesIdKeepsItsOwnRun() {
+        val folder = JellyfinFolderIdentity("alpha", "Alpha", "books")
+        fun inFolder(e: net.digitalbc.leafreader.data.jellyfin.JellyfinCatalogueEntry) =
+            e.copy(item = e.item.copy(parentId = folder.id), folder = folder)
+        val issues = listOf(
+            inFolder(issue("1", "Alpha #1", "Alpha", "run-a")),
+            inFolder(issue("2", "Alpha #2", seriesId = "run-b")),
+            inFolder(issue("3", "Alpha #3")),
+        )
+        val groups = curatedShelfSeries(issues).map { g -> g.entries.map { it.item.id }.toSet() }.toSet()
+        assertEquals(setOf(setOf("1", "3"), setOf("2")), groups)
+    }
 }
