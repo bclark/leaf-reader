@@ -1350,7 +1350,9 @@ class LibraryRepository(
 
                 withContext(NonCancellable) {
                     requireCurrentSession()
-                    val result = indexCopiedFile(dest, coversDir, token, title, source = "jellyfin")
+                    val result = indexCopiedFile(dest, coversDir, token, title, source = "jellyfin",
+                        fileName = item.path?.substringAfterLast('/')?.substringAfterLast('\\'),
+                        remoteSeries = item.seriesName)
                     if (result.isSuccess) {
                         val indexedId = result.getOrThrow()
                         var comicId = indexedId
@@ -1442,6 +1444,8 @@ class LibraryRepository(
         token: String,
         title: String,
         source: String = "local",
+        fileName: String? = null,
+        remoteSeries: String? = null,
     ): Result<Long> {
         val format = ComicArchiveFactory.detectFormat(dest)
         if (format == ComicFormat.UNKNOWN) {
@@ -1459,11 +1463,12 @@ class LibraryRepository(
                 val saved = runCatching { saveCover(archive.readPage(0), coverFile) }
                     .getOrDefault(false)
                 val xml = archive.readComicInfoXml()
-                val meta = if (xml != null) {
-                    ComicMetadataParser.parseComicInfoXml(xml)
-                } else {
-                    ComicMetadataParser.parseFilename(title)
-                }
+                val meta = ComicMetadataParser.resolveImport(
+                    archive = xml?.let(ComicMetadataParser::parseComicInfoXml),
+                    filename = fileName,
+                    title = title,
+                    remoteSeries = remoteSeries,
+                )
                 Triple(count, coverFile.absolutePath.takeIf { saved }, meta)
             }
         } catch (e: Exception) {
