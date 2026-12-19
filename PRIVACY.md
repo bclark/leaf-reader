@@ -103,6 +103,8 @@ Android may retain lightweight catalogue and list metadata in the app’s privat
 
 Android also caches previously loaded descriptions and structured creator credits. Selecting a creator requests matching comics within the selected library using a person identifier or credited name. These account/server-scoped metadata requests do not change the server library or send reading progress. Saved metadata can be shown with stale or incomplete coverage identified. The Google Play flavor omits external tip links; the F-Droid flavor can open optional Ko-fi support externally.
 
+When you open Jellyfin setup on Android, Leaf briefly broadcasts a discovery request on your local network to find Jellyfin servers. The request contains no login credentials, and selecting a server only fills in its address.
+
 The Android Library now offers All, Series, Lists and Offline, with one Unread only filter that carries across views. Offline availability requires a validated complete local copy. Cached metadata, cover images and incomplete transfers do not qualify. This development wording awaits review with the selected final release scope and separately authorized hosted-policy/Console updates.
 
 

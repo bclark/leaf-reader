@@ -190,4 +190,9 @@
     <string name="settings_show_setup">Volver a mostrar la configuración</string>
     <string name="jellyfin_setup_url_example">Introduce la dirección de tu servidor, por ejemplo https://comics.example.com.</string>
     <string name="jellyfin_setup_invalid_url">Introduce una dirección de Jellyfin válida. Los servidores remotos requieren HTTPS.</string>
+    <string name="jellyfin_discovery_title">Servidores en esta red</string>
+    <string name="jellyfin_discovery_searching">Buscando servidores de Jellyfin…</string>
+    <string name="jellyfin_discovery_none">No se encontraron servidores. Escribe la dirección abajo.</string>
+    <string name="jellyfin_discovery_unavailable">No se pudo buscar en esta red. Escribe la dirección abajo.</string>
+    <string name="jellyfin_discovery_search_again">BUSCAR DE NUEVO</string>
 </resources>

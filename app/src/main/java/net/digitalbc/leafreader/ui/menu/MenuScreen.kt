@@ -694,6 +694,17 @@ fun MenuScreen(
                                 )
                             }
                         } else {
+                            // LEAF-40: bounded local discovery; a tap only fills the URL field.
+                            JellyfinDiscoverySection(
+                                currentUrl = jellyfinUrl,
+                                enabled = !connecting,
+                                onSelect = { server ->
+                                    // Never carry a password typed for one server over to another.
+                                    if (!isSelectedJellyfinServer(server.address, jellyfinUrl)) jellyfinPassword = ""
+                                    jellyfinUrl = server.address
+                                    jellyfinStatusMessage = null
+                                },
+                            )
                             SmbField(
                                 label = stringResource(R.string.jellyfin_server_url_label),
                                 value = jellyfinUrl,
