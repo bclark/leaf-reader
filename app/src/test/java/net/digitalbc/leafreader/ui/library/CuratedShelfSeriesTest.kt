@@ -143,4 +143,13 @@ class CuratedShelfSeriesTest {
         val groups = curatedShelfSeries(issues).map { g -> g.entries.map { it.item.id }.toSet() }.toSet()
         assertEquals(setOf(setOf("1", "3"), setOf("2")), groups)
     }
+
+    @Test fun aNumberedTitleWithADifferentSeriesNameKeepsItsOwnStack() {
+        val issues = listOf(
+            issue("1", "Alpha #1", "Alpha", "run-a"),
+            issue("2", "Alpha #2", "Beta"),
+        )
+        assertEquals(setOf(setOf("1"), setOf("2")),
+            curatedShelfSeries(issues).map { g -> g.entries.map { it.item.id }.toSet() }.toSet())
+    }
 }

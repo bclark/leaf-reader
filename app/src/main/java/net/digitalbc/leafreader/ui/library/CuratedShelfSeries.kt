@@ -70,7 +70,7 @@ internal fun curatedShelfSeries(
         // A volume-only metadata key stays as JellyfinSeries chose it; only a numbered title is weak.
         val namedRun = if (!key.startsWith("title:")) null else strongByName[ComicSeriesKey.series(displayName(key, firstByKey.getValue(key)))]
             ?.distinct()?.singleOrNull()?.takeIf { it != key }
-            ?.takeIf { sameSeriesId(entry, it) }
+            ?.takeIf { sameName(entry, it) && sameSeriesId(entry, it) }
         entry.item.id to (folderRun ?: namedRun ?: key)
     }
     return distinct.filter { it.item.id in shown }.groupBy { resolved.getValue(it.item.id) }.map { (key, issues) ->
