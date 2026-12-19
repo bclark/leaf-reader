@@ -121,4 +121,13 @@ class CuratedShelfSeriesTest {
         assertEquals(setOf(setOf("1", "4"), setOf("2", "3")),
             curatedShelfSeries(issues).map { g -> g.entries.map { it.item.id }.toSet() }.toSet())
     }
+
+    @Test fun aNumberedTitleWithADifferentSeriesIdKeepsItsOwnRun() {
+        val issues = listOf(
+            issue("1", "Alpha #1", "Alpha", "run-a"), issue("2", "Alpha #2", "Alpha", "run-a"),
+            issue("3", "Alpha #1", seriesId = "run-b"), issue("4", "Alpha #3", seriesId = "run-a"),
+        )
+        assertEquals(setOf(setOf("1", "2", "4"), setOf("3")),
+            curatedShelfSeries(issues).map { g -> g.entries.map { it.item.id }.toSet() }.toSet())
+    }
 }
