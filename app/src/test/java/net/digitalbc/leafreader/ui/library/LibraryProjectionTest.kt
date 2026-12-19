@@ -62,6 +62,9 @@ class LibraryProjectionTest {
         assertEquals(listOf(1L, 2L, 3L), stack.issues.map { it.id })
         assertEquals(7, stack.issues.last().lastPage)
         assertEquals("Vol. 1", stack.volume)
+        // The name follows the spelling most issues use, not whichever issue was opened last.
+        assertEquals("Night Runner-Man", stack.seriesName)
+        assertEquals("Night Runner-Man", (projectLibrary(input.copy(allComics = comics.reversed())).single() as LibraryItem.SeriesStack).seriesName)
         assertEquals(stack, projectLibrary(input.copy(filter = LibraryFilter.ALL)).single())
         assertEquals(setOf(1L, 2L, 3L), seriesMembers(comics, stack.seriesName, stack.volume).map { it.id }.toSet())
     }

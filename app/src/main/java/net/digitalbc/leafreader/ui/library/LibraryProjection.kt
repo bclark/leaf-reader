@@ -16,6 +16,13 @@ internal data class LibraryProjectionInput(
 private fun seriesKeysById(comics: List<ComicEntity>): Map<Long, String?> =
     comics.zip(ComicSeriesKey.keys(comics.map { it.series to it.volume })) { comic, key -> comic.id to key }.toMap()
 
+/** A stack's name doesn't follow recency: the spelling most issues use, then the earliest issue's. */
+private fun stackName(group: List<ComicEntity>): String =
+    group.filter { !it.series.isNullOrBlank() }.groupBy { it.series!!.trim() }.entries
+        .sortedWith(compareByDescending<Map.Entry<String, List<ComicEntity>>> { it.value.size }
+            .thenBy { e -> e.value.minOf { it.issueNumber ?: Float.MAX_VALUE } }.thenBy { it.key })
+        .firstOrNull()?.key ?: "Series"
+
 /** The comics a Library series stack holds, by the same identity [projectLibrary] groups on. */
 internal fun seriesMembers(comics: List<ComicEntity>, seriesName: String, volume: String?): List<ComicEntity> {
     val keys = ComicSeriesKey.keys(comics.map { it.series to it.volume } + (seriesName to volume))
@@ -94,7 +101,7 @@ internal fun projectLibrary(input: LibraryProjectionInput): List<LibraryItem> = 
 
                         items.add(
                             LibraryItem.SeriesStack(
-                                seriesName = group.first().series ?: "Series",
+                                seriesName = stackName(group),
                                 volume = group.firstNotNullOfOrNull { it.volume },
                                 issues = sortedIssues,
                                 topCoverComic = nextIssue,
@@ -128,7 +135,7 @@ internal fun projectLibrary(input: LibraryProjectionInput): List<LibraryItem> = 
                     val unreadCount = sortedIssues.count { it.isUnread }
 
                     LibraryItem.SeriesStack(
-                        seriesName = group.first().series ?: "Series",
+                        seriesName = stackName(group),
                         volume = group.firstNotNullOfOrNull { it.volume },
                         issues = sortedIssues,
                         topCoverComic = nextIssue,
