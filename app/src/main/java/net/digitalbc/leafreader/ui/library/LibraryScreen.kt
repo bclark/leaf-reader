@@ -287,7 +287,7 @@ fun LibraryScreen(
         }.sortedBy { it.item.name.lowercase() }
     }.takeIf { !downloadedOnly && !recentlyAdded && !isEditMode &&
         currentFilter in listOf(LibraryFilter.ALL, LibraryFilter.SERIES) }.orEmpty()
-    val shelfSeries = remember(visibleShelf) { curatedShelfSeries(visibleShelf) }
+    val shelfSeries = remember(visibleShelf, shelf) { curatedShelfSeries(visibleShelf, universe = shelf) }
     val allShelfSeries = remember(shelf) { curatedShelfSeries(shelf) }
     val savedSeriesCounts = remember(allShelfSeries) { allShelfSeries.associate { it.key to it.entries.size } }
     var openedShelfSeries by rememberSaveable(catalogue?.positionScope) { mutableStateOf<String?>(null) }

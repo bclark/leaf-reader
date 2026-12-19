@@ -11,9 +11,18 @@ private fun JellyfinCatalogueEntry.runFolder(libraryId: String?) = folder?.takeI
     it.id == item.parentId && it.id != it.libraryId && (libraryId == null || it.libraryId == libraryId)
 }
 
-/** Android Browse and shelf policy: explicit series, verified folders, metadata, then numbered titles. */
-internal fun curatedShelfSeries(entries: List<JellyfinCatalogueEntry>, libraryId: String? = null): List<JellyfinSeriesGroup> {
-    val distinct = entries.distinctBy { it.item.id }.sortedBy { it.item.name.lowercase() }
+/**
+ * Android Browse and shelf policy: explicit series, verified folders, metadata, then numbered titles.
+ * Run identity is resolved over [universe] (the unfiltered shelf or page) and only [entries] are
+ * returned, so an Unread or search filter can't move an issue to another run or change a stack's key.
+ */
+internal fun curatedShelfSeries(
+    entries: List<JellyfinCatalogueEntry>,
+    libraryId: String? = null,
+    universe: List<JellyfinCatalogueEntry> = entries,
+): List<JellyfinSeriesGroup> {
+    val distinct = (universe + entries).distinctBy { it.item.id }.sortedBy { it.item.name.lowercase() }
+    val shown = entries.mapTo(HashSet()) { it.item.id }
     fun metadataKey(entry: JellyfinCatalogueEntry) = JellyfinSeries.key("", "", "", entry)?.let { "metadata:$it" }
     fun titleName(entry: JellyfinCatalogueEntry) = numberedIssueTitle.find(entry.item.name.trim())?.groupValues?.get(1)
     val primary = distinct.associate { entry ->
@@ -56,7 +65,7 @@ internal fun curatedShelfSeries(entries: List<JellyfinCatalogueEntry>, libraryId
             ?.distinct()?.singleOrNull()?.takeIf { it != key }
         entry.item.id to (folderRun ?: namedRun ?: key)
     }
-    return distinct.groupBy { resolved.getValue(it.item.id) }.map { (key, issues) ->
+    return distinct.filter { it.item.id in shown }.groupBy { resolved.getValue(it.item.id) }.map { (key, issues) ->
         val name = displayName(key, firstByKey[key] ?: issues.first())
         val ordered = issues.map { entry ->
             if (entry.issueNumber != null) entry else entry.copy(

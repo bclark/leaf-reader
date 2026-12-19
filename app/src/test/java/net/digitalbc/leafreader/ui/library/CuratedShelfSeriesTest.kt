@@ -91,4 +91,20 @@ class CuratedShelfSeriesTest {
         assertEquals(setOf(setOf("1"), setOf("2"), setOf("3"), setOf("4"), setOf("5"), setOf("6"), setOf("7"), setOf("8")),
             groups.keys)
     }
+
+    @Test fun anUnreadFilterKeepsTheRunKeyOfTheWholeShelf() {
+        val folder = JellyfinFolderIdentity("runner", "Night Runner", "books")
+        val shelf = listOf(1, 2, 3).map { n ->
+            issue(n.toString(), "Night Runner #$n", "Night Runner", seriesId = "run".takeIf { n == 1 }).let {
+                it.copy(item = it.item.copy(parentId = folder.id), folder = folder, issueNumber = n.toDouble(),
+                    played = n == 1)
+            }
+        }
+        val unread = shelf.filter { it.played == false }
+        val visible = curatedShelfSeries(unread, universe = shelf).single()
+        assertEquals(listOf("2", "3"), visible.entries.map { it.item.id })
+        assertEquals(curatedShelfSeries(shelf).single().key, visible.key)
+        assertEquals(visible.entries, selectedSavedSeries(curatedShelfSeries(shelf), visible.key, "")!!.entries
+            .filter { it.played == false })
+    }
 }
