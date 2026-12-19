@@ -51,4 +51,44 @@ class CuratedShelfSeriesTest {
         assertEquals(setOf(setOf("1", "2"), setOf("3"), setOf("4"), setOf("5", "6")),
             groups.map { g -> g.entries.map { it.item.id }.toSet() }.toSet())
     }
+
+    // LEAF-44 synthetic fixtures: one issue of a run carries weaker evidence than its siblings.
+    @Test fun anIssueWithoutSeriesIdJoinsItsVerifiedFolderRun() {
+        val folder = JellyfinFolderIdentity("runner", "Night Runner", "books")
+        val issues = listOf(1, 2, 3).map { n ->
+            issue(n.toString(), "Night Runner #$n", "Night Runner", seriesId = "run".takeIf { n != 3 }).let {
+                it.copy(item = it.item.copy(parentId = folder.id), folder = folder, issueNumber = n.toDouble())
+            }
+        }
+        val group = curatedShelfSeries(issues).single()
+        assertEquals("Night Runner", group.name)
+        assertEquals(listOf("1", "2", "3"), group.entries.map { it.item.id })
+    }
+
+    @Test fun aNumberedTitleJoinsTheOnlyRunWithItsName() {
+        val issues = listOf(
+            issue("1", "Night Runner-Man #1", "Night Runner-Man", "run"),
+            issue("2", "Night Runner-Man #2", "Night Runner-Man", "run"),
+            issue("3", "Night Runner Man #3"),
+        )
+        val group = curatedShelfSeries(issues).single()
+        assertEquals(listOf("1", "2", "3"), group.entries.map { it.item.id })
+    }
+
+    @Test fun weakerEvidenceStaysApartWhenTheRunIsAmbiguous() {
+        val folder = JellyfinFolderIdentity("mixed", "Mixed", "books")
+        fun inFolder(e: net.digitalbc.leafreader.data.jellyfin.JellyfinCatalogueEntry) =
+            e.copy(item = e.item.copy(parentId = folder.id), folder = folder)
+        val issues = listOf(
+            issue("1", "Example #1", "Example", "run-a"), issue("2", "Example #1", "Example", "run-b"),
+            issue("3", "Example #2"),
+            inFolder(issue("4", "Alpha #1", "Alpha", "alpha")), inFolder(issue("5", "Beta #1", "Beta", "beta")),
+            inFolder(issue("6", "Alpha #2", "Alpha")),
+            inFolder(issue("7", "Gamma #1", "Gamma", "gamma")).let { it.copy(folder = JellyfinFolderIdentity("g", "G", "books"), item = it.item.copy(parentId = "g")) },
+            inFolder(issue("8", "Delta #1", "Delta")).let { it.copy(folder = JellyfinFolderIdentity("g", "G", "books"), item = it.item.copy(parentId = "g")) },
+        )
+        val groups = curatedShelfSeries(issues).associate { g -> g.entries.map { it.item.id }.toSet() to g.name }
+        assertEquals(setOf(setOf("1"), setOf("2"), setOf("3"), setOf("4"), setOf("5"), setOf("6"), setOf("7"), setOf("8")),
+            groups.keys)
+    }
 }

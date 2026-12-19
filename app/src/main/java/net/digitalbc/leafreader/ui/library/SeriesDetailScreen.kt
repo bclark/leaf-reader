@@ -116,9 +116,8 @@ fun SeriesDetailScreen(
     val actualColumns = libraryColumns.coerceIn(2, availableColumns.last())
 
     val scopedComics = remember(allComics, seriesName, volume, downloadedOnly, readable) {
-        allComics.filter { (!downloadedOnly || readable.any { copy -> copy.id == it.id }) &&
-            it.series.equals(seriesName, ignoreCase = true) &&
-            (volume.isNullOrBlank() || it.volume.equals(volume, ignoreCase = true))
+        seriesMembers(allComics, seriesName, volume).filter {
+            !downloadedOnly || readable.any { copy -> copy.id == it.id }
         }.sortedWith(
             compareBy<ComicEntity> { it.issueNumber ?: Float.MAX_VALUE }
                 .thenBy { it.title }
@@ -138,10 +137,7 @@ fun SeriesDetailScreen(
     }
 
     var pendingMarkRead by remember(seriesName, volume) { mutableStateOf<Boolean?>(null) }
-    val affectedCount = seriesReadComics.count {
-        it.series.equals(seriesName, ignoreCase = true) &&
-            (volume.isNullOrBlank() || it.volume.equals(volume, ignoreCase = true))
-    }
+    val affectedCount = seriesMembers(seriesReadComics, seriesName, volume).size
     pendingMarkRead?.let { read ->
         SeriesReadConfirmation(seriesName, affectedCount, read,
             onConfirm = { viewModel.markSeriesRead(seriesName, volume, read); pendingMarkRead = null },

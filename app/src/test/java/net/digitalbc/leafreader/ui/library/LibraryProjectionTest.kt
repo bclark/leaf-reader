@@ -49,4 +49,36 @@ class LibraryProjectionTest {
         assertEquals(listOf(2L, 1L, 5L), ids(input.copy(recentlyAdded = true, unreadOnly = true)))
         assertEquals(listOf(1L), ids(input.copy(recentlyAdded = true, query = "Book 1")))
     }
+
+    // LEAF-44 synthetic fixture: issue 3's archive spells the run differently and omits <Volume>.
+    @Test fun aRunWithMixedMetadataIsOneOrderedStackAndDetailMatchesIt() {
+        val comics = listOf(
+            comic(1, 0, "Night Runner-Man").copy(volume = "Vol. 1", issueNumber = 1f),
+            comic(3, 0, "Night Runner Man").copy(volume = null, issueNumber = 3f, lastPage = 7),
+            comic(2, 19, "night runner–man").copy(volume = "Vol 01", issueNumber = 2f),
+        )
+        val input = LibraryProjectionInput(comics, emptyList(), emptyList(), "", LibraryFilter.SERIES)
+        val stack = projectLibrary(input).single() as LibraryItem.SeriesStack
+        assertEquals(listOf(1L, 2L, 3L), stack.issues.map { it.id })
+        assertEquals(7, stack.issues.last().lastPage)
+        assertEquals("Vol. 1", stack.volume)
+        assertEquals(stack, projectLibrary(input.copy(filter = LibraryFilter.ALL)).single())
+        assertEquals(setOf(1L, 2L, 3L), seriesMembers(comics, stack.seriesName, stack.volume).map { it.id }.toSet())
+    }
+
+    @Test fun sameNamedRunsWithDifferentVolumesOrYearsStaySeparate() {
+        val comics = listOf(
+            comic(1, 0, "Night Runner").copy(volume = "Vol. 1", issueNumber = 1f),
+            comic(2, 0, "Night Runner").copy(volume = "Vol. 1", issueNumber = 2f),
+            comic(3, 0, "Night Runner").copy(volume = "Vol. 2", issueNumber = 1f),
+            comic(4, 0, "Night Runner").copy(volume = "Vol. 2", issueNumber = 2f),
+            comic(5, 0, "Night Runner").copy(volume = null, issueNumber = 9f),
+            comic(6, 0, "Night Runner (2024)").copy(issueNumber = 1f),
+            comic(7, 0, "Night Runner (2024)").copy(issueNumber = 2f),
+        )
+        val rows = projectLibrary(LibraryProjectionInput(comics, emptyList(), emptyList(), "", LibraryFilter.SERIES))
+        assertEquals(setOf(setOf(1L, 2L), setOf(3L, 4L), setOf(5L), setOf(6L, 7L)),
+            rows.map { (it as LibraryItem.SeriesStack).issues.map { c -> c.id }.toSet() }.toSet())
+        assertEquals(setOf(1L, 2L), seriesMembers(comics, "Night Runner", "Vol. 1").map { it.id }.toSet())
+    }
 }
