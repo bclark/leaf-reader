@@ -426,7 +426,14 @@ class LibraryRepository(
         database.jellyfinMetadataCacheDao().put(net.digitalbc.leafreader.data.db.JellyfinMetadataCache(
             auth.serverId, auth.userId, url, "progress-baseline:$itemId",
             JSONObject().put("ticks", snapshot.positionTicks).put("played", snapshot.played)
-                .put("lastPlayedDate", snapshot.lastPlayedDate).toString()))
+                .put("lastPlayedDate", snapshot.lastPlayedDate ?: JSONObject.NULL).toString()))
+    }
+
+    /** False for a baseline stored before activity dates were kept; an observed absent date is stored as null. */
+    private suspend fun progressBaselineRecordsActivity(auth: JellyfinAuth, url: String, itemId: String): Boolean {
+        val payload = db?.jellyfinMetadataCacheDao()?.get(auth.serverId, auth.userId, url,
+            "progress-baseline:$itemId") ?: return false
+        return runCatching { JSONObject(payload).has("lastPlayedDate") }.getOrDefault(false)
     }
 
     private fun publishProgressConflict(conflict: JellyfinProgressConflict, review: Boolean = false) {
@@ -509,7 +516,10 @@ class LibraryRepository(
                     baseline?.positionTicks, baseline?.played, pending != null, untrackedLocal)
             }
             // A new first-page save can leave ticks/Played unchanged while recording server activity.
-            val serverActivityChanged = remote.lastPlayedDate != baseline?.lastPlayedDate
+            // A baseline stored before activity was recorded has nothing to compare (LEAF-39): its
+            // unchanged ticks/Played already decided UPLOAD, as before this guard existed.
+            val serverActivityChanged = remote.lastPlayedDate != baseline?.lastPlayedDate &&
+                progressBaselineRecordsActivity(auth, config.baseUrl, link.itemId)
             val guardedAction = if (choice == null && action == JellyfinSyncAction.UPLOAD && serverActivityChanged)
                 JellyfinSyncAction.CONFLICT else action
             when (guardedAction) {

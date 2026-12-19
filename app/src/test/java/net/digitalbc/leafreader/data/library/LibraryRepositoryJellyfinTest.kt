@@ -2223,4 +2223,112 @@ class LibraryRepositoryJellyfinTest {
             return response
         }
     }
+
+    // LEAF-39: finishing an issue whose server position is unchanged must not ask Device or Jellyfin,
+    // including for a baseline stored before activity dates were kept. Real divergence still asks.
+    private class LostAckDispatcher : SyncProtocolDispatcher() {
+        @Volatile var dropNextConfirmation = false
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            val response = super.dispatch(request)
+            val segments = request.requestUrl!!.pathSegments
+            val stateWrite = request.method == "POST" && segments.size == 3 && segments[0] == "UserItems"
+            if (stateWrite && dropNextConfirmation) {
+                dropNextConfirmation = false
+                return MockResponse().setResponseCode(500)
+            }
+            return response
+        }
+    }
+
+    private class Finish(val comic: Long, val server: LostAckDispatcher, val item: String)
+
+    private suspend fun finishAt7Of10(item: String, baseline: (Long) -> Unit, remoteDate: String? = SERVER_DATE,
+        remoteAfterBaseline: Pair<Long, Boolean>? = null): Finish {
+        val d = LostAckDispatcher()
+        server.dispatcher = d
+        credStore.saveAuth(JellyfinAuth("token-u", "u", "srv", "Bryan"))
+        settings.jellyfinServerUrl = baseUrl()
+        settings.jellyfinAllowInsecureHttp = true
+        settings.jellyfinUserId = "u"
+        d.position(item, 70_000L, false, remoteDate)
+        val comic = comicDao.insert(net.digitalbc.leafreader.data.db.ComicEntity(
+            title = item, filePath = "/$item.cbz", coverPath = null, format = "CBZ",
+            pageCount = 10, dateAdded = 1000, lastOpened = 1000, completionOverride = false))
+        linkDao.insert(net.digitalbc.leafreader.data.db.RemoteComicLinkEntity(
+            comicId = comic, provider = "jellyfin", serverId = "srv", userId = "u", itemId = item))
+        comicDao.updateProgress(comic, 7, 0, 1000)
+        comicDao.updateCompletion(comic, false)
+        baseline(comic)
+        remoteAfterBaseline?.let { (ticks, played) -> d.position(item, ticks, played, remoteDate) }
+        saveOffline(comic, 9)
+        return Finish(comic, d, item)
+    }
+
+    private fun legacyBaseline(comic: Long) = runBlocking { seedBaseline(comic, 70_000L, false) }
+
+    private suspend fun assertCompletedAndSent(f: Finish) {
+        assertTrue(repository.progressConflicts.value.none { it.comicId == f.comic })
+        assertNull(outboxDao.getPendingForComic(f.comic))
+        assertEquals(1, f.server.writes.size)
+        assertEquals(90_000L, f.server.position(f.item).positionTicks)
+        assertEquals(true, f.server.position(f.item).played)
+        assertTrue(comicDao.getById(f.comic)!!.isCompleted)
+    }
+
+    private suspend fun assertAsksAndKeepsCompletion(f: Finish) {
+        assertTrue(repository.progressConflicts.value.any { it.comicId == f.comic })
+        assertEquals(true, outboxDao.getPendingForComic(f.comic)!!.markPlayed)
+        assertEquals(0, f.server.writes.size)
+        assertTrue(comicDao.getById(f.comic)!!.isCompleted)
+        assertEquals(9, comicDao.getById(f.comic)!!.lastPage)
+    }
+
+    @Test fun finishingWithALegacyBaselineAndUnchangedServerSendsCompletionWithoutAsking() = runBlocking {
+        val f = finishAt7Of10("legacy-finish", ::legacyBaseline)
+        repository.flushJellyfinOutbox()
+        assertCompletedAndSent(f)
+        val stored = JSONObject(db.jellyfinMetadataCacheDao().get("srv", "u", baseUrl(), "progress-baseline:legacy-finish")!!)
+        assertEquals("The confirmed write replaces the legacy baseline", 90_000L, stored.getLong("ticks"))
+    }
+
+    @Test fun aLostConfirmationWithALegacyBaselineIsAcknowledgedWithoutASecondWrite() = runBlocking {
+        val f = finishAt7Of10("legacy-lost-ack", ::legacyBaseline)
+        f.server.dropNextConfirmation = true
+        repository.flushJellyfinOutbox()
+        assertNotNull(outboxDao.getPendingForComic(f.comic))
+        repository.flushJellyfinOutbox()
+        assertCompletedAndSent(f)
+    }
+
+    @Test fun aLegacyBaselineStillAsksWhenTheServerPositionMoved() = runBlocking {
+        val f = finishAt7Of10("legacy-moved", ::legacyBaseline, remoteAfterBaseline = 30_000L to false)
+        repository.flushJellyfinOutbox()
+        assertAsksAndKeepsCompletion(f)
+    }
+
+    @Test fun aLegacyBaselineStillAsksWhenTheServerWasReset() = runBlocking {
+        val f = finishAt7Of10("legacy-reset", ::legacyBaseline, remoteAfterBaseline = 0L to false)
+        repository.flushJellyfinOutbox()
+        assertAsksAndKeepsCompletion(f)
+    }
+
+    @Test fun aMissingBaselineStillAsksOnFinish() = runBlocking {
+        val f = finishAt7Of10("no-baseline", baseline = {})
+        repository.flushJellyfinOutbox()
+        assertAsksAndKeepsCompletion(f)
+    }
+
+    @Test fun aDatedBaselineStillAsksWhenOnlyServerActivityChanged() = runBlocking {
+        val f = finishAt7Of10("dated-activity", baseline = { comic -> runBlocking {
+            seedBaseline(comic, 70_000L, false)
+            val link = linkDao.findByComicId(comic)!!
+            db.jellyfinMetadataCacheDao().put(net.digitalbc.leafreader.data.db.JellyfinMetadataCache(
+                link.serverId, link.userId, baseUrl(), "progress-baseline:${link.itemId}",
+                JSONObject().put("ticks", 70_000L).put("played", false).put("lastPlayedDate", "2026-12-15T08:00:00Z").toString()))
+        } })
+        repository.flushJellyfinOutbox()
+        assertAsksAndKeepsCompletion(f)
+    }
+
+    private companion object { const val SERVER_DATE = "2026-12-16T20:00:00Z" }
 }
