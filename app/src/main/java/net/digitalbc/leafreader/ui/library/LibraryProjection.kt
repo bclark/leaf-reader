@@ -25,6 +25,8 @@ internal fun seriesMembers(comics: List<ComicEntity>, seriesName: String, volume
 
 /** Pure row preparation, executed on Default by LibraryViewModel, never by a lazy item. */
 internal fun projectLibrary(input: LibraryProjectionInput): List<LibraryItem> = with(input) {
+        // Series identity comes from the whole library, so a search can't change which run an issue joins.
+        val libraryKeys by lazy { seriesKeysById(allComics) }
         val filteredComics = if (query.isBlank()) {
             allComics
         } else {
@@ -66,7 +68,7 @@ internal fun projectLibrary(input: LibraryProjectionInput): List<LibraryItem> = 
 
         val projected = when (filter) {
             LibraryFilter.ALL -> {
-                val seriesKeys = seriesKeysById(filteredComics)
+                val seriesKeys = libraryKeys
                 val seriesGroups = filteredComics
                     .filter { seriesKeys[it.id] != null }
                     .groupBy { seriesKeys.getValue(it.id)!! }
@@ -110,7 +112,7 @@ internal fun projectLibrary(input: LibraryProjectionInput): List<LibraryItem> = 
                 items + readingListCards
             }
             LibraryFilter.SERIES -> {
-                val seriesKeys = seriesKeysById(filteredComics)
+                val seriesKeys = libraryKeys
                 val seriesGroups = filteredComics
                     .filter { seriesKeys[it.id] != null }
                     .groupBy { seriesKeys.getValue(it.id)!! }

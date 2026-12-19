@@ -81,4 +81,17 @@ class LibraryProjectionTest {
             rows.map { (it as LibraryItem.SeriesStack).issues.map { c -> c.id }.toSet() }.toSet())
         assertEquals(setOf(1L, 2L), seriesMembers(comics, "Night Runner", "Vol. 1").map { it.id }.toSet())
     }
+
+    @Test fun searchDoesNotChangeWhichRunAVolumelessIssueJoins() {
+        val comics = listOf(
+            comic(1, 0, "Night Runner").copy(title = "Alpha 1", volume = "Vol. 1", issueNumber = 1f),
+            comic(2, 0, "Night Runner").copy(title = "Beta 2", volume = "Vol. 2", issueNumber = 1f),
+            comic(3, 0, "Night Runner").copy(title = "Alpha 9", volume = null, issueNumber = 9f),
+        )
+        // Search hides volume 2; issue 9 must not join volume 1 because of it.
+        val visible = projectLibrary(LibraryProjectionInput(comics, emptyList(), emptyList(), "Alpha", LibraryFilter.SERIES))
+            .map { (it as LibraryItem.SeriesStack).issues.map { c -> c.id }.toSet() }.toSet()
+        assertEquals(setOf(setOf(1L), setOf(3L)), visible)
+        assertEquals(setOf(3L), seriesMembers(comics, "Night Runner", null).map { it.id }.toSet())
+    }
 }
