@@ -107,4 +107,18 @@ class CuratedShelfSeriesTest {
         assertEquals(visible.entries, selectedSavedSeries(curatedShelfSeries(shelf), visible.key, "")!!.entries
             .filter { it.played == false })
     }
+
+    @Test fun aDifferentNumberedTitleInTheFolderDoesNotAdoptItsRun() {
+        val folder = JellyfinFolderIdentity("mixed", "Mixed", "books")
+        fun inFolder(e: net.digitalbc.leafreader.data.jellyfin.JellyfinCatalogueEntry) =
+            e.copy(item = e.item.copy(parentId = folder.id), folder = folder)
+        val issues = listOf(
+            inFolder(issue("1", "Alpha #1", "Alpha", "alpha")),
+            inFolder(issue("2", "Beta #1")),
+            inFolder(issue("3", "Alpha (2024) #1")),
+            inFolder(issue("4", "Alpha #2")),
+        )
+        assertEquals(setOf(setOf("1", "4"), setOf("2", "3")),
+            curatedShelfSeries(issues).map { g -> g.entries.map { it.item.id }.toSet() }.toSet())
+    }
 }

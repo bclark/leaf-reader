@@ -53,8 +53,12 @@ internal fun curatedShelfSeries(
         }
     val strongByName = firstByKey.filterKeys { it.startsWith("folder:") || it.startsWith("metadata:") }
         .entries.groupBy({ ComicSeriesKey.series(displayName(it.key, it.value)) }, { it.key })
-    fun sameName(entry: JellyfinCatalogueEntry, key: String) = entry.item.seriesName.isNullOrBlank() ||
-        ComicSeriesKey.series(entry.item.seriesName) == ComicSeriesKey.series(displayName(key, firstByKey.getValue(key)))
+    // Any name the issue carries (series name, else a numbered-title prefix) must agree with the run;
+    // only an issue with no name evidence at all relies on the folder alone.
+    fun sameName(entry: JellyfinCatalogueEntry, key: String): Boolean {
+        val own = entry.item.seriesName?.takeIf { it.isNotBlank() } ?: titleName(entry) ?: return true
+        return ComicSeriesKey.series(own) == ComicSeriesKey.series(displayName(key, firstByKey.getValue(key)))
+    }
     val resolved = distinct.associate { entry ->
         val key = primary.getValue(entry.item.id)
         val strongSeriesId = key.startsWith("metadata:") && !entry.seriesId.isNullOrBlank()
