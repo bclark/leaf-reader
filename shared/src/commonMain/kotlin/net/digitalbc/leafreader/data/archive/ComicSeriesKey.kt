@@ -10,7 +10,7 @@ object ComicSeriesKey {
     private val separators = Regex("""[\-\u2010-\u2015\u2212_:;.,/\\!?·•]+""")
     private val apostrophes = Regex("""['\u2018\u2019\u02BC`]""")
     private val spaces = Regex("""\s+""")
-    private val digits = Regex("""\d+""")
+    private val simpleVolume = Regex("""^(?:vol(?:ume)?\.?|v\.?)?\s*0*(\d+)$""", RegexOption.IGNORE_CASE)
 
     /** Spelling-insensitive series name, or null when there is no usable name. */
     fun series(name: String?): String? {
@@ -24,10 +24,15 @@ object ComicSeriesKey {
             .ifEmpty { null }
     }
 
-    /** "Vol. 2", "Vol 02", "v2" and "2" are one volume; a year-style volume stays its own number. */
+    /**
+     * Only a whole simple form is one number: "Vol. 2", "Vol 02", "Volume 2", "v2" and "2". Any
+     * other identifier ("1A", "1B", "2.5", "Book One") is kept as written apart from case and
+     * spacing, so distinct volumes are never folded together. A year-style volume stays its own number.
+     */
     fun volume(raw: String?): String? {
         val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return digits.find(trimmed)?.value?.trimStart('0')?.ifEmpty { "0" } ?: trimmed.lowercase()
+        simpleVolume.matchEntire(trimmed)?.let { return it.groupValues[1].ifEmpty { "0" } }
+        return trimmed.lowercase().replace(spaces, " ")
     }
 
     /**

@@ -40,4 +40,23 @@ class ComicSeriesKeyTest {
         assertNull(ComicSeriesKey.keys(listOf(" " to "Vol. 1")).single())
         assertNotEquals(ComicSeriesKey.series("Run A"), ComicSeriesKey.series("Run B"))
     }
+
+    @Test fun onlyWholeSimpleVolumeFormsAreNormalized() {
+        for (form in listOf("1", "01", "Vol. 1", "vol 01", "Volume 1", "v1", "V.01", " Vol.1 ")) {
+            assertEquals("1", ComicSeriesKey.volume(form), form)
+        }
+        assertEquals("0", ComicSeriesKey.volume("Vol. 0"))
+        assertEquals("1a", ComicSeriesKey.volume("1A"))
+        assertEquals("vol. 1b", ComicSeriesKey.volume("Vol.  1B"))
+        assertEquals("2.5", ComicSeriesKey.volume("2.5"))
+        assertEquals("book one", ComicSeriesKey.volume("Book One"))
+    }
+
+    @Test fun lettedVolumesStayInSeparateStacks() {
+        val keys = ComicSeriesKey.keys(listOf(
+            "Night Runner" to "1A", "Night Runner" to "1B", "Night Runner" to "1", "Night Runner" to "1a",
+        ))
+        assertEquals(3, keys.toSet().size)
+        assertEquals(keys[0], keys[3])
+    }
 }

@@ -1634,6 +1634,29 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun letteredVolumesFormSeparateStacksAndMarkSeriesReadAffectsOnlyTheSelectedOne() = runBlocking {
+        fakeComicDao.setComics(listOf(
+            createComic(1, "Night Runner 1A-1", series = "Night Runner", volume = "1A", issueNumber = 1f, pageCount = 25),
+            createComic(2, "Night Runner 1A-2", series = "Night Runner", volume = "1a", issueNumber = 2f, pageCount = 25),
+            createComic(3, "Night Runner 1B-1", series = "Night Runner", volume = "1B", issueNumber = 1f, pageCount = 25),
+            createComic(4, "Night Runner 1-1", series = "Night Runner", volume = "Vol. 01", issueNumber = 1f, pageCount = 25),
+        ))
+        val stacks = projectLibrary(LibraryProjectionInput(fakeComicDao.getAll(), emptyList(), emptyList(), "",
+            LibraryFilter.SERIES)).filterIsInstance<LibraryItem.SeriesStack>()
+        assertEquals(setOf(setOf(1L, 2L), setOf(3L), setOf(4L)),
+            stacks.map { stack -> stack.issues.map { it.id }.toSet() }.toSet())
+
+        viewModel.markSeriesRead("Night Runner", "1A", true)
+        withTimeout(3000) {
+            while (fakeComicDao.getAll().filter { it.id in listOf(1L, 2L) }.any { it.lastPage != 24 }) {
+                kotlinx.coroutines.delay(10)
+            }
+        }
+        kotlinx.coroutines.delay(200)
+        assertEquals(listOf(24, 24, 0, 0), fakeComicDao.getAll().sortedBy { it.id }.map { it.lastPage })
+    }
+
+    @Test
     fun markSeriesReadAndUnreadOperations() = runBlocking {
         val c1 = createComic(1, "Invincible 01", series = "Invincible", issueNumber = 1f, pageCount = 25, lastPage = 0)
         val c2 = createComic(2, "Invincible 02", series = "Invincible", issueNumber = 2f, pageCount = 25, lastPage = 0)
