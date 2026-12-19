@@ -115,14 +115,22 @@ final class LeafSettings: ObservableObject {
 
     @MainActor func jellyfinShelfGroups(_ connection: JellyfinConnection?, entries: [JellyfinShelfEntry]? = nil) -> [JellyfinCatalogueModel.Group] {
         guard let connection else { return [] }
-        return Dictionary(grouping: entries ?? jellyfinShelf(connection), by: \.libraryID).flatMap { libraryID, entries in
-            let folders = Dictionary(entries.compactMap { entry -> (String, String)? in
+        // Explicit types keep this cheap to type-check on older Swift toolchains (LEAF-45).
+        let byLibrary: [String: [JellyfinShelfEntry]] = Dictionary(grouping: entries ?? jellyfinShelf(connection), by: \.libraryID)
+        let groups: [JellyfinCatalogueModel.Group] = byLibrary.flatMap {
+            (libraryID: String, entries: [JellyfinShelfEntry]) -> [JellyfinCatalogueModel.Group] in
+            let pairs: [(String, String)] = entries.compactMap { (entry: JellyfinShelfEntry) -> (String, String)? in
                 guard let id = entry.book.parentId, id != libraryID, let name = entry.folderName else { return nil }
                 return (id, name)
-            }, uniquingKeysWith: { first, _ in first })
-            return JellyfinCatalogueModel.groupBooks(entries.map(\.book), connection: connection,
+            }
+            let folders: [String: String] = Dictionary(pairs, uniquingKeysWith: { (first: String, _: String) -> String in first })
+            let books: [JellyfinBook] = entries.map(\.book)
+            return JellyfinCatalogueModel.groupBooks(books, connection: connection,
                 libraryID: libraryID, folders: folders)
-        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+        return groups.sorted { (lhs: JellyfinCatalogueModel.Group, rhs: JellyfinCatalogueModel.Group) -> Bool in
+            lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
     }
 
     init(defaults: UserDefaults = .standard) {
