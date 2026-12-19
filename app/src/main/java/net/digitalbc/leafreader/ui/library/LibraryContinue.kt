@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import java.util.Locale
 import androidx.compose.ui.unit.dp
@@ -45,7 +46,7 @@ internal fun LibraryContinue(
     Box(Modifier.fillMaxWidth()) {
         val wide = LocalConfiguration.current.screenWidthDp >= 600
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (wide) Text(stringResource(R.string.library_continue_reading).uppercase(Locale.getDefault()), fontFamily = Anton,
+            if (wide) Text(stringResource(R.string.library_continue_reading), fontFamily = LeafDisplay,
                 color = MaterialTheme.colorScheme.tertiary, fontSize = 20.sp)
             val singleWide = wide && candidates.size == 1
             val cards: @Composable RowScope.() -> Unit = {
@@ -97,16 +98,16 @@ private fun ContinueCard(candidate: ContinueReading, busy: Boolean, progress: Fl
                     horizontalArrangement = Arrangement.Center) {
                     Icon(Icons.AutoMirrored.Filled.MenuBook, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.library_continue), fontFamily = Archivo)
+                    Text(stringResource(R.string.library_continue), fontFamily = LeafText)
                 }
             }
         }
         val text: @Composable ColumnScope.() -> Unit = {
-            if (!wide) Text(stringResource(R.string.library_continue_reading).uppercase(Locale.getDefault()), fontFamily = Anton,
+            if (!wide) Text(stringResource(R.string.library_continue_reading).uppercase(Locale.getDefault()), fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                 color = MaterialTheme.colorScheme.tertiary, fontSize = 14.sp)
-            Text(candidate.title, fontFamily = Anton, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface,
+            Text(candidate.title, fontFamily = LeafDisplay, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface,
                 maxLines = if (largeType) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
-            Text(pageLabel, fontFamily = Archivo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(pageLabel, fontFamily = LeafText, color = MaterialTheme.colorScheme.onSurfaceVariant)
             candidate.fraction?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().height(4.dp), color = MaterialTheme.colorScheme.tertiary, trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)) }
             action()
         }
@@ -114,9 +115,9 @@ private fun ContinueCard(candidate: ContinueReading, busy: Boolean, progress: Fl
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             image()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(candidate.title, fontFamily = Anton, fontSize = 20.sp,
+                Text(candidate.title, fontFamily = LeafDisplay, fontSize = 20.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(pageLabel, fontFamily = Archivo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(pageLabel, fontFamily = LeafText, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 candidate.fraction?.let { LinearProgressIndicator(progress = { it },
                     modifier = Modifier.fillMaxWidth().height(4.dp), color = MaterialTheme.colorScheme.tertiary,
                     trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)) }
@@ -136,9 +137,9 @@ internal fun LibraryEmpty(onAdd: () -> Unit, onConnect: () -> Unit, importing: B
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Image(painterResource(R.drawable.ic_leaf_logo), null, Modifier.size(80.dp))
         Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.library_empty_title), fontFamily = Anton, fontSize = 28.sp, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.library_empty_title), fontFamily = LeafDisplay, fontSize = 28.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.library_empty_body), fontFamily = Archivo,
+        Text(stringResource(R.string.library_empty_body), fontFamily = LeafText,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 440.dp))
         Spacer(Modifier.height(24.dp))
         Button(onAdd, enabled = !importing, modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(min = 52.dp),

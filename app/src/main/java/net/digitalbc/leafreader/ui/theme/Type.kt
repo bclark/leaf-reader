@@ -8,44 +8,60 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import net.digitalbc.leafreader.R
 
-/** Anton — the display face: wordmark, comic titles, badges, page numbers. */
-val Anton = FontFamily(Font(R.font.anton_regular, FontWeight.Normal))
+/**
+ * Leaf uses one family, Schibsted Grotesk (variable, wght 400–900), everywhere.
+ *
+ * [LeafDisplay] is for the wordmark and screen, dialog and comic titles at 15sp and up, in
+ * sentence case. Normal/Medium resolve to the 800 display weight so a bare
+ * `fontFamily = LeafDisplay` (or the Material headline styles) reads as a title.
+ */
+val LeafDisplay = FontFamily(
+    leafFont(FontWeight.Normal, 800),
+    leafFont(FontWeight.Medium, 800),
+    leafFont(FontWeight.SemiBold, 800),
+    leafFont(FontWeight.Bold, 800),
+    leafFont(FontWeight.ExtraBold, 800),
+    leafFont(FontWeight.Black, 900),
+)
 
-/** Archivo (variable) — UI labels, tags, body/metadata. Weights via font variation. */
-val Archivo = FontFamily(
-    archivoFont(FontWeight.Normal, 400),
-    archivoFont(FontWeight.Medium, 500),
-    archivoFont(FontWeight.SemiBold, 600),
-    archivoFont(FontWeight.Bold, 700),
-    archivoFont(FontWeight.ExtraBold, 800),
-    archivoFont(FontWeight.Black, 900),
+/**
+ * [LeafText] is the same family at its true weights: body, metadata, buttons, and small
+ * labels, chips and badges (Bold caps).
+ */
+val LeafText = FontFamily(
+    leafFont(FontWeight.Normal, 400),
+    leafFont(FontWeight.Medium, 500),
+    leafFont(FontWeight.SemiBold, 600),
+    leafFont(FontWeight.Bold, 700),
+    leafFont(FontWeight.ExtraBold, 800),
+    leafFont(FontWeight.Black, 900),
 )
 
 @OptIn(ExperimentalTextApi::class)
-private fun archivoFont(weight: FontWeight, axis: Int): Font =
+private fun leafFont(weight: FontWeight, axis: Int): Font =
     Font(
-        R.font.archivo_variable,
+        R.font.schibsted_grotesk_variable,
         weight = weight,
         variationSettings = FontVariation.Settings(FontVariation.weight(axis)),
     )
 
-/** Base typography: Archivo everywhere by default; Anton is applied explicitly where it belongs. */
+/** Base typography: LeafText everywhere by default; LeafDisplay for display and headline styles. */
 val LeafTypography = Typography().run {
     copy(
-        displayLarge = displayLarge.copy(fontFamily = Anton),
-        displayMedium = displayMedium.copy(fontFamily = Anton),
-        displaySmall = displaySmall.copy(fontFamily = Anton),
-        headlineLarge = headlineLarge.copy(fontFamily = Anton),
-        headlineMedium = headlineMedium.copy(fontFamily = Anton),
-        headlineSmall = headlineSmall.copy(fontFamily = Anton),
-        titleLarge = titleLarge.copy(fontFamily = Archivo, fontWeight = FontWeight.ExtraBold),
-        titleMedium = titleMedium.copy(fontFamily = Archivo, fontWeight = FontWeight.Bold),
-        titleSmall = titleSmall.copy(fontFamily = Archivo, fontWeight = FontWeight.Bold),
-        bodyLarge = bodyLarge.copy(fontFamily = Archivo),
-        bodyMedium = bodyMedium.copy(fontFamily = Archivo),
-        bodySmall = bodySmall.copy(fontFamily = Archivo),
-        labelLarge = labelLarge.copy(fontFamily = Archivo, fontWeight = FontWeight.Bold),
-        labelMedium = labelMedium.copy(fontFamily = Archivo, fontWeight = FontWeight.Bold),
-        labelSmall = labelSmall.copy(fontFamily = Archivo, fontWeight = FontWeight.SemiBold),
+        displayLarge = displayLarge.copy(fontFamily = LeafDisplay),
+        displayMedium = displayMedium.copy(fontFamily = LeafDisplay),
+        displaySmall = displaySmall.copy(fontFamily = LeafDisplay),
+        headlineLarge = headlineLarge.copy(fontFamily = LeafDisplay),
+        headlineMedium = headlineMedium.copy(fontFamily = LeafDisplay),
+        headlineSmall = headlineSmall.copy(fontFamily = LeafDisplay),
+        titleLarge = titleLarge.copy(fontFamily = LeafText, fontWeight = FontWeight.ExtraBold),
+        titleMedium = titleMedium.copy(fontFamily = LeafText, fontWeight = FontWeight.Bold),
+        titleSmall = titleSmall.copy(fontFamily = LeafText, fontWeight = FontWeight.Bold),
+        bodyLarge = bodyLarge.copy(fontFamily = LeafText),
+        bodyMedium = bodyMedium.copy(fontFamily = LeafText),
+        bodySmall = bodySmall.copy(fontFamily = LeafText),
+        labelLarge = labelLarge.copy(fontFamily = LeafText, fontWeight = FontWeight.Bold),
+        labelMedium = labelMedium.copy(fontFamily = LeafText, fontWeight = FontWeight.Bold),
+        labelSmall = labelSmall.copy(fontFamily = LeafText, fontWeight = FontWeight.SemiBold),
     )
 }
