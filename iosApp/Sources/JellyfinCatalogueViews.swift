@@ -403,6 +403,10 @@ private struct JellyfinSavedSeriesView: View {
         books.filter { !unreadOnly || state($0) != .completed && state($0) != .unknown }
     }
     private var target: JellyfinBook? { books.first { state($0) != .completed && $0.supported } ?? books.first { $0.supported } }
+    // Counts are computed outside `body` so the view builder stays cheap to type-check (LEAF-45).
+    private var completedCount: Int { books.filter { (book: JellyfinBook) -> Bool in state(book) == LibraryReadingState.completed }.count }
+    private var offlineCount: Int { books.filter { (book: JellyfinBook) -> Bool in browser.downloaded[book.id] != nil }.count }
+    private var unknownCount: Int { books.filter { (book: JellyfinBook) -> Bool in state(book) == LibraryReadingState.unknown }.count }
     private var columns: Int {
         if typeSize.isAccessibilitySize { return 1 }
         return max(2, min(settings.libraryColumns, width >= 600 ? 6 : (width >= 380 ? 4 : 3)))
@@ -435,6 +439,27 @@ private struct JellyfinSavedSeriesView: View {
         return String(localized: "View next issue: \(book.name)")
     }
 
+    /// Summary, continue action and filter above the issue grid; split out of `body` so the
+    /// view builder stays within Swift's type-check budget (LEAF-45).
+    @ViewBuilder private var seriesHeader: some View {
+        if !books.isEmpty {
+            Text("\(books.count) saved · \(completedCount) read · \(offlineCount) offline")
+                .leafControlFont(14, weight: 600).foregroundStyle(Leaf.secondaryText)
+                .accessibilityIdentifier("series.summary")
+            let unknown: Int = unknownCount
+            if unknown > 0 { Text("\(unknown) with unknown reading status").leafControlFont(12).foregroundStyle(Leaf.secondaryText) }
+            if let target {
+                Button { openTarget(target) } label: {
+                    Label(actionTitle(target), systemImage: "book")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(JellyfinDetailReadStyle())
+                .accessibilityIdentifier("series.continue")
+            }
+            Toggle("Unread only", isOn: $unreadOnly)
+        }
+    }
+
     var body: some View {
         GeometryReader { geo in
             ScrollView {
@@ -444,22 +469,7 @@ private struct JellyfinSavedSeriesView: View {
                     ProgressView().frame(maxWidth: .infinity).padding(24)
                 } else {
                     VStack(alignment: .leading, spacing: 16) {
-                        if !books.isEmpty {
-                            Text("\(books.count) saved · \(books.filter { state($0) == .completed }.count) read · \(books.filter { browser.downloaded[$0.id] != nil }.count) offline")
-                                .leafControlFont(14, weight: 600).foregroundStyle(Leaf.secondaryText)
-                                .accessibilityIdentifier("series.summary")
-                            let unknown = books.filter { state($0) == .unknown }.count
-                            if unknown > 0 { Text("\(unknown) with unknown reading status").leafControlFont(12).foregroundStyle(Leaf.secondaryText) }
-                            if let target {
-                                Button { openTarget(target) } label: {
-                                    Label(actionTitle(target), systemImage: "book")
-                                        .frame(maxWidth: .infinity, minHeight: 44)
-                                }
-                                .buttonStyle(JellyfinDetailReadStyle())
-                                .accessibilityIdentifier("series.continue")
-                            }
-                            Toggle("Unread only", isOn: $unreadOnly)
-                        }
+                        seriesHeader
                         if visibleBooks.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {
                                 Text(books.isEmpty ? "No issues are saved in this series. Return to your library to add it again." : "No unread issues in this series. Clear the filter to see all saved issues.")
