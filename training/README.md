@@ -58,7 +58,8 @@ python -m pytest tests
 ```powershell
 cd training
 python -m venv .venv; .venv\Scripts\Activate.ps1
-pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu130 "torch==2.14.1+cu130"
+pip install "torch==2.14.1+cu130" --index-url https://download.pytorch.org/whl/cu130
+pip install -r requirements.txt
 python -m pytest tests
 ```
 
@@ -66,8 +67,9 @@ Export does not install on Windows: `litert-torch` depends on `litert-converter`
 for Linux and Apple Silicon macOS only. Train on Windows, then run step 4 on Linux, WSL or a Mac
 from the saved `best/` folder.
 
-`leaf_training` sets `USE_HUB_KERNELS=NO` so that `transformers` does not fetch compiled kernels
-from Hugging Face at run time. Besides being outside the dependency list below, that lookup is
+`leaf_training` forces `USE_HUB_KERNELS=NO` on import, overriding any inherited value (including
+`YES` or an empty string), so that `transformers` never fetches compiled kernels from Hugging Face
+at run time. Besides being outside the dependency list below, that lookup is
 rate limited and stalled training for minutes per epoch.
 
 ## Dependencies and their licenses
