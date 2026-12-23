@@ -309,7 +309,7 @@ fun ReaderScreen(
 
         if ((state.preparingSpread || state.loading && state.page != null) && state.error == null) {
             Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), color = MaterialTheme.colorScheme.surface) {
-                Text(if (state.preparingSpread) "Preparing two-page layout…" else "Opening page…", modifier = Modifier.padding(12.dp))
+                Text(if (state.preparingSpread) "Preparing two-page layoutâ€¦" else "Opening pageâ€¦", modifier = Modifier.padding(12.dp))
             }
         }
 
@@ -530,7 +530,7 @@ private fun PageScrubber(
     }
 }
 
-private enum class CurlDirection {
+internal enum class CurlDirection {
     FORWARD,
     BACKWARD,
 }
@@ -540,6 +540,41 @@ private const val MESH_ROWS = 4
 private const val MESH_VERT_COUNT = (MESH_COLS + 1) * (MESH_ROWS + 1) * 2
 
 
+
+/** What the single-page curl draws: the turning sheet, the page revealed below, and the sheet's progress. */
+internal class SingleCurlPlan(
+    val top: Bitmap,
+    val bottom: Bitmap?,
+    val topDraw: PageDraw,
+    val bottomDraw: PageDraw?,
+    val progress: Float,
+)
+
+/**
+ * Chooses the sheet and revealed page for a drag in [direction]. A backward turn lifts the previous
+ * page back over the current one (progress reversed). It returns null when that previous page is not
+ * loaded, in which case the caller draws only the current page.
+ */
+internal fun planSingleCurl(
+    direction: CurlDirection,
+    current: Bitmap,
+    currentDraw: PageDraw,
+    next: Bitmap?,
+    prev: Bitmap?,
+    curlProgress: Float,
+    containerW: Float,
+    containerH: Float,
+    fitMode: PageFitMode,
+): SingleCurlPlan? {
+    fun fit(bitmap: Bitmap) = computePageDraw(Panel.FULL_PAGE, bitmap.width, bitmap.height,
+        containerW, containerH, fitMode = fitMode)
+    return when (direction) {
+        CurlDirection.FORWARD -> SingleCurlPlan(current, next, currentDraw, next?.let(::fit), curlProgress)
+        CurlDirection.BACKWARD -> prev?.let {
+            SingleCurlPlan(it, current, fit(it), currentDraw, 1f - curlProgress)
+        }
+    }
+}
 
 /** Single-page cylindrical bend: unmodified artwork on both faces, with a soft cast shadow. */
 internal fun DrawScope.drawCurlTurn(
@@ -561,8 +596,17 @@ internal fun DrawScope.drawCurlTurn(
     val top = draw.top
     if (w <= 0f || h <= 0f) return
 
-    val apex = left + computeSinglePageCurlX(
-        if (isPeelingFromRight) 1f else 0f, w, t, isPeelingFromRight, back = false,
+    // One physical sheet carries the page and its blank margins. When the page below is fitted
+    // differently, the sheet is the whole viewport, so the reveal edge is exactly the sheet's apex
+    // and the margins roll away with the art instead of leaving an unpainted gap or strip.
+    val sheetIsViewport = bottomBitmap != null && !bottomBitmap.isRecycled &&
+        bottomDraw != null && bottomDraw != draw
+    val sheetLeft = if (sheetIsViewport) 0f else left
+    val sheetWidth = if (sheetIsViewport) size.width else w
+    val artStartU = if (sheetIsViewport) (left - sheetLeft) / sheetWidth else 0f
+    val artSpanU = if (sheetIsViewport) w / sheetWidth else 1f
+    val apex = sheetLeft + computeSinglePageCurlX(
+        if (isPeelingFromRight) 1f else 0f, sheetWidth, t, isPeelingFromRight, back = false,
     )
 
     if (bottomBitmap != null && !bottomBitmap.isRecycled && bottomDraw != null) {
@@ -578,11 +622,7 @@ internal fun DrawScope.drawCurlTurn(
         if (bottomDraw == draw) {
             drawUnderPage()
         } else {
-            // Continue the fold through the margins so a differently sized page does not flash.
-            val leading = left.coerceAtLeast(0f)
-            val trailing = (size.width - left - w).coerceAtLeast(0f)
-            val edge = (if (isPeelingFromRight) apex + trailing * (1f - t) - leading * t
-                else apex - leading * (1f - t) + trailing * t).coerceIn(0f, size.width)
+            val edge = apex.coerceIn(0f, size.width)
             if (isPeelingFromRight) {
                 if (edge < size.width) clipRect(left = edge) { drawUnderPage() }
             } else if (edge > 0f) {
@@ -591,10 +631,12 @@ internal fun DrawScope.drawCurlTurn(
         }
     }
 
-    val shadowWidth = (w * 0.06f).coerceAtLeast(4f)
+    val shadowWidth = (sheetWidth * 0.06f).coerceAtLeast(4f)
     val shadowAlpha = (0.20f * kotlin.math.sin(t * kotlin.math.PI.toFloat())).coerceAtLeast(0f)
-    val shadowStart = if (isPeelingFromRight) apex else (apex - shadowWidth).coerceAtLeast(left)
-    val shadowEnd = if (isPeelingFromRight) (apex + shadowWidth).coerceAtMost(left + w) else apex
+    val shadowStart = if (isPeelingFromRight) apex else (apex - shadowWidth).coerceAtLeast(sheetLeft)
+    val shadowEnd = if (isPeelingFromRight) (apex + shadowWidth).coerceAtMost(sheetLeft + sheetWidth) else apex
+    val shadowTop = if (sheetIsViewport) 0f else top
+    val shadowHeight = if (sheetIsViewport) size.height else h
     if (shadowAlpha > 0.02f && shadowEnd > shadowStart) {
         val dark = Color.Black.copy(alpha = shadowAlpha)
         val mid = Color.Black.copy(alpha = shadowAlpha * 0.45f)
@@ -606,8 +648,8 @@ internal fun DrawScope.drawCurlTurn(
                 0f to Color.Transparent, 0.6f to mid, 1f to dark,
                 startX = shadowStart, endX = shadowEnd,
             ),
-            topLeft = Offset(shadowStart, top),
-            size = Size(shadowEnd - shadowStart, h),
+            topLeft = Offset(shadowStart, shadowTop),
+            size = Size(shadowEnd - shadowStart, shadowHeight),
         )
     }
 
@@ -616,8 +658,8 @@ internal fun DrawScope.drawCurlTurn(
         var i = 0
         for (row in 0..MESH_ROWS) {
             for (col in 0..MESH_COLS) {
-                vertices[i++] = left + computeSinglePageCurlX(
-                    col.toFloat() / MESH_COLS, w, t, isPeelingFromRight, back,
+                vertices[i++] = sheetLeft + computeSinglePageCurlX(
+                    artStartU + col.toFloat() / MESH_COLS * artSpanU, sheetWidth, t, isPeelingFromRight, back,
                 )
                 vertices[i++] = top + row.toFloat() / MESH_ROWS * h
             }
@@ -1156,54 +1198,33 @@ private fun PageViewer(
                 )
 
                 if (curlDirection != null && curlProgress > 0.001f && userScale <= 1.05f) {
-                    val dir = curlDirection
-                    val forwardUnderneath = nextBitmap
-                    val backwardUnderneath = prevBitmap
-
-                    when (dir) {
-                        CurlDirection.FORWARD -> {
-                            drawCurlTurn(
-                                topBitmap = bitmap,
-                                bottomBitmap = forwardUnderneath,
-                                draw = draw,
-                                bottomDraw = forwardUnderneath?.let {
-                                    computePageDraw(Panel.FULL_PAGE, it.width, it.height,
-                                        size.width, size.height, fitMode = fitMode)
-                                },
-                                progress = curlProgress,
-                                isPeelingFromRight = !rtl,
-                                vertsFront = vertsFront,
-                                vertsBack = vertsBack,
-                                meshPaint = meshPaint,
+                    val plan = planSingleCurl(
+                        curlDirection, bitmap, draw, nextBitmap, prevBitmap, curlProgress,
+                        size.width, size.height, fitMode,
+                    )
+                    if (plan != null) {
+                        drawCurlTurn(
+                            topBitmap = plan.top,
+                            bottomBitmap = plan.bottom,
+                            draw = plan.topDraw,
+                            bottomDraw = plan.bottomDraw,
+                            progress = plan.progress,
+                            isPeelingFromRight = !rtl,
+                            vertsFront = vertsFront,
+                            vertsBack = vertsBack,
+                            meshPaint = meshPaint,
+                        )
+                    } else {
+                        // Previous page not loaded yet: show the current page rather than a blank frame.
+                        drawIntoCanvas { canvas ->
+                            val src = Rect(0, 0, bitmap.width, bitmap.height)
+                            val dst = Rect(
+                                draw.left.roundToInt(),
+                                draw.top.roundToInt(),
+                                (draw.left + draw.scaledWidth).roundToInt(),
+                                (draw.top + draw.scaledHeight).roundToInt(),
                             )
-                        }
-                        CurlDirection.BACKWARD -> {
-                            val unrollingPage = backwardUnderneath
-                            if (unrollingPage != null) {
-                                drawCurlTurn(
-                                    topBitmap = unrollingPage,
-                                    bottomBitmap = bitmap,
-                                    draw = computePageDraw(Panel.FULL_PAGE, unrollingPage.width, unrollingPage.height,
-                                        size.width, size.height, fitMode = fitMode),
-                                    bottomDraw = draw,
-                                    progress = 1f - curlProgress,
-                                    isPeelingFromRight = !rtl,
-                                    vertsFront = vertsFront,
-                                    vertsBack = vertsBack,
-                                    meshPaint = meshPaint,
-                                )
-                            } else {
-                                drawIntoCanvas { canvas ->
-                                    val src = Rect(0, 0, bitmap.width, bitmap.height)
-                                    val dst = Rect(
-                                        draw.left.roundToInt(),
-                                        draw.top.roundToInt(),
-                                        (draw.left + draw.scaledWidth).roundToInt(),
-                                        (draw.top + draw.scaledHeight).roundToInt(),
-                                    )
-                                    canvas.nativeCanvas.drawBitmap(bitmap, src, dst, meshPaint)
-                                }
-                            }
+                            canvas.nativeCanvas.drawBitmap(bitmap, src, dst, meshPaint)
                         }
                     }
                 } else {
@@ -1230,7 +1251,7 @@ private fun LoadingView(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         CircularProgressIndicator()
-        Text("Opening comic…", modifier = Modifier.padding(16.dp))
+        Text("Opening comicâ€¦", modifier = Modifier.padding(16.dp))
         androidx.compose.material3.TextButton(onClick = onBack) { Text("Go back") }
     }
 }
@@ -1274,9 +1295,9 @@ private fun pageStatus(state: ReaderUiState): String {
     if (net.digitalbc.leafreader.ComicReaderApp.EXPERIMENT_DISABLE_PANEL_READING) return page
     val panel = state.panelLabel
     val panelText = when {
-        state.detecting -> " · detecting…"
-        panel != null -> " · panel $panel/${state.panels.size}"
-        else -> " · full page"
+        state.detecting -> " Â· detectingâ€¦"
+        panel != null -> " Â· panel $panel/${state.panels.size}"
+        else -> " Â· full page"
     }
     return page + panelText
 }
