@@ -520,8 +520,14 @@ class LibraryRepository(
             // unchanged ticks/Played already decided UPLOAD, as before this guard existed.
             val serverActivityChanged = remote.lastPlayedDate != baseline?.lastPlayedDate &&
                 progressBaselineRecordsActivity(auth, config.baseUrl, link.itemId)
-            val guardedAction = if (choice == null && action == JellyfinSyncAction.UPLOAD && serverActivityChanged)
-                JellyfinSyncAction.CONFLICT else action
+            // LEAF-39 (Bryan, Dec 23): finishing an issue that never synced takes the device state; with no
+            // baseline there is no earlier sync to protect, so completion is sent instead of asking.
+            val neverSyncedFinish = choice == null && baseline == null && pending?.markPlayed == true
+            val guardedAction = when {
+                choice == null && action == JellyfinSyncAction.UPLOAD && serverActivityChanged -> JellyfinSyncAction.CONFLICT
+                neverSyncedFinish && action == JellyfinSyncAction.CONFLICT -> JellyfinSyncAction.UPLOAD
+                else -> action
+            }
             when (guardedAction) {
                 JellyfinSyncAction.CONFLICT -> publishProgressConflict(conflict, reviewConflict)
                 JellyfinSyncAction.UNAVAILABLE -> Unit

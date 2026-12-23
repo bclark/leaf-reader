@@ -2312,10 +2312,39 @@ class LibraryRepositoryJellyfinTest {
         assertAsksAndKeepsCompletion(f)
     }
 
-    @Test fun aMissingBaselineStillAsksOnFinish() = runBlocking {
+    // LEAF-39: an issue that never synced has no earlier sync to protect, so finishing takes the device state.
+    @Test fun finishingAnIssueThatNeverSyncedSendsTheDeviceStateWithoutAsking() = runBlocking {
         val f = finishAt7Of10("no-baseline", baseline = {})
         repository.flushJellyfinOutbox()
-        assertAsksAndKeepsCompletion(f)
+        assertCompletedAndSent(f)
+        repository.flushJellyfinOutbox()
+        assertEquals("A retry must not send completion again", 1, f.server.writes.size)
+    }
+
+    @Test fun finishingAnIssueThatNeverSyncedWinsEvenWhenTheServerIsElsewhere() = runBlocking {
+        val f = finishAt7Of10("no-baseline-moved", baseline = {}, remoteAfterBaseline = 30_000L to false)
+        repository.flushJellyfinOutbox()
+        assertCompletedAndSent(f)
+    }
+
+    @Test fun aNeverSyncedIssueWithALostConfirmationIsAcknowledgedWithoutASecondWrite() = runBlocking {
+        val f = finishAt7Of10("no-baseline-lost-ack", baseline = {})
+        f.server.dropNextConfirmation = true
+        repository.flushJellyfinOutbox()
+        assertNotNull(outboxDao.getPendingForComic(f.comic))
+        repository.flushJellyfinOutbox()
+        assertCompletedAndSent(f)
+    }
+
+    @Test fun anUnfinishedPageTurnWithoutASyncRecordStillAsks() = runBlocking {
+        val f = finishAt7Of10("no-baseline-midread", baseline = {})
+        // Replace the finish with a mid-read page; only finishing takes the device state.
+        outboxDao.getPendingForComic(f.comic)?.let { outboxDao.deleteIfRevisionMatches(it.id, it.revision) }
+        comicDao.updateCompletion(f.comic, false)
+        saveOffline(f.comic, 5)
+        repository.flushJellyfinOutbox()
+        assertTrue(repository.progressConflicts.value.any { it.comicId == f.comic })
+        assertEquals(0, f.server.writes.size)
     }
 
     @Test fun aDatedBaselineStillAsksWhenOnlyServerActivityChanged() = runBlocking {
