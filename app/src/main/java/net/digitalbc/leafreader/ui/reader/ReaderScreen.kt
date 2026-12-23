@@ -309,7 +309,7 @@ fun ReaderScreen(
 
         if ((state.preparingSpread || state.loading && state.page != null) && state.error == null) {
             Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), color = MaterialTheme.colorScheme.surface) {
-                Text(if (state.preparingSpread) "Preparing two-page layoutâ€¦" else "Opening pageâ€¦", modifier = Modifier.padding(12.dp))
+                Text(if (state.preparingSpread) "Preparing two-page layout…" else "Opening page…", modifier = Modifier.padding(12.dp))
             }
         }
 
@@ -1251,7 +1251,7 @@ private fun LoadingView(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         CircularProgressIndicator()
-        Text("Opening comicâ€¦", modifier = Modifier.padding(16.dp))
+        Text("Opening comic…", modifier = Modifier.padding(16.dp))
         androidx.compose.material3.TextButton(onClick = onBack) { Text("Go back") }
     }
 }
@@ -1295,9 +1295,9 @@ private fun pageStatus(state: ReaderUiState): String {
     if (net.digitalbc.leafreader.ComicReaderApp.EXPERIMENT_DISABLE_PANEL_READING) return page
     val panel = state.panelLabel
     val panelText = when {
-        state.detecting -> " Â· detectingâ€¦"
-        panel != null -> " Â· panel $panel/${state.panels.size}"
-        else -> " Â· full page"
+        state.detecting -> " · detecting…"
+        panel != null -> " · panel $panel/${state.panels.size}"
+        else -> " · full page"
     }
     return page + panelText
 }
