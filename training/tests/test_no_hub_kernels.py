@@ -28,4 +28,3 @@ def test_importing_the_package_forces_hub_kernels_off(inherited):
 def test_init_file_has_no_byte_order_mark():
     with open(os.path.join(TRAINING, "leaf_training", "__init__.py"), "rb") as f:
         assert not f.read(3) == b"\xef\xbb\xbf"
-
