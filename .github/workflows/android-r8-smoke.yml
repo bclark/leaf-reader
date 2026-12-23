@@ -23,7 +23,25 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.1.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.1.0 emulator'
+      # Hosted Linux runners expose /dev/kvm but not to the runner user by default.
+      # Upstream-documented setup: https://github.com/ReactiveCircus/android-emulator-runner#running-hardware-accelerated-emulators-on-linux-runners
+      # Fails here, before the build, if acceleration is missing rather than letting the emulator fall back.
+      - name: Enable and verify KVM
+        run: |
+          echo "Runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          id
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm is missing on this runner; hardware acceleration is unavailable."
+            exit 1
+          fi
+          echo "Before: $(ls -l /dev/kvm)"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          echo "After: $(ls -l /dev/kvm)"
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee accel-check.txt
+          grep -q 'is installed and usable' accel-check.txt || { echo "::error::emulator -accel-check reports KVM is not usable."; exit 1; }
       - uses: gradle/actions/setup-gradle@v4
       - name: JVM regressions and minified artifacts
         env:
@@ -46,9 +64,12 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: false
+          # Never fall back to -accel off: the emulator refuses software CPU emulation anyway.
+          disable-linux-hw-accel: false
+          # The action runs each script line in its own shell, so VARIANT must be set on the same line.
+          # On failure only, print the crash buffer, foreground activity and screen so the cause is in the job log.
           script: |
-            case "$FLAVOR" in full) VARIANT=Full ;; fdroid) VARIANT=Fdroid ;; *) exit 1 ;; esac
-            ./gradlew ":r8smoke:connected${VARIANT}PerformanceAndroidTest" --stacktrace
+            case "$FLAVOR" in full) VARIANT=Full ;; fdroid) VARIANT=Fdroid ;; *) exit 1 ;; esac; ./gradlew ":r8smoke:connected${VARIANT}PerformanceAndroidTest" --stacktrace || { echo "::group::Emulator diagnostics"; "$ANDROID_HOME/platform-tools/adb" logcat -d -b crash; "$ANDROID_HOME/platform-tools/adb" shell dumpsys activity activities | grep -E 'ResumedActivity' ; "$ANDROID_HOME/platform-tools/adb" shell uiautomator dump /sdcard/leaf-ui.xml >/dev/null && "$ANDROID_HOME/platform-tools/adb" shell cat /sdcard/leaf-ui.xml | tr '>' '\n' | grep -oE '(text|content-desc|package)="[^"]+"' | sort -u | head -80; "$ANDROID_HOME/platform-tools/adb" logcat -d -s AndroidRuntime:E ActivityTaskManager:I ActivityManager:I | grep -iE 'leafreader|FATAL|ANR' | tail -60; echo "::endgroup::"; exit 1; }
       - name: Preserve minified evidence
         if: always()
         uses: actions/upload-artifact@v4
