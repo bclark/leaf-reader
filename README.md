@@ -57,20 +57,19 @@ Comic artwork: [**Pepper&Carrot**](https://www.peppercarrot.com) by **David Revo
 
 ## What makes Leaf special
 
-Leaf lets you read comics your way: choose between **guided panel-by-panel reading** powered by on-device ML, or traditional **full-page flip transitions**.
+Leaf reads comics as whole pages, with zoom, pan, and page turns. **Guided View** (experimental panel-by-panel reading powered by on-device ML) is not a selectable mode in the current apps.
 
 ### Key Features
 
-- **Dual Reading Modes (Quick Settings Switch):**
-  - **Panel by Panel:** Steps smoothly from panel to panel in reading order with camera zoom transitions — making reading comfortable on phones without tedious manual pinch-zooming.
-  - **Page Flip:** Smooth horizontal full-page slide transition for traditional graphic novel reading and wide splash pages.
+- **Full-Page Reading:** Regular whole-page navigation with zoom and pan, including wide splash pages and two-page layouts.
+- **Guided View (experimental):** Panel-by-panel camera reading remains experimental and is not offered as a selectable mode while the current whole-page contract is in effect.
 - **On-Device ML Panel Detection:** Powered by an on-device YOLO TFLite model trained on Manga109-s; discovers panels and speech bubbles completely offline with zero latency or cloud dependencies.
 - **Manga (RTL) & Western (LTR) Direction:** First-class support for Right-to-Left Japanese manga and Left-to-Right Western comics, with automatic detection, per-book memory, and specialized manga planning algorithms.
 - **Smart Merge & Split Planner:** Merges tiny adjacent panels for readability and splits wide multi-character spreads with speech-bubble-aware cuts.
 - **Interactive 3D Page Curl:** Realistic gesture-driven page curl transition with authentic cylinder deformation, specular highlights, back-page rendering, and shadow depth.
 - **Comprehensive Format Support:**
   - **CBZ** (ZIP archives)
-  - **CBR** (RAR4 and RAR5 via 7-Zip-JBinding)
+  - **CBR** (RAR4 and RAR5): Android Full reads CBR via 7-Zip-JBinding. The F-Droid build omits CBR/RAR and asks you to convert to CBZ. iOS Files import converts a local CBR/RAR to CBZ. iOS Jellyfin import currently supports CBZ, ZIP, and PDF; CBR/RAR from Jellyfin is not imported.
   - **PDF** (Native vector and raster page rendering)
 - **SMB Network Drive Streaming:** Connect to local Samba / SMB network shares over your home Wi-Fi, browse remote directories, and stream or download comics directly.
 - **Multi-Select & Batch Import:** Import single comics, multi-select specific titles, or "Select All" to bulk-import whole folders from device storage or remote SMB shares.
@@ -78,7 +77,7 @@ Leaf lets you read comics your way: choose between **guided panel-by-panel readi
 - **Instant Library Search:** Real-time title search and filtering across your entire comic library.
 - **Reading Progress Sync:** Automatically saves and resumes your exact page **and** panel position per comic.
 - **AMOLED True-Black Theme:** High-contrast true-black mode for OLED screens and battery savings.
-- **Privacy & 100% Offline Core:** Reading has no external cloud dependencies. Leaf has zero analytics, zero telemetry, and zero ads. The Android `INTERNET` permission is used strictly for connecting to your local LAN Samba (SMB) shares. iOS also offers optional one-time tips processed by Apple; all features remain free and local reading does not require connectivity.
+- **Privacy & 100% Offline Core:** Reading has no external cloud dependencies. Leaf has zero analytics, zero telemetry, and zero ads. Network use is optional and user-initiated: connecting to SMB shares or a Jellyfin server you configure. The Android `INTERNET` permission is used for those connections. iOS also offers optional one-time tips processed by Apple; all features remain free and local reading does not require connectivity.
 
 ---
 
