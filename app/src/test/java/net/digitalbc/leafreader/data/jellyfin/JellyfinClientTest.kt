@@ -47,6 +47,10 @@ class JellyfinClientTest {
 
     private fun baseUrl(): String = server.url("/").toString().trimEnd('/')
 
+    // MockWebServer advertises the Windows host name, which is not a LAN host.
+    private fun loopbackBaseUrl(): String =
+        server.url("/").newBuilder().host("127.0.0.1").build().toString().trimEnd('/')
+
     @Test
     fun creatorQueryRetainsStructuredPeopleAndScopedPagination() = runBlocking {
         val person = JellyfinPerson("A. Example", "Writer", id = "abc")
@@ -260,13 +264,101 @@ class JellyfinClientTest {
     fun authenticate401ThrowsAuthenticationError() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(401).setBody("Invalid user or pw"))
 
-        val config = JellyfinServerConfig(baseUrl = baseUrl(), allowInsecureHttp = true)
+        val config = JellyfinServerConfig(baseUrl = loopbackBaseUrl(), allowInsecureHttp = true)
         try {
             client.authenticate(config, "Bryan", "wrong")
             fail("Expected JellyfinException")
         } catch (e: JellyfinException) {
             assertEquals(JellyfinFailureKind.AUTHENTICATION, e.kind)
+            assertEquals("Authentication failed (HTTP 401)", e.message)
         }
+    }
+
+    @Test
+    fun authenticate403KeepsAccessDeniedAndAuthenticationFailedMessage() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(403).setBody("Forbidden"))
+
+        val config = JellyfinServerConfig(baseUrl = loopbackBaseUrl(), allowInsecureHttp = true)
+        try {
+            client.authenticate(config, "Bryan", "secret")
+            fail("Expected JellyfinException")
+        } catch (e: JellyfinException) {
+            assertEquals(JellyfinFailureKind.ACCESS_DENIED, e.kind)
+            assertEquals("Authentication failed (HTTP 403)", e.message)
+        }
+    }
+
+    @Test
+    fun authenticate503ReportsServerUnavailableWithoutBlamingCredentials() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(503).setBody("Unavailable"))
+
+        val config = JellyfinServerConfig(baseUrl = loopbackBaseUrl(), allowInsecureHttp = true)
+        try {
+            client.authenticate(config, "Bryan", "secret")
+            fail("Expected JellyfinException")
+        } catch (e: JellyfinException) {
+            assertEquals(JellyfinFailureKind.SERVER_ERROR, e.kind)
+            assertEquals("Jellyfin server unavailable (HTTP 503)", e.message)
+            assertFalse(e.message!!.contains("Authentication failed"))
+        }
+    }
+
+    @Test
+    fun authenticateTimeoutKeepsTimeoutKind() = runBlocking {
+        server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.NO_RESPONSE))
+        val timeoutClient = JellyfinClient(
+            deviceId = "test-device-id",
+            clientVersion = "0.3.7",
+            customHttpClient = okhttp3.OkHttpClient.Builder()
+                .connectTimeout(1, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(1, java.util.concurrent.TimeUnit.SECONDS)
+                .writeTimeout(1, java.util.concurrent.TimeUnit.SECONDS)
+                .build(),
+        )
+        val config = JellyfinServerConfig(baseUrl = loopbackBaseUrl(), allowInsecureHttp = true)
+        try {
+            timeoutClient.authenticate(config, "Bryan", "secret")
+            fail("Expected JellyfinException")
+        } catch (e: JellyfinException) {
+            assertEquals(JellyfinFailureKind.TIMEOUT, e.kind)
+            assertFalse(e.message?.contains("Authentication failed") == true)
+        }
+    }
+
+    @Test
+    fun authenticate401Then503Then200KeepsDistinctFailuresThenSucceeds() = runBlocking {
+        val mockJson = """
+            {
+                "AccessToken": "token-xyz-123",
+                "ServerId": "server-abc",
+                "User": { "Id": "user-456", "Name": "Bryan" },
+                "ServerInfo": { "Name": "Home NAS" }
+            }
+        """.trimIndent()
+        server.enqueue(MockResponse().setResponseCode(401).setBody("Invalid user or pw"))
+        server.enqueue(MockResponse().setResponseCode(503).setBody("Unavailable"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(mockJson))
+
+        val config = JellyfinServerConfig(baseUrl = loopbackBaseUrl(), allowInsecureHttp = true)
+        try {
+            client.authenticate(config, "Bryan", "wrong")
+            fail("Expected 401 JellyfinException")
+        } catch (e: JellyfinException) {
+            assertEquals(JellyfinFailureKind.AUTHENTICATION, e.kind)
+            assertEquals("Authentication failed (HTTP 401)", e.message)
+        }
+        try {
+            client.authenticate(config, "Bryan", "secret")
+            fail("Expected 503 JellyfinException")
+        } catch (e: JellyfinException) {
+            assertEquals(JellyfinFailureKind.SERVER_ERROR, e.kind)
+            assertEquals("Jellyfin server unavailable (HTTP 503)", e.message)
+            assertFalse(e.message!!.contains("Authentication failed"))
+        }
+        val auth = client.authenticate(config, "Bryan", "secret")
+        assertEquals("token-xyz-123", auth.accessToken)
+        assertEquals("user-456", auth.userId)
+        assertEquals(3, server.requestCount)
     }
 
     @Test

@@ -84,7 +84,13 @@ class JellyfinClient(
         executeRequest(request) { response ->
             val responseBody = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                mapHttpError(response.code, "Authentication failed")
+                // Keep 401/403 credential copy. 5xx is a server failure, not a sign-in failure.
+                val defaultMessage = if (response.code in 500..599) {
+                    "Jellyfin server unavailable"
+                } else {
+                    "Authentication failed"
+                }
+                mapHttpError(response.code, defaultMessage)
             }
             try {
                 val json = JSONObject(responseBody)
