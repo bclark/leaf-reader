@@ -292,7 +292,9 @@ fun LibraryScreen(
     val savedSeriesCounts = remember(allShelfSeries) { allShelfSeries.associate { it.key to it.entries.size } }
     var openedShelfSeries by rememberSaveable(catalogue?.positionScope) { mutableStateOf<String?>(null) }
     var openedShelfSeriesName by rememberSaveable(catalogue?.positionScope) { mutableStateOf("") }
-    val activeShelfSeries = selectedSavedSeries(allShelfSeries, openedShelfSeries.takeUnless { isSearchOpen }, openedShelfSeriesName)
+    // LEAF-23: Recently Added is local-only, so an open saved series stays hidden underneath it until it ends.
+    val activeShelfSeries = selectedSavedSeries(allShelfSeries,
+        openedShelfSeries.takeUnless { isSearchOpen || recentlyAdded }, openedShelfSeriesName)
     val visibleShelfIds = remember(visibleShelf) { visibleShelf.map { it.item.id }.toSet() }
     val shelfScope = settings?.jellyfinShelfKey
     var shelfRemoval by remember(shelfScope, onlyAdded) {
@@ -396,12 +398,16 @@ fun LibraryScreen(
         catalogueLifecycle.lifecycle.addObserver(observer)
         onDispose { catalogueLifecycle.lifecycle.removeObserver(observer) }
     }
-    BackHandler(enabled = jellyfinDetail == null && !isSearchOpen &&
-        (activeShelfSeries != null || remoteSeries != null || catalogueState?.collection != null)) {
-        when {
-            activeShelfSeries != null -> openedShelfSeries = null
-            remoteSeries != null -> remoteSeries = null
-            else -> closeRemoteCollection()
+    val libraryBack = libraryBackTarget(detailOpen = jellyfinDetail != null, searchOpen = isSearchOpen,
+        recentlyAdded = recentlyAdded, shelfSeriesOpen = activeShelfSeries != null,
+        remoteSeriesOpen = remoteSeries != null, remoteCollectionOpen = catalogueState?.collection != null)
+    BackHandler(enabled = libraryBack != null) {
+        when (libraryBack) {
+            LibraryBackTarget.RECENTLY_ADDED -> viewModel.toggleRecentlyAdded()
+            LibraryBackTarget.SHELF_SERIES -> openedShelfSeries = null
+            LibraryBackTarget.REMOTE_SERIES -> remoteSeries = null
+            LibraryBackTarget.REMOTE_COLLECTION -> closeRemoteCollection()
+            null -> Unit
         }
     }
 
@@ -715,7 +721,7 @@ fun LibraryScreen(
                                         else net.digitalbc.leafreader.R.string.library_recently_added)) },
                                     onClick = {
                                         menuExpanded = false
-                                        remoteSeries = null
+                                        // LEAF-23: the local sort keeps the open server series to return to.
                                         viewModel.toggleRecentlyAdded()
                                         menuFocus.requestFocus()
                                     })
@@ -1380,7 +1386,8 @@ fun LibraryScreen(
                                     Text(
                                         text = "Group into series, add to list, or delete",
                                         fontFamily = LeafText,
-                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -1388,6 +1395,7 @@ fun LibraryScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Box(
                                         modifier = Modifier
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(Ochre)
                                             .clickable { showGroupDialog = true }
@@ -1395,14 +1403,15 @@ fun LibraryScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = "SET SERIES",
-                                            fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
-                                            fontSize = 11.sp,
+                                            text = "Set series",
+                                            fontFamily = LeafText, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
+                                            fontSize = 12.sp,
                                             color = Ink,
                                         )
                                     }
                                     Box(
                                         modifier = Modifier
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(LeafAccent)
                                             .clickable { showAddToListDialog = true }
@@ -1410,14 +1419,15 @@ fun LibraryScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = "ADD TO LIST",
-                                            fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
-                                            fontSize = 11.sp,
+                                            text = "Add to list",
+                                            fontFamily = LeafText, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
+                                            fontSize = 12.sp,
                                             color = DeepInk,
                                         )
                                     }
                                     Box(
                                         modifier = Modifier
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(ComicRose)
                                             .clickable { showBatchDeleteDialog = true }
@@ -1425,9 +1435,9 @@ fun LibraryScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = "DELETE",
-                                            fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
-                                            fontSize = 11.sp,
+                                            text = "Delete",
+                                            fontFamily = LeafText, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
+                                            fontSize = 12.sp,
                                             color = Color.White,
                                         )
                                     }
@@ -2290,6 +2300,21 @@ fun LibraryScreen(
     }
 }
 
+@Composable
+internal fun CoverTitle(title: String, columns: Int) {
+    Text(
+        title,
+        fontFamily = LeafText,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = if (columns >= 4) 12.sp else 13.sp,
+        letterSpacing = 0.sp,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = if (columns >= 4) 6.dp else 9.dp).clearAndSetSemantics { },
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ComicCard(
@@ -2412,16 +2437,7 @@ internal fun ComicCard(
             if (remote != null && !collection) CoverAvailability(remoteDownloaded)
 
         }
-        if (appearance.showTitles) Text(
-            title.uppercase(),
-            fontFamily = LeafText,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = if (columns >= 5) 10.sp else if (columns >= 4) 11.sp else 12.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = if (columns >= 4) 6.dp else 9.dp).clearAndSetSemantics { },
-        )
+        if (appearance.showTitles) CoverTitle(title, columns)
         if (appearance.showDetails) Text(
             details,
             fontFamily = LeafText,
@@ -3261,16 +3277,7 @@ private fun CoverStackCard(
                 if (!stack.remote) CoverReadingIndicator(pct >= 1f, pct > 0f, pct)
             }
         }
-        if (appearance.showTitles) Text(
-            stack.seriesName.uppercase(),
-            fontFamily = LeafText,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = if (columns >= 5) 10.sp else if (columns >= 4) 11.sp else 12.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = if (columns >= 4) 6.dp else 9.dp).clearAndSetSemantics { },
-        )
+        if (appearance.showTitles) CoverTitle(stack.seriesName, columns)
     }
 }
 
@@ -3464,16 +3471,7 @@ private fun ReadingListCard(
             }
         }
 
-        if (appearance.showTitles) Text(
-            item.readingList.name.uppercase(),
-            fontFamily = LeafText,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = if (columns >= 5) 10.sp else if (columns >= 4) 11.sp else 12.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = if (columns >= 4) 6.dp else 9.dp).clearAndSetSemantics { },
-        )
+        if (appearance.showTitles) CoverTitle(item.readingList.name, columns)
         if (appearance.showDetails) Text(
             "Leaf list · ${item.itemCount} ${if (item.itemCount == 1) "item" else "items"}",
             fontFamily = LeafText,
@@ -3737,3 +3735,26 @@ private fun ColumnDensityIcon(columns: Int, modifier: Modifier = Modifier, tint:
 
 private fun libraryCoverScale(cover: ImageBitmap): ContentScale =
     if (cover.width > cover.height) ContentScale.Fit else ContentScale.Crop
+
+internal enum class LibraryBackTarget { RECENTLY_ADDED, SHELF_SERIES, REMOTE_SERIES, REMOTE_COLLECTION }
+
+/**
+ * What the library's Back handler closes, innermost first. Recently Added is a local-only view drawn
+ * over any open server series or collection (LEAF-23), so Back leaves it first and the hidden server
+ * navigation is untouched until it is visible again. Null leaves Back to other handlers.
+ */
+internal fun libraryBackTarget(
+    detailOpen: Boolean,
+    searchOpen: Boolean,
+    recentlyAdded: Boolean,
+    shelfSeriesOpen: Boolean,
+    remoteSeriesOpen: Boolean,
+    remoteCollectionOpen: Boolean,
+): LibraryBackTarget? = when {
+    detailOpen || searchOpen -> null
+    recentlyAdded -> LibraryBackTarget.RECENTLY_ADDED
+    shelfSeriesOpen -> LibraryBackTarget.SHELF_SERIES
+    remoteSeriesOpen -> LibraryBackTarget.REMOTE_SERIES
+    remoteCollectionOpen -> LibraryBackTarget.REMOTE_COLLECTION
+    else -> null
+}

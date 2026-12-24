@@ -1,0 +1,65 @@
+{
+  "_comment": "Allowlist for the Leaf Panels license manifest. A page may be trained on only if its license_basis is listed here. Changing this file changes what the model may be trained on, so it is reviewed like code. See training/manifest/README.md.",
+  "license_bases": {
+    "us-pd-published-before-1931": {
+      "tier": 1,
+      "summary": "Published in the United States in 1930 or earlier; US copyright has expired.",
+      "required_evidence": ["publication-date"],
+      "requires_credit": false,
+      "requires_urls": true
+    },
+    "us-pd-not-renewed": {
+      "tier": 2,
+      "summary": "Published in the United States 1931-1963 with notice and the copyright was not renewed. US-only basis.",
+      "required_evidence": ["renewal-check"],
+      "requires_credit": false,
+      "requires_urls": true
+    },
+    "us-pd-no-notice": {
+      "tier": 2,
+      "summary": "Published in the United States before 1978 without a copyright notice. US-only basis.",
+      "required_evidence": ["notice-check"],
+      "requires_credit": false,
+      "requires_urls": true
+    },
+    "cc0-1.0": {
+      "tier": 1,
+      "summary": "Dedicated to the public domain under CC0 1.0 by the rights holder.",
+      "required_evidence": ["license-statement"],
+      "requires_credit": false,
+      "requires_urls": true
+    },
+    "cc-by-4.0": {
+      "tier": 1,
+      "summary": "Creative Commons Attribution 4.0, with no added restriction on machine-learning use.",
+      "required_evidence": ["license-statement"],
+      "requires_credit": true,
+      "requires_urls": true
+    },
+    "author-free-use-grant": {
+      "tier": 1,
+      "summary": "The author published terms that allow free reuse including commercial use. The terms are quoted in evidence and their conditions are listed in obligations.",
+      "required_evidence": ["license-statement"],
+      "requires_credit": true,
+      "requires_urls": true
+    },
+    "leaf-synthetic": {
+      "tier": 1,
+      "summary": "Page composed by the Leaf synthetic generator. Every art component is listed in components and has its own allowed basis.",
+      "required_evidence": ["generator"],
+      "requires_credit": false,
+      "requires_urls": false
+    }
+  },
+  "excluded_sources": [
+    "pepper_and_carrot",
+    "manga109",
+    "manga109_s",
+    "ebdtheque",
+    "popmanga",
+    "gallica",
+    "comicbooks_com",
+    "billy_ireland",
+    "purchased"
+  ]
+}

@@ -47,7 +47,8 @@ Things to handle for the main repo:
   with its own key.
 - **Bundled model blob:** `app/src/main/assets/manga_panel_detector_int8.tflite` is a prebuilt
   neural model (~2.8 MB) licensed under GNU AGPL-3.0 (derived from Ultralytics YOLO; trained on Manga109-s + COMICS).
-  Full Python export and training scripts are included in `training/`. Complete AGPL-3.0 and Manga109-s
+  Its Ultralytics-based export and training scripts are preserved in git history under `training/scripts/` at commit
+  `a7762fe`; the current `training/` folder is the Apache-2.0 replacement pipeline. Complete AGPL-3.0 and Manga109-s
   attribution notices are provided in `THIRD_PARTY_NOTICES.md`.
 - **Flavor Scope:** The F-Droid build targets the `fdroid` product flavor which completely excludes 7-Zip-JBinding
   and non-free unRAR code from dependencies and native binaries. In the `fdroid` build, CBR archives are rejected

@@ -51,6 +51,9 @@ targets:
       - path: Sources
         excludes:
           - "*.tflite"
+      # Schibsted Grotesk is bundled (UIAppFonts), so its OFL-1.1 text ships in the app bundle.
+      - path: ../THIRD_PARTY_LICENSES/OFL-1.1-SchibstedGrotesk.txt
+        buildPhase: resources
     dependencies:
       - sdk: StoreKit.framework
       - package: AMSMB2

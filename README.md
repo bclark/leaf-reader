@@ -16,6 +16,7 @@
 <!-- Official, unmodified Apple badge: https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg -->
 <p align="center">
   <a href="https://apps.apple.com/app/leaf-comic-reader/id6830333334"><img src="docs/badges/download-on-the-app-store.svg" height="54" alt="Download Leaf Comic Reader on the App Store"></a>
+  &nbsp; <a href="https://digitalbc.net/leaf/signup/">Request an Android closed-test invite</a>
 </p>
 
 ## A look inside Leaf

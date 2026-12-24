@@ -11,17 +11,14 @@ import net.digitalbc.leafreader.R
 /**
  * Leaf uses one family, Schibsted Grotesk (variable, wght 400–900), everywhere.
  *
- * [LeafDisplay] is for the wordmark and screen, dialog and comic titles at 15sp and up, in
- * sentence case. Normal/Medium resolve to the 800 display weight so a bare
- * `fontFamily = LeafDisplay` (or the Material headline styles) reads as a title.
+ * Resolve display styles to Bold even when the caller inherits a body weight.
  */
 val LeafDisplay = FontFamily(
-    leafFont(FontWeight.Normal, 800),
-    leafFont(FontWeight.Medium, 800),
-    leafFont(FontWeight.SemiBold, 800),
-    leafFont(FontWeight.Bold, 800),
+    leafFont(FontWeight.Normal, 700),
+    leafFont(FontWeight.Medium, 700),
+    leafFont(FontWeight.SemiBold, 700),
+    leafFont(FontWeight.Bold, 700),
     leafFont(FontWeight.ExtraBold, 800),
-    leafFont(FontWeight.Black, 900),
 )
 
 /**
@@ -54,14 +51,14 @@ val LeafTypography = Typography().run {
         headlineLarge = headlineLarge.copy(fontFamily = LeafDisplay),
         headlineMedium = headlineMedium.copy(fontFamily = LeafDisplay),
         headlineSmall = headlineSmall.copy(fontFamily = LeafDisplay),
-        titleLarge = titleLarge.copy(fontFamily = LeafText, fontWeight = FontWeight.ExtraBold),
-        titleMedium = titleMedium.copy(fontFamily = LeafText, fontWeight = FontWeight.Bold),
-        titleSmall = titleSmall.copy(fontFamily = LeafText, fontWeight = FontWeight.Bold),
-        bodyLarge = bodyLarge.copy(fontFamily = LeafText),
-        bodyMedium = bodyMedium.copy(fontFamily = LeafText),
-        bodySmall = bodySmall.copy(fontFamily = LeafText),
-        labelLarge = labelLarge.copy(fontFamily = LeafText, fontWeight = FontWeight.Bold),
-        labelMedium = labelMedium.copy(fontFamily = LeafText, fontWeight = FontWeight.Bold),
-        labelSmall = labelSmall.copy(fontFamily = LeafText, fontWeight = FontWeight.SemiBold),
+        titleLarge = titleLarge.copy(fontFamily = LeafText, fontWeight = FontWeight.Bold),
+        titleMedium = titleMedium.copy(fontFamily = LeafText, fontWeight = FontWeight.SemiBold),
+        titleSmall = titleSmall.copy(fontFamily = LeafText, fontWeight = FontWeight.SemiBold),
+        bodyLarge = bodyLarge.copy(fontFamily = LeafText, fontWeight = FontWeight.Normal),
+        bodyMedium = bodyMedium.copy(fontFamily = LeafText, fontWeight = FontWeight.Normal),
+        bodySmall = bodySmall.copy(fontFamily = LeafText, fontWeight = FontWeight.Normal),
+        labelLarge = labelLarge.copy(fontFamily = LeafText, fontWeight = FontWeight.SemiBold),
+        labelMedium = labelMedium.copy(fontFamily = LeafText, fontWeight = FontWeight.SemiBold),
+        labelSmall = labelSmall.copy(fontFamily = LeafText, fontWeight = FontWeight.Medium),
     )
 }

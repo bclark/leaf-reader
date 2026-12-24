@@ -1,0 +1,8 @@
+# Training dependencies for the Leaf panel detector. Licenses are listed in README.md.
+# transformers is pinned exactly because export_litert.py adjusts D-FINE internals by name.
+torch>=2.14,<3            # BSD-3-Clause
+transformers==5.27.0      # Apache-2.0
+numpy>=2.0                # BSD-3-Clause
+pillow>=11.0              # MIT-CMU (HPND)
+scipy>=1.14               # BSD-3-Clause
+pytest>=8.0               # MIT (tests only)

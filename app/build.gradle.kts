@@ -8,6 +8,7 @@ plugins {
 
 android {
     namespace = "net.digitalbc.leafreader"
+    testOptions { unitTests.isIncludeAndroidResources = true }
     compileSdk = 36
     buildToolsVersion = "36.1.0"
 
@@ -132,6 +133,7 @@ dependencies {
     implementation(project(":shared"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 
     // Transitive1.3.1 rejects SDK37;1.4.1 supports the forward-compatible ART format.

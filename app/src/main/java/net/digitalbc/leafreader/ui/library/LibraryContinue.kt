@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import java.util.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.digitalbc.leafreader.R
@@ -103,8 +102,8 @@ private fun ContinueCard(candidate: ContinueReading, busy: Boolean, progress: Fl
             }
         }
         val text: @Composable ColumnScope.() -> Unit = {
-            if (!wide) Text(stringResource(R.string.library_continue_reading).uppercase(Locale.getDefault()), fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
-                color = MaterialTheme.colorScheme.tertiary, fontSize = 14.sp)
+            if (!wide) Text(stringResource(R.string.library_continue_reading), fontFamily = LeafText, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
+                color = MaterialTheme.colorScheme.tertiary, fontSize = 13.sp)
             Text(candidate.title, fontFamily = LeafDisplay, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface,
                 maxLines = if (largeType) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
             Text(pageLabel, fontFamily = LeafText, color = MaterialTheme.colorScheme.onSurfaceVariant)

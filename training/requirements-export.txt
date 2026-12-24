@@ -1,0 +1,3 @@
+# Training plus LiteRT export. litert-torch chooses the torch version it supports.
+-r requirements.txt
+litert-torch==0.10.0      # Apache-2.0

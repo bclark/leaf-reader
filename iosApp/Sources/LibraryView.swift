@@ -826,7 +826,7 @@ struct LibraryView: View {
                                 .padding(.top, 36)
                             Button { searchQuery = "" } label: {
                                 Text("CLEAR SEARCH")
-                                    .font(.leafText(12, weight: 700))
+                                    .leafControlFont(12, weight: 700)
                                     .foregroundColor(Leaf.ink)
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 6)
@@ -839,7 +839,7 @@ struct LibraryView: View {
                         .padding(.top, 20)
                     } else if items.isEmpty && !checkingOffline && !showsEmptyLibrary && !onlyAddedJellyfin {
                         Text(emptyMessage)
-                            .font(.leafText(13))
+                            .leafControlFont(13)
                             .foregroundColor(Leaf.secondaryText)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 18)
@@ -1279,16 +1279,16 @@ struct LibraryView: View {
                 settings.ground.ignoresSafeArea()
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Comics with the same Series Name automatically collapse into a Series Stack.")
-                        .font(.leafText(13))
+                        .leafControlFont(13)
                         .foregroundColor(Leaf.secondaryText)
                         .padding(.top, 16)
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("SERIES NAME")
-                            .font(.leafText(12, weight: 700))
+                            .leafControlFont(12, weight: 700)
                             .foregroundColor(Leaf.text)
                         TextField("e.g. Deadpool", text: $seriesInputName)
-                            .font(.leafText(14, weight: 600))
+                            .leafControlFont(14, weight: 600)
                             .padding(10)
                             .background(settings.groundSoft)
                             .clipShape(RoundedCornerShape(cornerRadius: 4))
@@ -1298,10 +1298,10 @@ struct LibraryView: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("VOLUME (OPTIONAL)")
-                            .font(.leafText(12, weight: 700))
+                            .leafControlFont(12, weight: 700)
                             .foregroundColor(Leaf.text)
                         TextField("e.g. Vol. 1", text: $seriesInputVolume)
-                            .font(.leafText(14, weight: 600))
+                            .leafControlFont(14, weight: 600)
                             .padding(10)
                             .background(settings.groundSoft)
                             .clipShape(RoundedCornerShape(cornerRadius: 4))
@@ -1402,7 +1402,7 @@ struct LibraryView: View {
                                     Image(systemName: "plus.circle.fill")
                                         .foregroundColor(Leaf.goldText)
                                     Text("CREATE NEW READING LIST")
-                                        .font(.leafText(13, weight: 700))
+                                        .leafControlFont(13, weight: 700)
                                         .foregroundColor(Leaf.text)
                                 }
                             }
@@ -1410,7 +1410,7 @@ struct LibraryView: View {
                         }
 
                         if !library.readingLists.isEmpty {
-                            Section(header: Text("EXISTING LISTS").font(.leafText(11, weight: 700)).foregroundColor(Leaf.secondaryText)) {
+                            Section(header: Text("EXISTING LISTS").leafControlFont(11, weight: 700).foregroundColor(Leaf.secondaryText)) {
                                 ForEach(library.readingLists) { list in
                                     Button {
                                         library.addComicsToReadingList(listId: list.id, urls: Array(selectedComics))
@@ -1423,10 +1423,10 @@ struct LibraryView: View {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 3) {
                                                 Text(list.name)
-                                                    .font(.leafText(13, weight: 600))
+                                                    .leafControlFont(13, weight: 600)
                                                     .foregroundColor(Leaf.text)
                                                 Text("\(list.itemFilenames.count) comics")
-                                                    .font(.leafText(11))
+                                                    .leafControlFont(11)
                                                     .foregroundColor(Leaf.secondaryText)
                                             }
                                             Spacer()
