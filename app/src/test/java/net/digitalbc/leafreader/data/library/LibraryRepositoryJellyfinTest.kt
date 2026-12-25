@@ -2228,10 +2228,17 @@ class LibraryRepositoryJellyfinTest {
     // including for a baseline stored before activity dates were kept. Real divergence still asks.
     private class LostAckDispatcher : SyncProtocolDispatcher() {
         @Volatile var dropNextConfirmation = false
+        /** State-write requests received, and those the server accepted (2xx before any dropped acknowledgement). */
+        val stateWriteRequests = java.util.concurrent.atomic.AtomicInteger()
+        val acceptedStateWrites = java.util.concurrent.atomic.AtomicInteger()
         override fun dispatch(request: RecordedRequest): MockResponse {
             val response = super.dispatch(request)
             val segments = request.requestUrl!!.pathSegments
             val stateWrite = request.method == "POST" && segments.size == 3 && segments[0] == "UserItems"
+            if (stateWrite) {
+                stateWriteRequests.incrementAndGet()
+                if (response.status.split(' ')[1].toInt() in 200..299) acceptedStateWrites.incrementAndGet()
+            }
             if (stateWrite && dropNextConfirmation) {
                 dropNextConfirmation = false
                 return MockResponse().setResponseCode(500)
@@ -2334,6 +2341,48 @@ class LibraryRepositoryJellyfinTest {
         assertNotNull(outboxDao.getPendingForComic(f.comic))
         repository.flushJellyfinOutbox()
         assertCompletedAndSent(f)
+    }
+
+    // LEAF-39 (Bryan, Dec 25: "Finished issue always wins"): a link that synced before under another server URL
+    // has a baseline this URL cannot see. Finishing still sends the device state without asking, the server's
+    // lost acknowledgement is recovered from an identical readback, and no second write is made.
+    @Test fun finishingAPreviouslySyncedLinkWhoseBaselineIsUnderAnotherUrlWinsOnceDespiteALostAcknowledgement() = runBlocking {
+        val item = "synced-under-old-url"
+        val oldScope = "http://old-host.invalid:8096"
+        val f = finishAt7Of10(item, baseline = { comic -> runBlocking {
+            val link = linkDao.findByComicId(comic)!!
+            db.jellyfinMetadataCacheDao().put(net.digitalbc.leafreader.data.db.JellyfinMetadataCache(
+                link.serverId, link.userId, oldScope, "progress-baseline:${link.itemId}",
+                JSONObject().put("ticks", 70_000L).put("played", false).put("lastPlayedDate", SERVER_DATE).toString()))
+        } }, remoteAfterBaseline = 30_000L to false)
+        val dao = db.jellyfinMetadataCacheDao()
+        assertNotNull("Prior successful sync is recorded under the old URL", dao.get("srv", "u", oldScope, "progress-baseline:$item"))
+        assertNull("The active URL cannot see it", dao.get("srv", "u", baseUrl(), "progress-baseline:$item"))
+        assertEquals(30_000L, f.server.position(item).positionTicks)
+        assertEquals(false, f.server.position(item).played)
+        assertEquals(true, outboxDao.getPendingForComic(f.comic)!!.markPlayed)
+        f.server.dropNextConfirmation = true
+
+        repository.flushJellyfinOutbox()
+        assertTrue("No chooser", repository.progressConflicts.value.none { it.comicId == f.comic })
+        assertEquals("One write request", 1, f.server.stateWriteRequests.get())
+        assertEquals("The server accepted it", 1, f.server.acceptedStateWrites.get())
+        assertEquals(90_000L, f.server.position(item).positionTicks)
+        assertEquals(true, f.server.position(item).played)
+        assertNotNull("Unacknowledged edit stays pending before recovery", outboxDao.getPendingForComic(f.comic))
+        assertTrue(comicDao.getById(f.comic)!!.isCompleted)
+
+        repository.flushJellyfinOutbox()
+        assertNull("Identical readback drains the edit", outboxDao.getPendingForComic(f.comic))
+        repository.flushJellyfinOutbox()
+        assertTrue(repository.progressConflicts.value.none { it.comicId == f.comic })
+        assertEquals("Recovery and a further retry send nothing more", 1, f.server.stateWriteRequests.get())
+        assertEquals(1, f.server.acceptedStateWrites.get())
+        assertEquals(1, f.server.writes.size)
+        assertEquals(90_000L, f.server.position(item).positionTicks)
+        assertEquals(true, f.server.position(item).played)
+        assertTrue(comicDao.getById(f.comic)!!.isCompleted)
+        assertEquals(9, comicDao.getById(f.comic)!!.lastPage)
     }
 
     @Test fun anUnfinishedPageTurnWithoutASyncRecordStillAsks() = runBlocking {
