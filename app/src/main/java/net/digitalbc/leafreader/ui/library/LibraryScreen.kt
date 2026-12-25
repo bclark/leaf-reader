@@ -886,6 +886,33 @@ fun LibraryScreen(
                     ((gridWidth - 36.dp - horizontalSpacing * (actualColumns - 1)) / actualColumns).roundToPx())
             }
             val gridState = rememberLazyGridState()
+            val hasContinueCandidates = continueCandidates.isNotEmpty()
+            val showContinueReading = !isEditMode && !remoteSelecting && !isSearchOpen &&
+                activeShelfSeries == null && hasContinueCandidates
+            val canReanchorContinue = !isEditMode && !remoteSelecting && !isSearchOpen &&
+                !recentlyAdded && activeShelfSeries == null && remoteSeries == null &&
+                catalogueState?.collection == null && progressConflicts.isEmpty() &&
+                catalogueState?.launchFailure == null &&
+                (currentFilter == LibraryFilter.SERIES || currentFilter == LibraryFilter.ALL)
+            val continueTopAnchor = remember(gridState, canReanchorContinue) { ContinueReadingTopAnchor() }
+            LaunchedEffect(continueTopAnchor, hasContinueCandidates) {
+                if (!canReanchorContinue) return@LaunchedEffect
+
+                fun currentAnchor(): LibraryGridAnchor {
+                    val index = gridState.firstVisibleItemIndex
+                    val key = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.key
+                    return LibraryGridAnchor(key, index, gridState.firstVisibleItemScrollOffset,
+                        gridState.isScrollInProgress)
+                }
+
+                if (!hasContinueCandidates) {
+                    androidx.compose.runtime.snapshotFlow { currentAnchor() }
+                        .collect(continueTopAnchor::observeWithoutHero)
+                } else if (continueTopAnchor.consumeOnInsert(currentAnchor())) {
+                    // Skip LazyGrid's default key-preservation for the next layout only.
+                    gridState.requestScrollToItem(0)
+                }
+            }
             LaunchedEffect(remoteSelecting) {
                 if (remoteSelecting) gridState.scrollToItem(0)
             }
@@ -973,7 +1000,7 @@ fun LibraryScreen(
                             onRetry = { catalogue?.retryConnection() }, onSettings = onOpenMenu)
                     }
                 }
-                if (!isEditMode && !remoteSelecting && !isSearchOpen && activeShelfSeries == null && continueCandidates.isNotEmpty()) {
+                if (showContinueReading) {
                     item(key = "continue-reading", span = { GridItemSpan(maxLineSpan) }) {
                         LibraryContinue(continueCandidates, continuingRemote?.let { "remote:$it" } ?: checkingContinue?.let { "local:$it" }, importProgress,
                             onContinue = { candidate ->
