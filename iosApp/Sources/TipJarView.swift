@@ -11,12 +11,12 @@ struct TipJarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     Text("Leave an optional tip to support Leaf’s development. All features remain free. Tips are one-time purchases and unlock nothing.")
-                        .font(.custom("Archivo", size: 17, relativeTo: .body))
+                        .font(.custom("SchibstedGrotesk-SemiBold", size: 17, relativeTo: .body))
                         .foregroundStyle(Leaf.text)
 
                     if let notice = tips.notice {
                         feedback(notice)
-                            .font(.custom("Archivo", size: 17, relativeTo: .body))
+                            .font(.custom("SchibstedGrotesk-SemiBold", size: 17, relativeTo: .body))
                             .foregroundStyle(Leaf.text)
                             .accessibilityAddTraits(.updatesFrequently)
                     }
@@ -48,11 +48,11 @@ struct TipJarView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text(verbatim: product.name)
-                                        .font(.custom("Archivo", size: 20, relativeTo: .headline).weight(.semibold))
+                                        .font(.custom("SchibstedGrotesk-SemiBold", size: 20, relativeTo: .headline).weight(.semibold))
                                     Text(verbatim: product.price)
-                                        .font(.custom("Archivo", size: 22, relativeTo: .title2).weight(.bold))
+                                        .font(.custom("SchibstedGrotesk-SemiBold", size: 22, relativeTo: .title2).weight(.bold))
                                     Text(tips.purchasingID == product.id ? String(localized: "Purchasing…") : String(localized: "One-time tip"))
-                                        .font(.custom("Archivo", size: 15, relativeTo: .subheadline))
+                                        .font(.custom("SchibstedGrotesk-SemiBold", size: 15, relativeTo: .subheadline))
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(20)

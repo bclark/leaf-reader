@@ -75,8 +75,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.digitalbc.leafreader.data.db.ComicEntity
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
-import net.digitalbc.leafreader.ui.theme.Anton
-import net.digitalbc.leafreader.ui.theme.Archivo
+import net.digitalbc.leafreader.ui.theme.LeafDisplay
+import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.ComicRose
 import net.digitalbc.leafreader.ui.theme.CreamMuted
 import net.digitalbc.leafreader.ui.theme.DeepInk
@@ -185,19 +185,19 @@ fun SeriesDetailScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = seriesName.uppercase(),
-                        fontFamily = Anton,
+                        text = seriesName,
+                        fontFamily = LeafDisplay,
                         fontSize = 18.sp,
                         color = Color.White,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (!volume.isNullOrBlank()) {
                         Text(
-                            text = volume.uppercase(),
-                            fontFamily = Archivo,
+                            text = volume,
+                            fontFamily = LeafText,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = CreamMuted,
                         )
                     }
@@ -249,9 +249,9 @@ fun SeriesDetailScreen(
                             ) {
                                 val completedCount = scopedComics.count { it.isCompleted }
                                 val statusText = if (scopedComics.isEmpty()) {
-                                    "0 ISSUES"
+                                    "0 issues"
                                 } else {
-                                    "$completedCount OF ${scopedComics.size} READ"
+                                    "$completedCount of ${scopedComics.size} read"
                                 }
                                 Box(
                                     modifier = Modifier
@@ -266,11 +266,10 @@ fun SeriesDetailScreen(
                                 ) {
                                     Text(
                                         text = statusText,
-                                        fontFamily = Anton,
-                                        fontSize = 11.sp,
-                                        color = if (allCompleted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiary,
-                                        letterSpacing = 0.4.sp,
-                                        maxLines = 1,
+                                        fontFamily = LeafText, fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        letterSpacing = 0.sp,
                                     )
                                 }
 
@@ -303,18 +302,18 @@ fun SeriesDetailScreen(
                                     // Compact Start / Continue Action Pill
                                     val targetComic = if (allCompleted) scopedComics.first() else (nextUnread ?: scopedComics.first())
                                     val shortActionLabel = when {
-                                        allCompleted -> "RESTART"
-                                        targetComic.lastPage > 0 -> "CONTINUE"
-                                        else -> "START"
+                                        allCompleted -> "Restart"
+                                        targetComic.lastPage > 0 -> "Continue"
+                                        else -> "Start"
                                     }
                                     Box(
                                         modifier = Modifier
-                                            .height(36.dp)
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(Ochre)
                                             .border(1.5.dp, Ink, RoundedCornerShape(6.dp))
                                             .clickable { onOpenComic(targetComic.id) }
-                                            .padding(horizontal = 11.dp),
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Row(
@@ -329,11 +328,10 @@ fun SeriesDetailScreen(
                                             )
                                             Text(
                                                 text = shortActionLabel,
-                                                fontFamily = Anton,
-                                                fontSize = 11.5.sp,
+                                                fontFamily = LeafText, fontWeight = FontWeight.SemiBold,
+                                                fontSize = 13.sp,
                                                 color = Ink,
-                                                letterSpacing = 0.5.sp,
-                                                maxLines = 1,
+                                                letterSpacing = 0.sp,
                                             )
                                         }
                                     }
@@ -385,11 +383,11 @@ fun SeriesDetailScreen(
                 },
                 text = {
                     Text(
-                        text = "ADD COMICS",
-                        fontFamily = Anton,
+                        text = "Add comics",
+                        fontFamily = LeafText, fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
                         color = DeepInk,
-                        letterSpacing = 0.6.sp,
+                        letterSpacing = 0.sp,
                     )
                 },
             )
@@ -407,12 +405,12 @@ fun SeriesDetailScreen(
                 showAddComicsDialog = false
                 selectedToAdd = emptySet()
             },
-            title = { Text("Add Comics to $seriesName", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Add Comics to $seriesName", fontFamily = LeafDisplay, color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         "Select downloaded comics in your library to add to this series.",
-                        fontFamily = Archivo,
+                        fontFamily = LeafText,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -420,7 +418,7 @@ fun SeriesDetailScreen(
                     if (availableComics.isEmpty()) {
                         Text(
                             "All downloaded comics in your library are already in this series.",
-                            fontFamily = Archivo,
+                            fontFamily = LeafText,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 12.dp),
@@ -462,7 +460,7 @@ fun SeriesDetailScreen(
                                     }
                                     Text(
                                         text = comic.title.uppercase(),
-                                        fontFamily = Archivo,
+                                        fontFamily = LeafText,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.5.sp,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -516,7 +514,7 @@ fun SeriesDetailScreen(
         AlertDialog(
             onDismissRequest = { selectedComicForOptions = null },
             title = {
-                Text(comic.title.uppercase(), fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(comic.title, fontFamily = LeafDisplay, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -536,7 +534,7 @@ fun SeriesDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
-                        Text(if (comic.lastPage > 0) "CONTINUE READING" else "READ COMIC", fontFamily = Anton, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text(if (comic.lastPage > 0) "CONTINUE READING" else "READ COMIC", fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
 
                     Row(
@@ -562,7 +560,7 @@ fun SeriesDetailScreen(
                         )
                         Text(
                             if (isRead) "MARK AS UNREAD" else "MARK AS READ",
-                            fontFamily = Anton,
+                            fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -584,7 +582,7 @@ fun SeriesDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Default.Close, contentDescription = null, tint = ComicRose, modifier = Modifier.size(18.dp))
-                        Text("REMOVE FROM SERIES", fontFamily = Anton, fontSize = 13.sp, color = ComicRose)
+                        Text("REMOVE FROM SERIES", fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, fontSize = 13.sp, color = ComicRose)
                     }
                 }
             },
@@ -601,7 +599,7 @@ fun SeriesDetailScreen(
     comicToRemove?.let { comic ->
         AlertDialog(
             onDismissRequest = { comicToRemove = null },
-            title = { Text("Remove from series?", fontFamily = Anton, color = MaterialTheme.colorScheme.onSurface) },
+            title = { Text("Remove from series?", fontFamily = LeafDisplay, color = MaterialTheme.colorScheme.onSurface) },
             text = { Text("Remove \"${comic.title}\" from $seriesName? The comic will remain in your library as a standalone comic.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 TextButton(onClick = {
@@ -678,19 +676,10 @@ private fun SeriesComicItem(
 
             CoverReadingIndicator(comic.isCompleted, started, pct)
         }
-        if (appearance.showTitles) Text(
-            comic.title.uppercase(),
-            fontFamily = Archivo,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = if (columns >= 5) 10.sp else if (columns >= 4) 11.sp else 12.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = if (columns >= 4) 6.dp else 9.dp).clearAndSetSemantics { },
-        )
+        if (appearance.showTitles) CoverTitle(comic.title, columns)
         if (appearance.showDetails) Text(
             details,
-            fontFamily = Archivo,
+            fontFamily = LeafText,
             fontWeight = FontWeight.SemiBold,
             fontSize = if (columns >= 4) 8.5.sp else 9.5.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
