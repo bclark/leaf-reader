@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import net.digitalbc.leafreader.R
 import net.digitalbc.leafreader.data.jellyfin.*
 import net.digitalbc.leafreader.data.settings.ThemeMode
-import net.digitalbc.leafreader.ui.theme.Archivo
+import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.ComicReaderTheme
 import java.text.NumberFormat
 
@@ -133,7 +133,7 @@ internal fun JellyfinDetailScreen(
                     tint = net.digitalbc.leafreader.ui.theme.PaperWhite)
             }
             Text(stringResource(R.string.jellyfin_comic_details),
-                style = MaterialTheme.typography.titleLarge, fontFamily = Archivo,
+                style = MaterialTheme.typography.titleLarge, fontFamily = LeafText,
                 color = net.digitalbc.leafreader.ui.theme.PaperWhite)
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)
@@ -345,7 +345,7 @@ private fun DetailActions(
 @Composable
 private fun DetailHeading(item: JellyfinItem, details: JellyfinItemDetails?) {
     Text(item.name, style = MaterialTheme.typography.headlineMedium,
-        fontFamily = Archivo, fontWeight = FontWeight.Bold)
+        fontFamily = LeafText, fontWeight = FontWeight.Bold)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item.seriesName?.takeIf { it.isNotBlank() }?.let {
             DetailMetadataRow(stringResource(R.string.jellyfin_detail_series), it)

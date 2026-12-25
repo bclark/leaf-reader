@@ -51,6 +51,9 @@ targets:
       - path: Sources
         excludes:
           - "*.tflite"
+      # Schibsted Grotesk is bundled (UIAppFonts), so its OFL-1.1 text ships in the app bundle.
+      - path: ../THIRD_PARTY_LICENSES/OFL-1.1-SchibstedGrotesk.txt
+        buildPhase: resources
     dependencies:
       - sdk: StoreKit.framework
       - package: AMSMB2
@@ -91,8 +94,8 @@ targets:
               NSExceptionAllowsInsecureHTTPLoads: true
         UILaunchScreen: {}
         UIAppFonts:
-          - Anton-Regular.ttf
-          - Archivo-Variable.ttf
+          - SchibstedGrotesk-Variable.ttf
+          - SchibstedGrotesk-ExtraBold.ttf
         # Landscape matters for a comic reader (wide panels/spreads); iPad must support all
         # orientations for App Store review.
         UISupportedInterfaceOrientations:
