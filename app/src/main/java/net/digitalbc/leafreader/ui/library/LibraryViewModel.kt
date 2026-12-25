@@ -1199,10 +1199,7 @@ class LibraryViewModel(
     fun markSeriesRead(seriesName: String, volume: String?, read: Boolean) {
         viewModelScope.launch {
             val allComics = repository.comics.firstOrNull() ?: emptyList()
-            val matching = allComics.filter {
-                it.series.equals(seriesName, ignoreCase = true) &&
-                (volume.isNullOrBlank() || it.volume.equals(volume, ignoreCase = true))
-            }
+            val matching = seriesMembers(allComics, seriesName, volume)
             for (comic in matching) {
                 val newPage = if (read) (comic.pageCount - 1).coerceAtLeast(0) else 0
                 repository.saveProgress(comic.id, newPage, 0, explicitPlayed = read)
