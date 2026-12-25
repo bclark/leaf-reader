@@ -160,6 +160,12 @@ struct LibraryView: View {
         selectedFilter == .readingLists && library.readingLists.isEmpty && searchQuery.isEmpty && !isEditMode
     }
 
+    /// True when `content(for:)` renders the "No items matching" state with its CLEAR SEARCH action.
+    private var rendersNoResultsClearSearch: Bool {
+        (!showsRemote || selectedFilter == .readingLists)
+            && !searchQuery.isEmpty && currentItems.isEmpty && !onlyAddedJellyfin
+    }
+
     private var currentItems: [LibraryItem] {
         let hiddenCopies = onlyAddedJellyfin && !downloadedOnly && !browse.recentlyAdded && !isEditMode && selectedFilter != .readingLists
             ? Set(jellyfin.downloaded.values) : []
@@ -818,7 +824,7 @@ struct LibraryView: View {
                             unreadOnly: $browse.unreadOnly, searchQuery: searchQuery)
                             .environmentObject(library)
                     }
-                    if !searchQuery.isEmpty && items.isEmpty && !onlyAddedJellyfin {
+                    if rendersNoResultsClearSearch {
                         VStack(spacing: 12) {
                             Text("No items matching “\(searchQuery)”")
                                 .font(.leafText(13))
@@ -1137,7 +1143,9 @@ struct LibraryView: View {
 
     @ViewBuilder
     private var libraryPrimaryAction: some View {
-        if !isEditMode && !showsEmptyLibrary && !showsEmptyLists {
+        if !isEditMode && !showsEmptyLibrary && !showsEmptyLists
+            // The focused empty search shows CLEAR SEARCH where this button floats; restore on clear or focus exit.
+            && !(searchFieldFocused && rendersNoResultsClearSearch) {
             HStack {
                 Spacer()
                 Button {
