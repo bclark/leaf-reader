@@ -65,7 +65,7 @@ internal fun FirstLaunchScreen(
             }
         },
     ) { insets ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
+        Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 32.dp),
