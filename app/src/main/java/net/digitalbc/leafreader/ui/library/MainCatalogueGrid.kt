@@ -3,6 +3,7 @@ package net.digitalbc.leafreader.ui.library
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,13 @@ internal fun LazyGridScope.mainCatalogueGrid(
                     TextButton(onClick = { onLibrary(library) },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                         modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(if (state.library == library) "✓ ${library.name}" else library.name)
+                        val selected = state.library == library
+                        if (selected) {
+                            Icon(androidx.compose.material.icons.Icons.Filled.Check, contentDescription = "Selected",
+                                modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(library.name)
                     }
                 }
                 if (state.loaded && state.libraries.isEmpty())
