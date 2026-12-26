@@ -72,6 +72,8 @@ import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import net.digitalbc.leafreader.R
@@ -697,6 +699,8 @@ fun MenuScreen(
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
                                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { jellyfinUsernameFocus.requestFocus() }),
                                 onValueChange = {
+                                    // A password typed or autofilled for one server must never be sent to another.
+                                    if (jellyfinDestinationChanged(jellyfinUrl, it)) jellyfinPassword = ""
                                     jellyfinUrl = it
                                     jellyfinStatusMessage = null
                                 },
@@ -756,6 +760,7 @@ fun MenuScreen(
                                 label = stringResource(R.string.jellyfin_username_label),
                                 value = jellyfinUsername,
                                 modifier = Modifier.focusRequester(jellyfinUsernameFocus),
+                                autofillContentType = ContentType.Username,
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Next),
                                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { jellyfinPasswordFocus.requestFocus() }),
                                 onValueChange = {
@@ -769,6 +774,7 @@ fun MenuScreen(
                                 value = jellyfinPassword,
                                 modifier = Modifier.focusRequester(jellyfinPasswordFocus),
                                 password = true,
+                                autofillContentType = ContentType.Password,
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { requestConnection() }),
                                 onValueChange = {
@@ -1513,6 +1519,20 @@ private fun LinkRow(text: String, onClick: () -> Unit) {
     )
 }
 
+/**
+ * LEAF-41: true when an edit to the Jellyfin server URL points the form at a different server,
+ * so the entered or autofilled password must be cleared. Whitespace and letter case in the host
+ * are not a different destination; scheme, host, port and path are.
+ */
+internal fun jellyfinDestinationChanged(previous: String, next: String): Boolean {
+    fun destination(url: String): String {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return ""
+        return runCatching { JellyfinServerConfig.normalizeUrl(trimmed) }.getOrDefault(trimmed.lowercase())
+    }
+    return destination(previous) != destination(next)
+}
+
 @Composable
 private fun SmbField(
     label: String,
@@ -1522,6 +1542,9 @@ private fun SmbField(
     keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
     keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
     modifier: Modifier = Modifier,
+    // Android Autofill hint (e.g. 1Password). Only set on sign-in credentials; leave null for
+    // server addresses and other fields so providers don't treat them as login fields.
+    autofillContentType: ContentType? = null,
 ) {
     OutlinedTextField(
         value = value,
@@ -1540,7 +1563,9 @@ private fun SmbField(
             unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
             cursorColor = MaterialTheme.colorScheme.tertiary,
         ),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (autofillContentType != null) Modifier.semantics { contentType = autofillContentType } else Modifier),
     )
 }
 
