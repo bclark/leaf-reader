@@ -189,6 +189,7 @@
     <string name="settings_support_summary">The original project</string>
     <string name="settings_about">About</string>
     <string name="settings_about_summary">Version, privacy and open-source notices</string>
+    <string name="settings_version">Version %1$s</string>
     <string name="settings_smb">SMB Drive</string>
     <string name="settings_smb_summary">Connect a network share</string>
     <string name="settings_jellyfin_summary">Sign in to browse your library</string>

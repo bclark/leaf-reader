@@ -171,7 +171,6 @@ import net.digitalbc.leafreader.data.library.CoverImageDecoder
 import net.digitalbc.leafreader.data.smb.SmbEntry
 import net.digitalbc.leafreader.ui.brand.LeafWordmark
 import net.digitalbc.leafreader.ui.brand.LeafShape
-import net.digitalbc.leafreader.ui.brand.OchreBadge
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
 import net.digitalbc.leafreader.ui.theme.LeafDisplay
@@ -971,7 +970,15 @@ fun LibraryScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OchreBadge("${selectedComicIds.size} SELECTED")
+                            // One selection count: the bottom action bar carries it while visible (something selected
+                            // and font scale <= 1.3); otherwise this row does.
+                            if (selectedComicIds.isEmpty() || configuration.fontScale > 1.3f) Text(
+                                androidx.compose.ui.res.pluralStringResource(net.digitalbc.leafreader.R.plurals.compact_selected,
+                                    selectedComicIds.size, selectedComicIds.size),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            )
                             val allSelected = preparedLocalRows.selectableComicIds.isNotEmpty() &&
                                 preparedLocalRows.selectableComicIds.all { it in selectedComicIds }
                             androidx.compose.material3.TextButton(onClick = {
@@ -1404,8 +1411,11 @@ fun LibraryScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (configuration.fontScale <= 1.3f) Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                    Text(
-                                        text = "${selectedComicIds.size} ${if (selectedComicIds.size == 1) "comic" else "comics"} selected",
+                                    // Guard: while this bar animates out after the last comic is deselected, the header row
+                                    // already shows the (single) zero count, so do not show a second one here.
+                                    if (selectedComicIds.isNotEmpty()) Text(
+                                        text = androidx.compose.ui.res.pluralStringResource(net.digitalbc.leafreader.R.plurals.compact_selected,
+                                            selectedComicIds.size, selectedComicIds.size),
                                         fontFamily = LeafDisplay,
                                         fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -2568,7 +2578,11 @@ fun SmbDriveScreen(
                 }
                 Spacer(Modifier.size(14.dp))
                 Column {
-                    OchreBadge("SMB DRIVE")
+                    Text(
+                        androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.settings_smb),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PaperWhite,
+                    )
                     if (path.isNotEmpty()) {
                         Text(
                             path,
