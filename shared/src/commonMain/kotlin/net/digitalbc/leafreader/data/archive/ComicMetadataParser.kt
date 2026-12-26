@@ -31,6 +31,29 @@ object ComicMetadataParser {
 
 
     /**
+     * Import metadata, filled field by field (LEAF-44): the archive's ComicInfo.xml first, then the
+     * server's series name, then the release filename, then the display title. A partial
+     * ComicInfo record no longer leaves series, volume or issue empty when the filename has them.
+     */
+    fun resolveImport(
+        archive: ComicMetadata?,
+        filename: String?,
+        title: String,
+        remoteSeries: String? = null,
+    ): ComicMetadata {
+        val fromFile = filename?.takeIf { it.isNotBlank() }?.let(::parseFilename)
+        val fromTitle = parseFilename(title)
+        val remote = remoteSeries?.trim()?.takeIf { it.isNotEmpty() }
+        return ComicMetadata(
+            series = archive?.series ?: remote ?: fromFile?.series ?: fromTitle.series,
+            volume = archive?.volume ?: fromFile?.volume ?: fromTitle.volume,
+            issueNumber = archive?.issueNumber ?: fromFile?.issueNumber ?: fromTitle.issueNumber,
+            year = archive?.year ?: fromFile?.year ?: fromTitle.year,
+            title = archive?.title ?: fromTitle.title,
+        )
+    }
+
+    /**
      * Parses a comic filename into structured metadata as a heuristic fallback.
      * Handles common patterns like:
      * - "Deadpool (2016) 001.cbz" -> series: "Deadpool", year: 2016, issueNumber: 1f

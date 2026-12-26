@@ -98,4 +98,22 @@ class ComicMetadataParserTest {
         assertEquals(1f, meta.issueNumber)
         assertEquals(2016, meta.year)
     }
+
+    @Test fun importFillsFieldsAPartialComicInfoLeavesEmpty() {
+        val partial = ComicMetadataParser.parseComicInfoXml("<ComicInfo><Title>The Long Night</Title><Number>3</Number></ComicInfo>")
+        val meta = ComicMetadataParser.resolveImport(partial, "Night Runner v1 003 (2025).cbz", "The Long Night")
+        assertEquals("Night Runner", meta.series)
+        assertEquals("Vol. 1", meta.volume)
+        assertEquals(3f, meta.issueNumber)
+        assertEquals("The Long Night", meta.title)
+    }
+
+    @Test fun importPrefersArchiveThenServerSeriesThenFilename() {
+        val full = ComicMetadataParser.parseComicInfoXml("<ComicInfo><Series>Night Runner</Series><Volume>1</Volume><Number>2</Number></ComicInfo>")
+        assertEquals("Night Runner", ComicMetadataParser.resolveImport(full, "Other 002.cbz", "Other #2", "Server Name").series)
+        assertEquals("Server Name", ComicMetadataParser.resolveImport(null, "Other 002.cbz", "Story title", "Server Name").series)
+        val bare = ComicMetadataParser.resolveImport(null, null, "Night Runner #3")
+        assertEquals("Night Runner", bare.series)
+        assertEquals(3f, bare.issueNumber)
+    }
 }
