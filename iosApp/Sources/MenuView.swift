@@ -289,11 +289,11 @@ struct MenuView: View {
             SettingsNavigationRow("Jellyfin settings") { showingJellyfinSettings = true }
             if let connection = jellyfin.connection {
                 SettingsDisclosure("Jellyfin library options", summary: "Visibility and library selection", identifier: "jellyfinLibrary") {
-                Picker("In Leaf’s Library", selection: Binding(
+                Picker("In Bracken’s Library", selection: Binding(
                     get: { settings.onlyAddedJellyfin(connection) },
                     set: { settings.setOnlyAddedJellyfin($0, connection: connection) })) {
                     Text("All Jellyfin comics").tag(false)
-                    Text("Only comics added to Leaf").tag(true)
+                    Text("Only comics added to Bracken").tag(true)
                 }
                 .pickerStyle(.menu).frame(minHeight: 44)
                 Menu {
@@ -448,7 +448,7 @@ struct MenuView: View {
 
     private var tipAction: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Enjoying Leaf? You can leave an optional tip to support development. All features remain free.")
+            Text("Enjoying Bracken? You can leave an optional tip to support development. All features remain free.")
                 .leafControlFont(12, weight: 500)
                 .lineSpacing(4)
                 .foregroundColor(Leaf.text)
@@ -512,12 +512,12 @@ struct MenuView: View {
 
     private var aboutSettings: some View {
         SettingsDisclosure("About", summary: "Version, privacy and open-source notices", identifier: "about") {
-            LeafWordmark(color: Leaf.text)
+            LeafWordmark(color: Leaf.adaptive(light: 0x193B2C, dark: 0xF4F0E6))
             Text("Version \(version)")
                 .leafControlFont(12, weight: 500).foregroundColor(Leaf.secondaryText)
             Text("A comic reader for iOS")
                 .leafControlFont(14, weight: 600).foregroundColor(Leaf.text)
-            Text("Leaf is an offline comic reader with interactive page turns, reading lists, and support for CBZ, CBR, and PDF files.")
+            Text("Bracken is an offline comic reader with interactive page turns, reading lists, and support for CBZ, CBR, and PDF files.")
                 .leafControlFont(13).lineSpacing(4).foregroundColor(Leaf.text)
             Link(destination: Self.repoURL) {
                 Text("Source and support (English): github.com/bclark/leaf-reader")
@@ -535,7 +535,7 @@ struct MenuView: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
-            Text("Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Leaf.")
+            Text("Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Bracken.")
                 .leafControlFont(12).foregroundColor(Leaf.secondaryText)
             Link(destination: URL(string: "https://www.peppercarrot.com/")!) {
                 Text("Read Pepper&Carrot")
@@ -554,7 +554,7 @@ struct MenuView: View {
             }
             Link(destination: Self.privacyURL) {
                 HStack {
-                    Text("Privacy policy (English) — Leaf collects no data.")
+                    Text("Privacy policy (English) — Bracken collects no data.")
                         .leafControlFont(12).foregroundColor(Leaf.text)
                     Spacer()
                     Image(systemName: "arrow.up.right")

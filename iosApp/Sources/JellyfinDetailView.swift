@@ -185,7 +185,7 @@ struct JellyfinDetailView: View {
 
     @ViewBuilder private func shelfStatus(_ connection: JellyfinConnection) -> some View {
         if settings.jellyfinShelf(connection).contains(where: { $0.id == item.id }) {
-            Label("In Leaf", systemImage: "checkmark.circle")
+            Label("In Bracken", systemImage: "checkmark.circle")
                 .leafControlFont(13).foregroundStyle(Leaf.secondaryText)
                 .fixedSize(horizontal: true, vertical: false)
         }
