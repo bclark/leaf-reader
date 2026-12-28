@@ -262,7 +262,9 @@ struct EmptyLibraryView: View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 10) {
                 Image("LeafMark")
+                    .renderingMode(.template)
                     .resizable()
+                    .foregroundStyle(Color(hex: colorScheme == .dark ? 0xF4F0E6 : 0x193B2C))
                     .frame(width: 72, height: 72)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .accessibilityHidden(true)
