@@ -70,9 +70,9 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         XCTAssertTrue(jellyfin.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["onboarding.connect"].isHittable)
         app.buttons["onboarding.withoutJellyfin"].tap()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 5))
         app.terminate(); app.launch()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 10))
         XCTAssertFalse(welcome.exists)
     }
 
@@ -80,9 +80,9 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.staticTexts["onboarding.welcomeTitle"].waitForExistence(timeout: 15))
         app.buttons["onboarding.later"].tap()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 5))
         app.terminate(); app.launch()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 10))
         let add = app.buttons["library.empty.add"]
         XCTAssertTrue(app.buttons["library.empty.connect"].exists)
         XCTAssertFalse(app.buttons["Not now"].exists)
@@ -93,7 +93,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         // iOS 27 presents this confirmation dialog as a popover, dismissed by tapping outside.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertFalse(app.buttons["Copy from Files"].exists)
-        XCTAssertTrue(app.segmentedControls["library.views"].exists)
+        XCTAssertTrue(app.libraryViews.exists)
     }
 
     func testDarkLargeTextOnboardingKeepsSetupAndSkipReachable() {
@@ -123,7 +123,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         done.tap()
         let skip = app.buttons["onboarding.withoutJellyfin"]
         reveal(skip, app: app); skip.tap()
-        XCTAssertTrue(app.buttons["library.views"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["onboarding.welcomeTitle"].exists)
     }
 
@@ -140,7 +140,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         XCTAssertEqual(jellyfin.label, "Conecta tu biblioteca de Jellyfin")
         capture("onboarding-jellyfin-es-MX", app: app)
         app.buttons["onboarding.withoutJellyfin"].tap()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 5))
     }
 
     func testFileImportFailureCanRetryAndPublishedComicReadsLocally() {
@@ -169,12 +169,12 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         pick("Onboarding Invalid")
         let error = app.alerts["Import failed"]
         XCTAssertTrue(error.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.segmentedControls["library.views"].exists)
+        XCTAssertFalse(app.libraryViews.exists)
         capture("onboarding-import-failure", app: app)
         error.buttons["OK"].tap()
         XCTAssertTrue(app.staticTexts["onboarding.welcomeTitle"].waitForExistence(timeout: 5))
         pick("Onboarding Good")
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["onboarding.welcomeTitle"].exists)
         app.terminate(); app.launch()
@@ -241,7 +241,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         XCTAssertTrue(signIn.isHittable && signIn.isEnabled); signIn.tap()
         let consentError = app.staticTexts["HTTP requires your permission and a local-network address. Use HTTPS for remote servers."]
         XCTAssertTrue(consentError.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.segmentedControls["library.views"].exists)
+        XCTAssertFalse(app.libraryViews.exists)
         capture("onboarding-connection-consent-failure", app: app)
         let consent = app.switches["Allow unencrypted local HTTP"]
         XCTAssertEqual(consent.value as? String, "0")
@@ -250,7 +250,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         XCTAssertTrue(signIn.isEnabled, "A recoverable sign-in error must retain the password for retry")
         for _ in 0..<6 { if signIn.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(signIn.isEnabled && signIn.isHittable); signIn.tap()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["onboarding.jellyfinTitle"].exists)
         capture("onboarding-verified-connection-library", app: app)
@@ -298,7 +298,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         XCTAssertEqual(app.textFields["Server URL"].value as? String, "http://127.0.0.1:56823")
         XCTAssertEqual(app.textFields["Username"].value as? String, "fixture")
         signIn.tap()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["onboarding.jellyfinTitle"].exists)
     }
 
@@ -331,12 +331,12 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
     /// Recovery for a failed fixture run; the runner verifies the persisted loopback identity first.
     func testDisconnectOwnedLoopbackFixture() {
         let app = launch()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 15))
         disconnectFixture(app)
     }
 
     private func disconnectFixture(_ app: XCUIApplication) {
-        let add = app.buttons["Add comics"]
+        let add = app.buttons["library.add"]
         XCTAssertTrue(add.waitForExistence(timeout: 5) && add.isHittable); add.tap()
         app.buttons["From Jellyfin"].tap()
         let disconnect = app.buttons["Disconnect"]
@@ -346,7 +346,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         disconnect.tap()
         XCTAssertTrue(app.textFields["Server URL"].waitForExistence(timeout: 10))
         app.navigationBars.buttons["Done"].tap()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 5))
     }
 
     func testSeriesPeelPromotesLoadedArtworkWithoutOutgoingFlash() {
@@ -436,7 +436,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         app.buttons["Back"].tap()
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         XCTAssertEqual(resume.label, resumeLabel)
-        app.segmentedControls["library.views"].buttons["All"].tap()
+        app.libraryViews.buttons["All"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", cinematicTitle + ", Jellyfin")).firstMatch.waitForExistence(timeout: 5))
         capture("clean-library-all", app: app)
         finishCinematicFixture(app)
@@ -444,8 +444,8 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
 
     func testServerOnlyComicsCanBePickedAndKeepTheirListGridAfterRelaunch() {
         let app = connectCinematicFixture()
-        app.segmentedControls["library.views"].buttons["Lists"].tap()
-        app.buttons["Create Reading List"].tap()
+        app.libraryViews.buttons["Lists"].tap()
+        app.buttons["library.add"].tap()
         let name = app.textFields["library.newListName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap(); name.typeText("QA Remote List")
@@ -462,31 +462,30 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         XCTAssertTrue(member.waitForExistence(timeout: 5))
         capture("remote-list-grid", app: app)
         XCTAssertFalse(app.staticTexts["THIS LIST IS EMPTY"].exists)
-        app.buttons["collection.options"].tap()
-        app.buttons["Add comics"].tap()
+        app.buttons["collection.add"].tap()
         XCTAssertTrue(app.navigationBars["Add Comics to List"].waitForExistence(timeout: 5))
         capture("remote-list-picker-excludes-existing", app: app)
         XCTAssertFalse(app.buttons[choiceID].exists, "An existing remote member must not appear twice in the picker")
         app.navigationBars.buttons["Cancel"].tap()
         app.buttons["Back"].tap()
         app.terminate(); app.launch()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 15))
-        app.segmentedControls["library.views"].buttons["Lists"].tap()
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 15))
+        app.libraryViews.buttons["Lists"].tap()
         let list = app.buttons["QA Remote List"].firstMatch
         reveal(list, app: app); list.tap()
         XCTAssertTrue(member.waitForExistence(timeout: 5), "Remote membership must survive relaunch without a download")
         capture("remote-list-relaunch", app: app)
-        app.buttons["collection.options"].tap()
+        app.buttons["collection.more"].tap()
         app.buttons["Delete Reading List"].tap()
         app.alerts.buttons["Delete"].tap()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 5))
-        app.segmentedControls["library.views"].buttons["Series"].tap()
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 5))
+        app.libraryViews.buttons["Series"].tap()
         disconnectFixture(app)
     }
 
     func testHiddenCaptionsKeepReadingAndAvailabilityIndependent() {
         let app = connectCinematicFixture()
-        app.segmentedControls["library.views"].buttons["All"].tap()
+        app.libraryViews.buttons["All"].tap()
         func card(_ title: String) -> XCUIElement {
             let entry = app.buttons[title + ", Jellyfin"].firstMatch
             for _ in 0..<4 where !entry.isHittable { app.scrollViews.firstMatch.swipeDown() }
@@ -530,7 +529,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
     func testRetinaCoverRequestsFollowColumnsAndRotation() {
         let app = connectCinematicFixture()
         defer { XCUIDevice.shared.orientation = .portrait }
-        app.segmentedControls["library.views"].buttons["All"].tap()
+        app.libraryViews.buttons["All"].tap()
         let card = app.buttons[cinematicTitle + ", Jellyfin"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         func columns(_ count: Int) {
@@ -554,7 +553,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let portrait = NSPredicate { _, _ in app.frame.height > app.frame.width }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: app)], timeout: 10), .completed)
-        app.segmentedControls["library.views"].buttons["Series"].tap()
+        app.libraryViews.buttons["Series"].tap()
         capture("retina-covers-series-portrait", app: app)
         disconnectFixture(app)
     }
@@ -576,7 +575,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         for _ in 0..<6 { if signIn.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(signIn.isEnabled && signIn.isHittable)
         signIn.tap()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 15))
         return app
     }
 
@@ -608,7 +607,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
     private func finishCinematicFixture(_ app: XCUIApplication) {
         app.terminate()
         let english = launch()
-        XCTAssertTrue(english.segmentedControls["library.views"].waitForExistence(timeout: 10))
+        XCTAssertTrue(english.libraryViews.waitForExistence(timeout: 10))
         disconnectFixture(english)
     }
 

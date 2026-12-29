@@ -24,7 +24,7 @@ struct JellyfinCatalogueStatus: View {
                 .frame(minHeight: 44)
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, CollectionLayout.margin)
     }
 }
 
@@ -102,7 +102,7 @@ struct JellyfinMainGrid: View {
                 }
             }
         }
-        .padding(18)
+        .padding(CollectionLayout.margin)
         .task(id: [query, catalogue.libraryID ?? "", browser.connection?.id ?? ""]) {
             if !downloadedOnly { await catalogue.search(query, browser: browser) }
         }
@@ -212,7 +212,6 @@ struct JellyfinGroupView: View {
 
     var body: some View {
         ScrollView {
-            UnreadFilterChip(isOn: $unreadOnly).padding(.horizontal)
             Toggle("Downloaded only", isOn: $downloadedOnly).padding()
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 18) {
                 ForEach(currentBooks.filter {
@@ -354,7 +353,7 @@ struct JellyfinSavedShelfSection: View {
                     .font(.subheadline).foregroundStyle(Leaf.secondaryText)
             }
         }
-        .padding(18)
+        .padding(CollectionLayout.margin)
         .navigationDestination(isPresented: Binding(get: { openedGroupID != nil },
             set: { if !$0 { openedGroupID = nil } })) {
             if let id = openedGroupID {

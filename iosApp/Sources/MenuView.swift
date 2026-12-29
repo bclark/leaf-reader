@@ -535,7 +535,7 @@ struct MenuView: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
-            Text("Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Leaf.")
+            Text("Welcome screen and screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0 (cropped). Comics are not included with Leaf.")
                 .leafControlFont(12).foregroundColor(Leaf.secondaryText)
             Link(destination: URL(string: "https://www.peppercarrot.com/")!) {
                 Text("Read Pepper&Carrot")

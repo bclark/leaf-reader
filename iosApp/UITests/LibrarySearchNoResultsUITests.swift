@@ -1,6 +1,7 @@
 import XCTest
 
-/// LEAF-35: the floating "Add comics" button must not cover CLEAR SEARCH while a focused search has no results.
+/// LEAF-35: nothing may cover CLEAR SEARCH while a focused search has no results. Add comics now sits in
+/// the top bar and the keyboard covers the floating tab bar, so both stay out of its way.
 /// Runs only on task-owned simulators seeded with synthetic local files (non-empty library).
 final class LibrarySearchNoResultsUITests: XCTestCase {
     private let query = "zzqq9"
@@ -24,7 +25,7 @@ final class LibrarySearchNoResultsUITests: XCTestCase {
 
     /// Opens search and types the no-result query; returns the search field with the keyboard up.
     private func openNoResultSearch(_ app: XCUIApplication) -> XCUIElement {
-        XCTAssertTrue(app.buttons["Add comics"].waitForExistence(timeout: 15), "seeded non-empty library shows Add comics")
+        XCTAssertTrue(app.buttons["library.add"].waitForExistence(timeout: 15), "seeded non-empty library shows Add comics")
         let open = app.buttons["SEARCH COMICS, SERIES OR LISTS…"]
         XCTAssertTrue(open.waitForExistence(timeout: 5)); open.tap()
         let field = app.textFields.firstMatch
@@ -46,28 +47,27 @@ final class LibrarySearchNoResultsUITests: XCTestCase {
         XCTAssertEqual((field.value as? String)?.lowercased(), query, "query is preserved")
     }
 
-    func testAddComicsHidesWhileFocusedNoResultsAndReturnsAfterClear() {
+    func testClearSearchStaysReachableWhileFocused() {
         let app = launch(); let field = openNoResultSearch(app)
         XCTAssertTrue(noResultsText(app).waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.exists, "keyboard is up")
-        XCTAssertFalse(app.buttons["Add comics"].exists, "Add comics must not cover CLEAR SEARCH")
         guard let clear = inlineClearSearch(app) else { return XCTFail("inline CLEAR SEARCH button not found") }
+        XCTAssertFalse(clear.frame.intersects(app.buttons["library.add"].frame), "Add comics must not cover CLEAR SEARCH")
         XCTAssertTrue(clear.isHittable, "CLEAR SEARCH is visible and reachable with the keyboard up")
         capture("leaf35-keyboard-up-clear-search")
         clear.tap()
-        XCTAssertTrue(app.buttons["Add comics"].waitForExistence(timeout: 5), "Add comics returns after clearing")
+        XCTAssertTrue(app.buttons["library.add"].waitForExistence(timeout: 5), "Add comics stays available")
         XCTAssertEqual(field.value as? String, placeholder, "field is empty, showing its placeholder")
         XCTAssertFalse(noResultsText(app).exists, "no-results state is gone and seeded results are back")
         XCTAssertNil(inlineClearSearch(app))
         capture("leaf35-after-clear")
-        app.buttons["Add comics"].tap()
+        app.buttons["library.add"].tap()
         XCTAssertTrue(app.buttons["Copy from Files"].waitForExistence(timeout: 5), "import dialog opens")
     }
 
-    func testAddComicsReturnsWhenKeyboardDismissedAndAfterClose() {
+    func testNoResultsSurviveKeyboardDismissalAndClose() {
         let app = launch(); let field = openNoResultSearch(app)
         XCTAssertTrue(app.keyboards.firstMatch.exists, "keyboard is up")
-        XCTAssertFalse(app.buttons["Add comics"].exists)
         // Dismiss focus with the keyboard's Return key; the search stays open with its query.
         let returnKey = app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'return'")).firstMatch
         XCTAssertTrue(returnKey.waitForExistence(timeout: 3), "keyboard Return key is available")
@@ -77,19 +77,17 @@ final class LibrarySearchNoResultsUITests: XCTestCase {
         XCTAssertTrue(field.exists, "search field stays open")
         assertQueryHeld(field)
         XCTAssertTrue(noResultsText(app).exists, "no-results state persists")
-        XCTAssertTrue(app.buttons["Add comics"].waitForExistence(timeout: 5), "Add comics returns once focus exits")
+        XCTAssertTrue(app.libraryViews.buttons["All"].isHittable, "tabs are reachable once the keyboard leaves")
         capture("leaf35-keyboard-dismissed")
-        // Closing search from a no-result query also leaves Add comics available.
         app.buttons["Close"].tap()
         XCTAssertFalse(field.waitForExistence(timeout: 2), "search closed")
-        XCTAssertTrue(app.buttons["Add comics"].exists, "Add comics present after Close")
+        XCTAssertTrue(app.buttons["library.add"].exists, "Add comics present after Close")
     }
 
-    func testAddComicsReturnsWhenSearchClosedWhileFocused() {
+    func testClosingAFocusedSearchClearsNoResults() {
         let app = launch(); _ = openNoResultSearch(app)
-        XCTAssertFalse(app.buttons["Add comics"].exists)
         app.buttons["Close"].tap()
-        XCTAssertTrue(app.buttons["Add comics"].waitForExistence(timeout: 5), "Add comics returns when search closes")
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 5))
         XCTAssertFalse(noResultsText(app).exists)
     }
 }

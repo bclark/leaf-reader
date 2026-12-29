@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Dedicated screen for a series stack, matching Android's SeriesDetailScreen.kt.
-/// One gold button continues reading; filtering, marking, adding and removing live in the header menu.
+/// A floating bar holds every series action, with play in the middle.
 struct SeriesDetailView: View {
     let seriesName: String
     let volume: String?
@@ -22,6 +22,7 @@ struct SeriesDetailView: View {
     @State private var addSearchQuery = ""
     @State private var showRemoveComicsSheet = false
     @State private var comicToRemove: URL?
+    @State private var markAllUndo: MarkAllUndo?
 
     private var visibleLinks: [LinkedComic] { availableCopies == nil ? linkedFiles?.comics ?? [] : [] }
 
@@ -38,6 +39,7 @@ struct SeriesDetailView: View {
     }
 
     private func open(_ url: URL) {
+        markAllUndo = nil
         if let comic = linkedFiles?.comic(for: url) { openLinked = comic }
         else if url.isFileURL { openComic = OpenComic(url: url) }
     }
@@ -47,6 +49,18 @@ struct SeriesDetailView: View {
             if let comic = linkedFiles?.comic(for: url) { linkedFiles?.markRead(comic, read: read) }
         }
         library.markComicsRead(urls: urls.filter(\.isFileURL), read: read)
+    }
+
+    private func markAll() {
+        let read = !allRead
+        let undo = MarkAllUndo(urls: seriesComics, read: read)
+        mark(seriesComics, read: read)
+        markAllUndo = undo
+    }
+
+    private func remove(_ urls: [URL]) {
+        updateSeries(urls, name: nil, volume: nil)
+        if seriesError == nil && seriesComics.isEmpty { onDismiss() }
     }
 
     private func updateSeries(_ urls: [URL], name: String?, volume: String?) {
@@ -79,11 +93,16 @@ struct SeriesDetailView: View {
     }
 
     private var summaryText: String {
-        let status = seriesComics.isEmpty
+        var parts: [String] = []
+        if let volume, !volume.isEmpty { parts.append(volume) }
+        parts.append(seriesComics.isEmpty
             ? String(localized: "\(0) comics")
-            : String(localized: "\(completedCount) of \(seriesComics.count) read")
-        guard let volume, !volume.isEmpty else { return status }
-        return volume + " · " + status
+            : String(localized: "\(completedCount) of \(seriesComics.count) read"))
+        if !allRead, let nextUnread {
+            let next = title(for: nextUnread)
+            parts.append(String(localized: "Next: \(next)"))
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var visibleComics: [URL] {
@@ -111,6 +130,11 @@ struct SeriesDetailView: View {
                 }
             }
         }
+        .floatingBar { dock }
+        .markAllUndoToast($markAllUndo) {
+            linkedFiles?.objectWillChange.send()
+            library.refresh(backfill: false)
+        }
         .leafAppearance(settings.theme)
         .navigationBarHidden(true)
         .comicReaderPresentation(item: $openComic, namespace: coverTransition) {
@@ -135,7 +159,7 @@ struct SeriesDetailView: View {
             Button("Cancel", role: .cancel) { comicToRemove = nil }
             Button("Remove", role: .destructive) {
                 if let url = comicToRemove {
-                    updateSeries([url], name: nil, volume: nil)
+                    remove([url])
                 }
                 comicToRemove = nil
             }
@@ -145,20 +169,18 @@ struct SeriesDetailView: View {
     }
 
     private var appBar: some View {
-        CollectionHeader(title: seriesName, subtitle: summaryText, optionsLabel: "Series options",
-            onBack: onDismiss) {
-            Toggle(isOn: $unreadOnly) { Label("Unread only", systemImage: "book.closed") }
+        CollectionHeader(title: seriesName, subtitle: summaryText, onBack: onDismiss)
+    }
+
+    private var dock: some View {
+        CollectionDock(unreadOnly: $unreadOnly, isEmpty: seriesComics.isEmpty, allRead: allRead,
+            playName: heroButtonText, markAll: markAll,
+            play: { if let nextUnread { open(nextUnread) } }, add: showAddComics) {
             if !seriesComics.isEmpty {
-                Button { mark(seriesComics, read: !allRead) } label: {
-                    if allRead { Label("Mark all as unread", systemImage: "arrow.uturn.backward") }
-                    else { Label("Mark all as read", systemImage: "checkmark.circle") }
+                FloatingBarButton(title: "Remove", name: "Remove comics", systemImage: "minus.circle") {
+                    showRemoveComicsSheet = true
                 }
-            }
-            Button(action: showAddComics) { Label("Add comics", systemImage: "plus") }
-            if !seriesComics.isEmpty {
-                Button { showRemoveComicsSheet = true } label: {
-                    Label("Remove comics", systemImage: "rectangle.badge.minus")
-                }
+                .accessibilityIdentifier("collection.remove")
             }
         }
     }
@@ -167,18 +189,17 @@ struct SeriesDetailView: View {
         RemoveFromSeriesSheet(comics: seriesComics, linkedFiles: linkedFiles, title: { title(for: $0) },
             onCancel: { showRemoveComicsSheet = false },
             onRemove: { urls in
-                updateSeries(urls, name: nil, volume: nil)
                 showRemoveComicsSheet = false
+                remove(urls)
             })
     }
 
     private func content(for width: CGFloat) -> some View {
-        let cols = max(2, min(settings.libraryColumns, width >= 600 ? 4 : (width >= 380 ? 3 : 2)))
+        let cols = CollectionLayout.columns(settings.libraryColumns, width: width)
         let gridColumns = Array(repeating: GridItem(.flexible(), spacing: CollectionLayout.gutter, alignment: .top), count: cols)
 
         return ScrollView {
             VStack(spacing: CollectionLayout.sectionSpacing) {
-                primaryAction
                 if unreadOnly {
                     CollectionFilterRow(text: String(localized: "Showing \(visibleComics.count) unread")) {
                         unreadOnly = false
@@ -231,13 +252,7 @@ struct SeriesDetailView: View {
             }
             .padding(.horizontal, CollectionLayout.margin)
             .padding(.top, 16)
-            .padding(.bottom, 24)
-        }
-    }
-
-    private var primaryAction: some View {
-        CollectionPrimaryButton(title: heroButtonText, systemImage: nextUnread == nil ? "plus" : "play.fill") {
-            if let nextUnread { open(nextUnread) } else { showAddComics() }
+            .padding(.bottom, FloatingBarLayout.clearance)
         }
     }
 

@@ -5,29 +5,27 @@ struct ContinueReadingCard: View {
     @EnvironmentObject private var settings: LeafSettings
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.displayScale) private var displayScale
-    private var coverPixels: Int { CoverResolution.pixels(width: compact ? 52 : wide ? 76 : 92, scale: displayScale) }
+    private var coverPixels: Int { CoverResolution.pixels(width: wide ? 76 : 92, scale: displayScale) }
     @ObservedObject private var covers = CoverLoader.shared
     let item: LibraryContinueItem
     let client: JellyfinClient?
     let profileID: String?
     let wide: Bool
-    var compact = false
     var linkedCover: UIImage? = nil
     let open: () -> Void
     @State private var cover: UIImage?
 
     var body: some View {
         Button(action: open) {
-            let compactRow = compact && !typeSize.isAccessibilitySize
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                : AnyLayout(HStackLayout(alignment: compactRow ? .center : .top, spacing: 14))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
             layout {
                 Group {
                     if let cover = linkedCover ?? cover { LibraryCoverArtwork(image: cover) }
                     else { GeneratedCover(title: item.title, columns: 4) }
                 }
-                .frame(width: compactRow ? 52 : wide ? 76 : 92, height: compactRow ? 74 : wide ? 108 : 131)
+                .frame(width: wide ? 76 : 92, height: wide ? 108 : 131)
                 .clipShape(RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 8) {
                     if !wide {
@@ -36,7 +34,7 @@ struct ContinueReadingCard: View {
                     }
                     Text(item.title)
                         .font(.custom("SchibstedGrotesk-ExtraBold", size: wide ? 20 : 22, relativeTo: .title3))
-                        .foregroundColor(Leaf.text).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        .foregroundColor(Leaf.text).lineLimit(typeSize.isAccessibilitySize ? nil : (wide ? 1 : 2))
                         .multilineTextAlignment(.leading)
                     if item.linked != nil { Text("Files").leafControlFont(11, weight: 700).foregroundStyle(Leaf.goldText) }
                     Group {
@@ -51,11 +49,11 @@ struct ContinueReadingCard: View {
                             }
                         }.frame(height: 4).accessibilityHidden(true)
                     }
-                    if !compactRow { Spacer(minLength: 8); continueLabel }
+                    if !wide { Spacer(minLength: 8) }
+                    continueLabel
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(minHeight: compactRow || typeSize.isAccessibilitySize ? nil : (wide ? 108 : 131), alignment: .top)
-                if compactRow { continueLabel.frame(width: 140) }
+                .frame(minHeight: typeSize.isAccessibilitySize ? nil : (wide ? 108 : 131), alignment: .top)
             }
             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .background(settings.groundSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -80,10 +78,13 @@ struct ContinueReadingCard: View {
 
     private var continueLabel: some View {
         HStack(spacing: 8) {
-            Image(systemName: "book").font(.system(size: 17, weight: .semibold))
-            Text("Continue").leafControlFont(16, weight: 700)
+            Image(systemName: "book").font(.system(size: wide ? 14 : 17, weight: .semibold))
+            Text("Continue").leafControlFont(wide ? 14 : 16, weight: 700)
         }
-        .foregroundColor(Leaf.ink).frame(maxWidth: .infinity, minHeight: 44)
+        .foregroundColor(Leaf.ink)
+        .padding(.horizontal, wide ? 14 : 0)
+        // The whole card is the button, so the shorter wide label keeps a full-size target.
+        .frame(maxWidth: wide ? nil : .infinity, minHeight: wide ? 36 : 44)
         .background(Leaf.ochre, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 

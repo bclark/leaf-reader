@@ -27,9 +27,7 @@ final class LibraryAppearanceUITests: XCTestCase {
         let image = XCTAttachment(screenshot: app.screenshot()); image.name = name; image.lifetime = .keepAlways; add(image)
     }
     private func choose(_ app: XCUIApplication, _ view: String) {
-        let selector = app.segmentedControls["library.views"]
-        if selector.exists { selector.buttons[view].tap() }
-        else { app.buttons["library.views"].tap(); app.buttons[view].tap() }
+        app.libraryViews.buttons[view].tap()
     }
     func testEightCombinationsAndRelaunch() {
         let app = launch()
@@ -317,19 +315,25 @@ final class SettingsDisclosureUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Leave a tip"].isHittable)
         capture(app, "tip-visible-in-settings")
         app.buttons["Back"].tap()
-        let columns = app.buttons["library.columns"]
-        XCTAssertTrue(columns.waitForExistence(timeout: 5))
-        columns.tap()
+        // Wide screens only: Grid Columns is a submenu of the library menu.
+        func openColumns() {
+            XCTAssertTrue(app.buttons["MENU"].waitForExistence(timeout: 10))
+            app.buttons["MENU"].tap()
+            let columns = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Grid Columns")).firstMatch
+            XCTAssertTrue(columns.waitForExistence(timeout: 5))
+            columns.tap()
+            XCTAssertTrue(app.buttons["6 columns"].waitForExistence(timeout: 5))
+        }
+        openColumns()
         app.buttons["6 columns"].tap()
-        XCTAssertEqual(columns.value as? String, "6")
-        capture(app, "library-six-column-bar")
+        capture(app, "library-six-columns")
         app.terminate()
         app.launch()
-        XCTAssertTrue(columns.waitForExistence(timeout: 10))
-        XCTAssertEqual(columns.value as? String, "6")
-        columns.tap()
+        openColumns()
+        XCTAssertTrue(app.buttons["6 columns"].isSelected)
         app.buttons["3 columns"].tap()
-        XCTAssertEqual(columns.value as? String, "3")
+        openColumns()
+        XCTAssertTrue(app.buttons["3 columns"].isSelected)
     }
 
     func testSettingsDisclosuresRetainPreferencesAndDestinations() throws {

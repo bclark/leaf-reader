@@ -88,7 +88,7 @@ final class ContextualTipUITests: XCTestCase {
         XCTAssertTrue(app.buttons["library.continue"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["tipPrompt.title"].exists)
         finishNext(4, app)
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["tipPrompt.title"].exists)
         openVoluntarySupport(app)
     }
@@ -102,7 +102,7 @@ final class ContextualTipUITests: XCTestCase {
         XCTAssertTrue(app.buttons["library.continue"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["tipPrompt.title"].exists)
         finishNext(4, app)
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["tipPrompt.title"].exists)
         capture("not-now-persists-after-reader-relaunch", app)
     }

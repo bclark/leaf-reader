@@ -1,21 +1,23 @@
 import SwiftUI
 
-/// Shared controls for the series and reading list screens: a header that carries progress and one
-/// options menu, a single gold action, and a quiet line that only appears while a filter is on.
+/// Shared pieces of the series and reading list screens: a header that carries progress, a quiet
+/// line that only appears while a filter is on, and the sheets their floating bar opens.
 enum CollectionLayout {
     static let margin: CGFloat = 16
     static let gutter: CGFloat = 12
     static let sectionSpacing: CGFloat = 16
-    static let controlHeight: CGFloat = 48
-    static let controlRadius: CGFloat = 12
+
+    /// Phones cap the library's column setting so covers stay legible; wider screens follow it.
+    static func columns(_ preferred: Int, width: CGFloat) -> Int {
+        let limit = width >= 600 ? 6 : (width >= 380 ? 3 : 2)
+        return max(2, min(preferred, limit))
+    }
 }
 
-struct CollectionHeader<Options: View>: View {
+struct CollectionHeader: View {
     let title: String
     let subtitle: String
-    let optionsLabel: LocalizedStringKey
     let onBack: () -> Void
-    @ViewBuilder let options: () -> Options
 
     var body: some View {
         HStack(spacing: 4) {
@@ -39,56 +41,18 @@ struct CollectionHeader<Options: View>: View {
                     .accessibilityIdentifier("collection.summary")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            Menu(content: options) {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 18, weight: .bold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(Text(optionsLabel))
-            .accessibilityIdentifier("collection.options")
         }
         .foregroundColor(Leaf.paperWhite)
-        .tint(Leaf.paperWhite)
-        .padding(.horizontal, 4)
+        .padding(.leading, 4)
+        .padding(.trailing, 16)
         .padding(.vertical, 8)
         .background(Leaf.leafPrimary.ignoresSafeArea(edges: .top))
     }
 }
 
-/// The one gold button on a collection screen.
-struct CollectionPrimaryButton: View {
-    @Environment(\.isEnabled) private var isEnabled
-    let title: String
-    let systemImage: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 14, weight: .bold))
-                    .accessibilityHidden(true)
-                Text(title)
-                    .leafControlFont(16, weight: 700)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-            }
-            .foregroundColor(Leaf.ink)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: CollectionLayout.controlHeight)
-            .background(Leaf.ochre, in: RoundedRectangle(cornerRadius: CollectionLayout.controlRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.45)
-        .accessibilityIdentifier("collection.primary")
-    }
-}
-
 struct CollectionFilterRow: View {
     let text: String
+    var identifier = "collection.showAll"
     let onClear: () -> Void
 
     var body: some View {
@@ -105,7 +69,7 @@ struct CollectionFilterRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("collection.showAll")
+            .accessibilityIdentifier(identifier)
         }
     }
 }

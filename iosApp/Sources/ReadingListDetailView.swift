@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Dedicated screen for a custom reading list, matching Android's ReadingListDetailScreen.kt.
-/// One gold button continues reading; filtering, adding, ordering, renaming and deleting live in the header menu.
+/// A floating bar holds the list actions, with play in the middle and the rest under More.
 struct ReadingListDetailView: View {
     let listId: String
     @ObservedObject var library: LibraryStore
@@ -26,6 +26,7 @@ struct ReadingListDetailView: View {
     @State private var renameInput = ""
     @State private var showDeleteListAlert = false
     @State private var comicToRemove: String?
+    @State private var markAllUndo: MarkAllUndo?
     @State private var selectedRemote: JellyfinBook?
     @State private var readableCopies: Set<URL> = []
     @ObservedObject private var covers = CoverLoader.shared
@@ -63,9 +64,11 @@ struct ReadingListDetailView: View {
 
     private var summaryText: String {
         let progressKnown = !members.isEmpty && members.allSatisfy { $0.completed != nil }
-        return progressKnown
+        let status = progressKnown
             ? String(localized: "\(completedCount) of \(members.count) read")
             : String(localized: "\(members.count) comics")
+        guard !allRead, let next = nextUnread else { return status }
+        return status + " · " + String(localized: "Next: \(next.title)")
     }
 
     private var visibleMembers: [ReadingListMember] {
@@ -83,9 +86,12 @@ struct ReadingListDetailView: View {
         !members.isEmpty && members.allSatisfy { $0.url != nil || $0.linked != nil }
     }
 
-    private func markAll(read: Bool) {
+    private func markAll() {
+        let read = !allRead
+        let undo = MarkAllUndo(urls: members.compactMap { $0.url ?? $0.linked?.progressURL }, read: read)
         for comic in members.compactMap(\.linked) { linkedFiles?.markRead(comic, read: read) }
-        library.markReadingListRead(listId: listId, read: read)
+        library.markComicsRead(urls: members.compactMap(\.url), read: read)
+        markAllUndo = undo
     }
 
     private func showAddComics() {
@@ -95,6 +101,7 @@ struct ReadingListDetailView: View {
     }
 
     private func open(_ member: ReadingListMember) {
+        markAllUndo = nil
         if let comic = member.linked { openLinked = comic }
         else if let url = member.url { openComic = OpenComic(url: url) }
         else if let book = member.book { selectedRemote = book }
@@ -116,6 +123,11 @@ struct ReadingListDetailView: View {
                     content(for: geo.size.width)
                 }
             }
+        }
+        .floatingBar { dock }
+        .markAllUndoToast($markAllUndo) {
+            linkedFiles?.objectWillChange.send()
+            library.refresh(backfill: false)
         }
         .leafAppearance(settings.theme)
         .navigationBarHidden(true)
@@ -192,12 +204,29 @@ struct ReadingListDetailView: View {
     }
 
     private var appBar: some View {
-        CollectionHeader(title: currentList?.name ?? String(localized: "Reading List"), subtitle: summaryText,
-            optionsLabel: "List options", onBack: onDismiss) {
-            filterOptions
-            Button(action: showAddComics) { Label("Add comics", systemImage: "plus") }
+        CollectionHeader(title: currentList?.name ?? String(localized: "Reading List"),
+            subtitle: summaryText, onBack: onDismiss)
+    }
+
+    private func isReadable(_ member: ReadingListMember) -> Bool {
+        member.url != nil || member.book != nil || member.linked != nil
+    }
+
+    private var dock: some View {
+        CollectionDock(unreadOnly: $unreadOnly, isEmpty: members.isEmpty, allRead: allRead,
+            canMarkAll: canMarkAll, playName: heroButtonText, canPlay: nextUnread.map(isReadable) ?? false,
+            markAll: markAll, play: { if let nextUnread { open(nextUnread) } }, add: showAddComics) {
+            moreMenu
+        }
+    }
+
+    private var moreMenu: some View {
+        Menu {
             if !allMembers.isEmpty {
                 Button { showOrderSheet = true } label: { Label("Edit order", systemImage: "arrow.up.arrow.down") }
+            }
+            if canFilterDownloads {
+                Toggle(isOn: $downloadedOnly) { Label("Downloaded only", systemImage: "arrow.down.circle") }
             }
             Button {
                 renameInput = currentList?.name ?? ""
@@ -206,20 +235,13 @@ struct ReadingListDetailView: View {
             Button(role: .destructive) { showDeleteListAlert = true } label: {
                 Label("Delete Reading List", systemImage: "trash")
             }
+        } label: {
+            FloatingBarLabel(title: "More", systemImage: "ellipsis")
         }
-    }
-
-    @ViewBuilder private var filterOptions: some View {
-        Toggle(isOn: $unreadOnly) { Label("Unread only", systemImage: "book.closed") }
-        if canFilterDownloads {
-            Toggle(isOn: $downloadedOnly) { Label("Downloaded only", systemImage: "arrow.down.circle") }
-        }
-        if canMarkAll {
-            Button { markAll(read: !allRead) } label: {
-                if allRead { Label("Mark all as unread", systemImage: "arrow.uturn.backward") }
-                else { Label("Mark all as read", systemImage: "checkmark.circle") }
-            }
-        }
+        .menuOrder(.fixed)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("More list options"))
+        .accessibilityIdentifier("collection.more")
     }
 
     private var orderSheet: some View {
@@ -258,12 +280,11 @@ struct ReadingListDetailView: View {
     }
 
     private func content(for width: CGFloat) -> some View {
-        let cols = max(2, min(settings.libraryColumns, width >= 600 ? 4 : (width >= 380 ? 3 : 2)))
+        let cols = CollectionLayout.columns(settings.libraryColumns, width: width)
         let gridColumns = Array(repeating: GridItem(.flexible(), spacing: CollectionLayout.gutter, alignment: .top), count: cols)
 
         return ScrollView {
             VStack(spacing: CollectionLayout.sectionSpacing) {
-                primaryAction
                 if let next = nextUnread, next.url == nil && next.book == nil && next.linked == nil {
                     Text("The list keeps this item. Reconnect its account or restore the local copy to read it.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -281,7 +302,7 @@ struct ReadingListDetailView: View {
             }
             .padding(.horizontal, CollectionLayout.margin)
             .padding(.top, 16)
-            .padding(.bottom, 24)
+            .padding(.bottom, FloatingBarLayout.clearance)
         }
     }
 
@@ -325,14 +346,6 @@ struct ReadingListDetailView: View {
                 .padding(6)
                 .allowsHitTesting(false)
         }
-    }
-
-    private var primaryAction: some View {
-        let target = nextUnread
-        return CollectionPrimaryButton(title: heroButtonText, systemImage: target == nil ? "plus" : "play.fill") {
-            if let target { open(target) } else { showAddComics() }
-        }
-        .disabled(target.map { $0.url == nil && $0.book == nil && $0.linked == nil } ?? false)
     }
 
     private var emptyStateCard: some View {

@@ -456,6 +456,27 @@ final class LibraryStoreTests: XCTestCase {
         }
     }
 
+    func testMarkAllUndoRestoresExactProgressAndUnopenedComics() throws {
+        let urls = ["undo-partial.cbz", "undo-finished.cbz", "undo-unopened.cbz"].map { tempDir.appendingPathComponent($0) }
+        defer { urls.forEach(ReadingProgress.clear) }
+        ReadingProgress.set(urls[0], page: 3, step: 1, total: 8, rtl: true)
+        ReadingProgress.set(urls[1], page: 7, step: -1, total: 8, rtl: false)
+        let before = ReadingProgress.snapshot(urls)
+        XCTAssertEqual(before.count, 2, "An unopened comic has nothing saved")
+
+        for read in [true, false] {
+            let undo = MarkAllUndo(urls: urls, read: read)
+            LibraryStore(directory: tempDir).markComicsRead(urls: urls, read: read)
+            XCTAssertTrue(urls.allSatisfy { ReadingProgress.isCompleted($0) == read })
+            undo.restore()
+            XCTAssertEqual(ReadingProgress.get(urls[0])?.page, 3)
+            XCTAssertEqual(ReadingProgress.get(urls[0])?.rtl, true)
+            XCTAssertFalse(ReadingProgress.isCompleted(urls[0]))
+            XCTAssertEqual(ReadingProgress.isCompleted(urls[1]), before[urls[1]]?.isCompleted)
+            XCTAssertNil(ReadingProgress.get(urls[2]))
+        }
+    }
+
     func testEditOrderReordersRemovesAndKeepsComicsAddedMeanwhile() {
         let list = ReadingListStore.createList(name: "Edit order", itemFilenames: ["edit-a.cbz", "edit-b.cbz", "edit-c.cbz"])
         defer { ReadingListStore.deleteList(id: list.id) }
