@@ -1176,23 +1176,26 @@ class LibraryViewModel(
         }
     }
 
-    /** The last "Read all" that can still be undone, for the series or list screen named by [owner]. */
-    internal data class ReadUndo(val owner: String, val read: Boolean, val before: List<ComicEntity>)
+    /**
+     * The last "Read all" that can still be undone. [label] names the series or list so the offer is clear on
+     * whichever screen shows it; the newest bulk mark replaces an older one, and an Undo only restores a comic
+     * that no later write has touched (see [LibraryRepository.undoMarkRead]).
+     */
+    internal data class ReadUndo(val owner: String, val label: String, val read: Boolean,
+        val marks: List<LibraryRepository.BulkMark>, val at: Long = System.currentTimeMillis())
 
     private val _readUndo = MutableStateFlow<ReadUndo?>(null)
     internal val readUndo: StateFlow<ReadUndo?> = _readUndo
 
+    /** Runs the Undo once: only the caller that takes it off the shelf restores anything. */
     internal fun undoReadAll(undo: ReadUndo) {
-        consumeReadUndo(undo)
-        viewModelScope.launch { undo.before.forEach { repository.undoMarkRead(it, undo.read) } }
+        if (!_readUndo.compareAndSet(undo, null)) return
+        viewModelScope.launch { undo.marks.forEach { repository.undoMarkRead(it) } }
     }
 
-    private suspend fun markAllRead(owner: String, comics: List<ComicEntity>, read: Boolean) {
-        for (comic in comics) {
-            val newPage = if (read) (comic.pageCount - 1).coerceAtLeast(0) else 0
-            repository.saveProgress(comic.id, newPage, 0, explicitPlayed = read)
-        }
-        _readUndo.value = ReadUndo(owner, read, comics)
+    private suspend fun markAllRead(owner: String, label: String, comics: List<ComicEntity>, read: Boolean) {
+        val marks = comics.mapNotNull { repository.markRead(it.id, read) }
+        _readUndo.value = ReadUndo(owner, label, read, marks)
     }
 
     internal fun consumeReadUndo(undo: ReadUndo) {
@@ -1206,7 +1209,7 @@ class LibraryViewModel(
     fun markReadingListRead(listId: Long, read: Boolean, only: Set<Long>? = null) {
         viewModelScope.launch {
             val comics = repository.observeComicsForList(listId).firstOrNull() ?: return@launch
-            markAllRead(listReadOwner(listId), comics.filter { only == null || it.id in only }, read)
+            markAllRead(listReadOwner(listId), repository.observeReadingList(listId).firstOrNull()?.name.orEmpty(), comics.filter { only == null || it.id in only }, read)
         }
     }
 
@@ -1222,7 +1225,7 @@ class LibraryViewModel(
     fun markSeriesRead(seriesName: String, volume: String?, read: Boolean, only: Set<Long>? = null) {
         viewModelScope.launch {
             val matching = seriesMembers(repository.comics.firstOrNull() ?: emptyList(), seriesName, volume)
-            markAllRead(seriesReadOwner(seriesName, volume), matching.filter { only == null || it.id in only }, read)
+            markAllRead(seriesReadOwner(seriesName, volume), seriesName, matching.filter { only == null || it.id in only }, read)
         }
     }
 

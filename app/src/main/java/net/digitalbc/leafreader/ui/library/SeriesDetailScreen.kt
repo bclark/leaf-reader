@@ -115,7 +115,7 @@ fun SeriesDetailScreen(
         })
     }
     val snackbar = remember { SnackbarHostState() }
-    ReadAllUndo(viewModel, seriesReadOwner(seriesName, volume), snackbar)
+    ReadAllUndo(viewModel, snackbar)
     var showRemoveDialog by remember { mutableStateOf(false) }
 
     var showAddComicsDialog by remember { mutableStateOf(false) }

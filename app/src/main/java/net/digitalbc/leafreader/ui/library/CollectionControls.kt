@@ -143,21 +143,35 @@ private fun RowScope.PillAction(icon: ImageVector, label: String, description: S
     }
 }
 
-/** Offers Undo for the "Read all" made on this screen, and lets it go when the screen closes. */
+/** How long a bulk mark stays undoable once it is waiting for a screen that can show it. */
+private const val ReadUndoWindowMs = 2 * 60_000L
+
+/**
+ * Offers Undo for the latest "Read all" on any screen that hosts it (the library, a series, a list). Leaving a
+ * screen only cancels the snackbar showing it: the offer stays with the view model and is shown in full by the
+ * next hosting screen, and its message names the series or list it belongs to.
+ */
 @Composable
-internal fun ReadAllUndo(viewModel: LibraryViewModel, owner: String, host: SnackbarHostState) {
+internal fun ReadAllUndo(viewModel: LibraryViewModel, host: SnackbarHostState) {
     val undo by viewModel.readUndo.collectAsStateWithLifecycle()
+    val action = stringResource(R.string.collection_undo)
     val read = stringResource(R.string.collection_marked_read)
     val unread = stringResource(R.string.collection_marked_unread)
-    val action = stringResource(R.string.collection_undo)
-    LaunchedEffect(undo, owner) {
-        val current = undo?.takeIf { it.owner == owner } ?: return@LaunchedEffect
-        // Long, because nothing asked for confirmation first.
-        val result = host.showSnackbar(if (current.read) read else unread, action, duration = SnackbarDuration.Long)
+    val readNamed = stringResource(R.string.collection_marked_read_named, undo?.label.orEmpty())
+    val unreadNamed = stringResource(R.string.collection_marked_unread_named, undo?.label.orEmpty())
+    LaunchedEffect(undo) {
+        val current = undo ?: return@LaunchedEffect
+        if (System.currentTimeMillis() - current.at > ReadUndoWindowMs) {
+            viewModel.consumeReadUndo(current)
+            return@LaunchedEffect
+        }
+        val text = when {
+            current.label.isEmpty() -> if (current.read) read else unread
+            else -> if (current.read) readNamed else unreadNamed
+        }
+        // Long, because nothing asked for confirmation first. Cancellation (leaving the screen) throws.
+        val result = host.showSnackbar(text, action, duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) viewModel.undoReadAll(current) else viewModel.consumeReadUndo(current)
-    }
-    DisposableEffect(viewModel, owner) {
-        onDispose { viewModel.readUndo.value?.takeIf { it.owner == owner }?.let(viewModel::consumeReadUndo) }
     }
 }
 

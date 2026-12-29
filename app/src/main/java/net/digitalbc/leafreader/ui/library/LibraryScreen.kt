@@ -398,6 +398,7 @@ fun LibraryScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    ReadAllUndo(viewModel, snackbarHostState)
     var pendingDelete by remember { mutableStateOf<ComicEntity?>(null) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
     var showSourceDialog by remember { mutableStateOf(false) }

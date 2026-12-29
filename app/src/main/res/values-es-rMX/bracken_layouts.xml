@@ -23,6 +23,8 @@
     <string name="collection_no_comics">0 cómics</string>
     <string name="collection_marked_read">Se marcaron todos como leídos</string>
     <string name="collection_marked_unread">Se marcaron todos como no leídos</string>
+    <string name="collection_marked_read_named">Se marcaron todos en %1$s como leídos</string>
+    <string name="collection_marked_unread_named">Se marcaron todos en %1$s como no leídos</string>
     <string name="collection_undo">Deshacer</string>
     <string name="collection_back">Atrás</string>
     <string name="collection_issue">Número %1$s</string>

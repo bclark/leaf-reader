@@ -108,6 +108,32 @@ class BrackenScreensTest {
         }
     }
 
+    @Test fun undoSurvivesLeavingTheSeriesScreenAndStaysNamedOnTheNextOne() {
+        seed()
+        val screen = androidx.compose.runtime.mutableStateOf("series")
+        show({
+            when (screen.value) {
+                "series" -> SeriesDetailScreen("Saga", null, viewModel, {}, { screen.value = "library" })
+                "elsewhere" -> androidx.compose.foundation.layout.Box {}
+                else -> Library()
+            }
+        }) {
+            waitForText("1 of 3 read · Next: Saga 2")
+            compose.onNodeWithContentDescription("Mark all as read").performClick()
+            waitForText("Marked all in Saga as read")
+            assertEquals(listOf(19, 19, 19), pages())
+            // Leave to a screen that cannot host it, then arrive at one that can.
+            compose.runOnIdle { screen.value = "elsewhere" }
+            compose.waitForIdle()
+            assertEquals(listOf(19, 19, 19), pages())
+            compose.runOnIdle { screen.value = "library" }
+            waitForText("Marked all in Saga as read")
+            compose.onNodeWithText("Undo").performClick()
+            compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20); pages() == listOf(19, 7, 0) }
+            compose.onNodeWithText("Undo").assertDoesNotExist()
+        }
+    }
+
     @Test fun seriesPlaysTheNextComicAndRemovesChosenOnes() {
         val ids = seed()
         val opened = mutableListOf<Long>()

@@ -1860,6 +1860,35 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun undoAfterReadAllSkipsAComicSavedAgainOnTheMarkedPage() = runBlocking {
+        fakeComicDao.setComics(listOf(
+            createComic(1, "Invincible 01", series = "Invincible", lastPage = 3),
+            createComic(2, "Invincible 02", series = "Invincible", lastPage = 4),
+        ))
+        viewModel.markSeriesRead("Invincible", null, true)
+        val undo = withTimeout(3000) { viewModel.readUndo.first { it != null } }!!
+        // Same page and same read flag as the bulk mark, but a newer write.
+        repository.saveProgress(1, 19, 0, explicitPlayed = true)
+        val newer = fakeComicDao.getAll().sortedBy { it.id }[0]
+        viewModel.undoReadAll(undo)
+        awaitComics { it[1].lastPage == 4 }
+        assertEquals(newer, fakeComicDao.getAll().sortedBy { it.id }[0])
+    }
+
+    @Test
+    fun aSecondUndoTapDoesNotRestoreAnything() = runBlocking {
+        fakeComicDao.setComics(listOf(createComic(1, "Invincible 01", series = "Invincible", lastPage = 3)))
+        viewModel.markSeriesRead("Invincible", null, true)
+        val undo = withTimeout(3000) { viewModel.readUndo.first { it != null } }!!
+        viewModel.undoReadAll(undo)
+        awaitComics { it[0].lastPage == 3 }
+        repository.saveProgress(1, 11, 0)
+        viewModel.undoReadAll(undo)
+        kotlinx.coroutines.delay(200)
+        assertEquals(11, fakeComicDao.getAll().single().lastPage)
+    }
+
+    @Test
     fun readAllMarksOnlyTheComicsTheScreenCounted() = runBlocking {
         fakeComicDao.setComics(listOf(createComic(1, "Invincible 01", series = "Invincible"),
             createComic(2, "Invincible 02", series = "Invincible")))

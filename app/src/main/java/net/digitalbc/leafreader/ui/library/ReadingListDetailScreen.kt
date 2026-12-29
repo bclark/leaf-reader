@@ -142,7 +142,7 @@ fun ReadingListDetailScreen(
             loadRemoteCover = { viewModel.loadJellyfinCover(it) })
         return
     }
-    ReadAllUndo(viewModel, listReadOwner(listId), snackbar)
+    ReadAllUndo(viewModel, snackbar)
     selectedMember?.let { member ->
         AlertDialog(onDismissRequest = { selectedMember = null },
             containerColor = MaterialTheme.colorScheme.surfaceVariant,

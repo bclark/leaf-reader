@@ -23,6 +23,8 @@
     <string name="collection_no_comics">0 comics</string>
     <string name="collection_marked_read">Marked all as read</string>
     <string name="collection_marked_unread">Marked all as unread</string>
+    <string name="collection_marked_read_named">Marked all in %1$s as read</string>
+    <string name="collection_marked_unread_named">Marked all in %1$s as unread</string>
     <string name="collection_undo">Undo</string>
     <string name="collection_back">Back</string>
     <string name="collection_issue">Issue #%1$s</string>
