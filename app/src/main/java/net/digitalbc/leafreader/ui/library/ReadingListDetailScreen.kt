@@ -66,14 +66,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.digitalbc.leafreader.data.db.ComicEntity
-import net.digitalbc.leafreader.ui.brand.halftone
 import net.digitalbc.leafreader.ui.theme.LeafDisplay
 import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.ComicRose
 import net.digitalbc.leafreader.ui.theme.DeepInk
 import net.digitalbc.leafreader.ui.theme.Ink
 import net.digitalbc.leafreader.ui.theme.LeafAccent
-import net.digitalbc.leafreader.ui.theme.LeafSecondary
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -177,8 +175,6 @@ fun ReadingListDetailScreen(
             collectionSubtitle(readCount, scopedMembers.size, nextMember?.takeUnless(::isRead)?.let(::title)), onBack)
 
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            Box(Modifier.matchParentSize().halftone(LeafSecondary, alpha = 0.05f))
-
             LazyVerticalGrid(
                 columns = GridCells.Fixed(actualColumns),
                 modifier = Modifier.fillMaxSize(),

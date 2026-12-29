@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.digitalbc.leafreader.data.db.ComicEntity
 import net.digitalbc.leafreader.ui.brand.comicShadow
-import net.digitalbc.leafreader.ui.brand.halftone
 import net.digitalbc.leafreader.ui.theme.LeafDisplay
 import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.ComicRose
@@ -130,8 +129,6 @@ fun SeriesDetailScreen(
             nextUnread?.title.takeUnless { allCompleted }, volume), onBack)
 
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            Box(Modifier.matchParentSize().halftone(LeafSecondary, alpha = 0.05f))
-
             LazyVerticalGrid(
                 columns = GridCells.Fixed(actualColumns),
                 modifier = Modifier.fillMaxSize(),

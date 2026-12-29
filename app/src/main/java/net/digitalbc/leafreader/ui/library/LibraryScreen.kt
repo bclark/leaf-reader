@@ -831,8 +831,6 @@ fun LibraryScreen(
             onRefresh = { if (!onlyAdded && !recentlyAdded && viewModel.hasJellyfinConfig) catalogue?.refresh() },
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) {
-            Box(Modifier.matchParentSize().halftone(LeafSecondary, alpha = 0.05f))
-
             val gridKey = listOf(viewModel.jellyfinBrowsePositionKey(null),
                 if (remoteMode) catalogueState?.library?.id.orEmpty() else "", onlyAdded.toString(), currentFilter.name,
                 searchQuery, downloadedOnly.toString(), unreadOnly.toString(), recentlyAdded.toString(), remoteSeries.orEmpty(), catalogueState?.collection?.id.orEmpty(), activeShelfSeries?.key.orEmpty())
