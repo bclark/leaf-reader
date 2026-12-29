@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// Dedicated screen for a series stack, matching Android's SeriesDetailScreen.kt.
-/// Uses a compact single-row Hero Status Bar with unified read-progress badge, BookStatusBadgeIcon,
-/// compact START / CONTINUE / RESTART pill, and a pinned bottom-right "+ ADD COMICS" FAB.
+/// One gold button continues reading; filtering, marking, adding and removing live in the header menu.
 struct SeriesDetailView: View {
     let seriesName: String
     let volume: String?
@@ -21,6 +20,7 @@ struct SeriesDetailView: View {
     @State private var showAddComicsSheet = false
     @State private var selectedToAdd: Set<URL> = []
     @State private var addSearchQuery = ""
+    @State private var showRemoveComicsSheet = false
     @State private var comicToRemove: URL?
 
     private var visibleLinks: [LinkedComic] { availableCopies == nil ? linkedFiles?.comics ?? [] : [] }
@@ -71,22 +71,32 @@ struct SeriesDetailView: View {
     }
 
     var heroButtonText: String {
-        guard let target = nextUnread else { return String(localized: "START") }
+        guard let target = nextUnread else { return String(localized: "Add comics") }
         let title = title(for: target)
-        if allRead {
-            let firstTitle = seriesComics.first.map { self.title(for: $0) } ?? title
-            return String(localized: "READ FROM START: \(firstTitle)")
-        }
-        let started = (ReadingProgress.get(target)?.page ?? 0) > 0
-        return started ? String(localized: "CONTINUE: \(title)") : String(localized: "START: \(title)")
+        if allRead { return String(localized: "Read \(title) again") }
+        let started = (ReadingProgress.get(target)?.page ?? 0) > 0 || completedCount > 0
+        return started ? String(localized: "Continue \(title)") : String(localized: "Start \(title)")
     }
 
-    /// Compact action pill label matching Android's redesigned hero card (`START`, `CONTINUE`, `RESTART`).
-    var shortActionLabel: String {
-        guard let target = nextUnread else { return String(localized: "START") }
-        if allRead { return String(localized: "RESTART") }
-        let started = (ReadingProgress.get(target)?.page ?? 0) > 0 || completedCount > 0
-        return started ? String(localized: "CONTINUE") : String(localized: "START")
+    private var summaryText: String {
+        let status = seriesComics.isEmpty
+            ? String(localized: "\(0) comics")
+            : String(localized: "\(completedCount) of \(seriesComics.count) read")
+        guard let volume, !volume.isEmpty else { return status }
+        return volume + " · " + status
+    }
+
+    private var visibleComics: [URL] {
+        seriesComics.filter {
+            (!unreadOnly || !ReadingProgress.isCompleted($0)) &&
+            LibraryBrowseState.matches(searchQuery, values: [$0.lastPathComponent, title(for: $0), seriesName])
+        }
+    }
+
+    private func showAddComics() {
+        selectedToAdd.removeAll()
+        addSearchQuery = ""
+        showAddComicsSheet = true
     }
 
     var body: some View {
@@ -98,37 +108,6 @@ struct SeriesDetailView: View {
                 appBar
                 GeometryReader { geo in
                     content(for: geo.size.width)
-                }
-            }
-
-            // Pinned Bottom-Right Extended FAB (+ ADD COMICS)
-            VStack {
-                Spacer()
-                HStack {
-                    Spacer()
-                    Button {
-                        selectedToAdd.removeAll()
-                        addSearchQuery = ""
-                        showAddComicsSheet = true
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(Leaf.ink)
-                            Text("ADD COMICS")
-                                .font(.custom("SchibstedGrotesk-SemiBold", size: 15, relativeTo: .headline))
-                                .tracking(0.8)
-                                .foregroundColor(Leaf.ink)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .background(Leaf.ochre)
-                        .clipShape(RoundedCornerShape(cornerRadius: 6))
-                        .overlay(RoundedCornerShape(cornerRadius: 6).stroke(Leaf.ink, lineWidth: 2))
-                        .comicShadow(offset: 4, color: .black.opacity(0.75), corner: 6)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(20)
                 }
             }
         }
@@ -145,6 +124,9 @@ struct SeriesDetailView: View {
         )) { Button("OK", role: .cancel) {} } message: { Text(seriesError ?? "") }
         .sheet(isPresented: $showAddComicsSheet) {
             addComicsSheet.leafAppearance(settings.theme)
+        }
+        .sheet(isPresented: $showRemoveComicsSheet) {
+            removeComicsSheet.leafAppearance(settings.theme)
         }
         .alert("Remove from Series?", isPresented: Binding(
             get: { comicToRemove != nil },
@@ -163,60 +145,47 @@ struct SeriesDetailView: View {
     }
 
     private var appBar: some View {
-        HStack(spacing: 14) {
-            Button { onDismiss() } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(Leaf.cream)
-                    .frame(width: 38, height: 38)
-                    .background(Leaf.cream.opacity(0.14))
-                    .clipShape(Circle())
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back")
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(seriesName)
-                    .font(.custom("SchibstedGrotesk-ExtraBold", size: 18, relativeTo: .headline))
-                    .foregroundColor(Leaf.cream)
-                    .lineLimit(1)
-                if let vol = volume, !vol.isEmpty {
-                    Text(vol)
-                        .leafControlFont(11, weight: 600)
-                        .foregroundColor(Leaf.creamMuted)
-                } else {
-                    Text("SERIES COLLECTION")
-                        .leafControlFont(11, weight: 600)
-                        .foregroundColor(Leaf.creamMuted)
+        CollectionHeader(title: seriesName, subtitle: summaryText, optionsLabel: "Series options",
+            onBack: onDismiss) {
+            Toggle(isOn: $unreadOnly) { Label("Unread only", systemImage: "book.closed") }
+            if !seriesComics.isEmpty {
+                Button { mark(seriesComics, read: !allRead) } label: {
+                    if allRead { Label("Mark all as unread", systemImage: "arrow.uturn.backward") }
+                    else { Label("Mark all as read", systemImage: "checkmark.circle") }
                 }
             }
-
-            Spacer()
-            UnreadFilterButton(isOn: $unreadOnly, onBrand: true)
+            Button(action: showAddComics) { Label("Add comics", systemImage: "plus") }
+            if !seriesComics.isEmpty {
+                Button { showRemoveComicsSheet = true } label: {
+                    Label("Remove comics", systemImage: "rectangle.badge.minus")
+                }
+            }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 12)
-        .padding(.bottom, 12)
-        .background(Leaf.leafPrimary.ignoresSafeArea(edges: .top))
+    }
+
+    private var removeComicsSheet: some View {
+        RemoveFromSeriesSheet(comics: seriesComics, linkedFiles: linkedFiles, title: { title(for: $0) },
+            onCancel: { showRemoveComicsSheet = false },
+            onRemove: { urls in
+                updateSeries(urls, name: nil, volume: nil)
+                showRemoveComicsSheet = false
+            })
     }
 
     private func content(for width: CGFloat) -> some View {
         let cols = max(2, min(settings.libraryColumns, width >= 600 ? 4 : (width >= 380 ? 3 : 2)))
-        let spacing: CGFloat = cols >= 4 ? 12 : 16
-        let gridColumns = Array(repeating: GridItem(.flexible(), spacing: spacing), count: cols)
+        let gridColumns = Array(repeating: GridItem(.flexible(), spacing: CollectionLayout.gutter, alignment: .top), count: cols)
 
         return ScrollView {
-            VStack(spacing: 16) {
-                UnreadFilterChip(isOn: $unreadOnly)
-                heroCard
-                LazyVGrid(columns: gridColumns, spacing: cols >= 4 ? 14 : 18) {
-                    ForEach(seriesComics.filter {
-                        (!unreadOnly || !ReadingProgress.isCompleted($0)) &&
-                        LibraryBrowseState.matches(searchQuery, values: [$0.lastPathComponent,
-                            title(for: $0), seriesName])
-                    }, id: \.self) { url in
+            VStack(spacing: CollectionLayout.sectionSpacing) {
+                primaryAction
+                if unreadOnly {
+                    CollectionFilterRow(text: String(localized: "Showing \(visibleComics.count) unread")) {
+                        unreadOnly = false
+                    }
+                }
+                LazyVGrid(columns: gridColumns, spacing: CollectionLayout.sectionSpacing) {
+                    ForEach(visibleComics, id: \.self) { url in
                         let isRead = ReadingProgress.isCompleted(url)
                         let lastPage = ReadingProgress.get(url)?.page ?? 0
                         Group {
@@ -233,8 +202,7 @@ struct SeriesDetailView: View {
                             progress: ReadingProgress.get(url),
                             columns: cols,
                             coverTransition: coverTransition,
-                            onOpen: { open(url) },
-                            onRemove: { comicToRemove = url }
+                            onOpen: { open(url) }
                         )
                             }
                         }
@@ -261,111 +229,16 @@ struct SeriesDetailView: View {
                     }
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, CollectionLayout.margin)
             .padding(.top, 16)
-            .padding(.bottom, 88)
+            .padding(.bottom, 24)
         }
     }
 
-    private var heroCard: some View {
-        let badgeColor = allRead ? BookStatusBadgeIcon.completedGreen : Leaf.ochre
-        let statusText = seriesComics.isEmpty
-            ? String(localized: "0 ISSUES")
-            : String(localized: "\(completedCount) OF \(seriesComics.count) READ")
-        let progressFraction = seriesComics.isEmpty ? 0.0 : Double(completedCount) / Double(seriesComics.count)
-
-        return LeafAdaptiveControls(spacing: 12) {
-            // Left: Unified Read Badge + Slim Progress Bar
-            VStack(alignment: .leading, spacing: 6) {
-                Text(statusText)
-                    .font(.custom("SchibstedGrotesk-SemiBold", size: 12, relativeTo: .headline))
-                    .tracking(0.5)
-                    .foregroundColor(badgeColor)
-                    .lineLimit(1)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Leaf.ink.opacity(0.6))
-                    .clipShape(RoundedCornerShape(cornerRadius: 4))
-                    .overlay(
-                        RoundedCornerShape(cornerRadius: 4)
-                            .stroke(badgeColor.opacity(0.55), lineWidth: 1)
-                    )
-
-                if !seriesComics.isEmpty {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            RoundedCornerShape(cornerRadius: 1.5)
-                                .fill(Leaf.inkSoft.opacity(0.25))
-                            RoundedCornerShape(cornerRadius: 1.5)
-                                .fill(badgeColor)
-                                .frame(width: geo.size.width * CGFloat(min(max(progressFraction, 0), 1)))
-                        }
-                    }
-                    .frame(height: 3)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Right: Book Status Toggle + Compact Start/Continue/Restart Pill
-            if !seriesComics.isEmpty {
-                HStack(spacing: 8) {
-                    Button {
-                        mark(seriesComics, read: !allRead)
-                    } label: {
-                        BookStatusBadgeIcon(isAllCompleted: allRead)
-                            .frame(width: 36, height: 36)
-                            .background(settings.groundSoft)
-                            .clipShape(RoundedCornerShape(cornerRadius: 8))
-                            .overlay(
-                                RoundedCornerShape(cornerRadius: 8)
-                                    .stroke(
-                                        allRead ? BookStatusBadgeIcon.unreadRose.opacity(0.6) : Leaf.secondaryText.opacity(0.35),
-                                        lineWidth: 1
-                                    )
-                            )
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if let target = allRead ? seriesComics.first : nextUnread {
-                        Button {
-                            open(target)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 12, weight: .bold))
-                                Text(shortActionLabel)
-                                    .font(.custom("SchibstedGrotesk-SemiBold", size: 13, relativeTo: .headline))
-                                    .tracking(0.6)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .foregroundColor(Leaf.ink)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .frame(minHeight: 44)
-                            .background(Leaf.ochre)
-                            .clipShape(RoundedCornerShape(cornerRadius: 8))
-                            .overlay(
-                                RoundedCornerShape(cornerRadius: 8)
-                                    .stroke(Leaf.ink, lineWidth: 1.5)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(heroButtonText)
-                    }
-                }
-            }
+    private var primaryAction: some View {
+        CollectionPrimaryButton(title: heroButtonText, systemImage: nextUnread == nil ? "plus" : "play.fill") {
+            if let nextUnread { open(nextUnread) } else { showAddComics() }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(settings.groundSoft)
-        .clipShape(RoundedCornerShape(cornerRadius: 10))
-        .overlay(
-            RoundedCornerShape(cornerRadius: 10)
-                .stroke(Leaf.inkSoft.opacity(0.28), lineWidth: 1)
-        )
-        .comicShadow(offset: 4, color: .black.opacity(0.75), corner: 10)
     }
 
     private var addComicsSheet: some View {
@@ -536,7 +409,6 @@ struct SeriesIssueCard: View {
     var columns: Int = 2
     var coverTransition: Namespace.ID? = nil
     var onOpen: (() -> Void)? = nil
-    var onRemove: (() -> Void)? = nil
 
     @State private var coverPixels = 0
     @State private var cover: UIImage?
@@ -577,29 +449,6 @@ struct SeriesIssueCard: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-
-                // Quick-remove button at top-right matching Android
-                if let onRemove {
-                    VStack {
-                        HStack {
-                            Spacer()
-                            Button(action: onRemove) {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(Leaf.crimson)
-                                    .frame(width: 24, height: 24)
-                                    .background(Leaf.deepInk.opacity(0.85))
-                                    .clipShape(Circle())
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text("Remove from Series"))
-                        }
-                        Spacer()
-                    }
-                    .padding(6)
-                }
 
                 // Issue # badge at bottom-left above progress bar
                 if let badge = issueBadge {
