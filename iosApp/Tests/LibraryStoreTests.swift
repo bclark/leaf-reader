@@ -477,6 +477,15 @@ final class LibraryStoreTests: XCTestCase {
         }
     }
 
+    func testUndoRunsTheGivenRestore() {
+        var restored = 0
+        let undo = MarkAllUndo(message: "Removed") { restored += 1 }
+        XCTAssertEqual(undo.message, "Removed")
+        XCTAssertEqual(restored, 0)
+        undo.restore()
+        XCTAssertEqual(restored, 1)
+    }
+
     func testEditOrderReordersRemovesAndKeepsComicsAddedMeanwhile() {
         let list = ReadingListStore.createList(name: "Edit order", itemFilenames: ["edit-a.cbz", "edit-b.cbz", "edit-c.cbz"])
         defer { ReadingListStore.deleteList(id: list.id) }

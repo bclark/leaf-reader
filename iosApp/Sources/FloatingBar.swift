@@ -133,7 +133,7 @@ struct CollectionDock<Trailing: View>: View {
         HStack(spacing: 0) {
             if !isEmpty {
                 readingActions
-                playButton
+                FloatingBarPlayButton(name: playName, isEnabled: canPlay, action: play)
             }
             FloatingBarButton(title: "Add", name: "Add comics", systemImage: "plus", action: add)
                 .accessibilityIdentifier("collection.add")
@@ -153,41 +153,64 @@ struct CollectionDock<Trailing: View>: View {
             .disabled(!canMarkAll)
             .accessibilityIdentifier("collection.markAll")
     }
+}
 
-    private var playButton: some View {
-        Button(action: play) {
-            Image(systemName: "play.fill")
-                .font(.system(size: 22, weight: .bold))
-                .foregroundColor(Leaf.ink)
-                .offset(x: 2)
+/// The round play button in the middle of a floating bar. While a comic downloads it shows a
+/// spinner, and its action cancels.
+struct FloatingBarPlayButton: View {
+    let name: String
+    var isEnabled = true
+    var isBusy = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            symbol
                 .frame(width: 60, height: 60)
                 .background(Leaf.ochre, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .opacity(canPlay ? 1 : 0.45)
-        .disabled(!canPlay)
+        .opacity(isEnabled ? 1 : 0.45)
+        .disabled(!isEnabled)
         .padding(.horizontal, 6)
-        .accessibilityLabel(Text(verbatim: playName))
-        .accessibilityShowsLargeContentViewer { Label(playName, systemImage: "play.fill") }
+        .accessibilityLabel(Text(verbatim: name))
+        .accessibilityShowsLargeContentViewer { Label(name, systemImage: isBusy ? "xmark" : "play.fill") }
         .accessibilityIdentifier("collection.primary")
+    }
+
+    @ViewBuilder private var symbol: some View {
+        if isBusy {
+            ProgressView().tint(Leaf.ink)
+        } else {
+            Image(systemName: "play.fill")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundColor(Leaf.ink)
+                .offset(x: 2)
+        }
     }
 }
 
-/// What Read all replaced, so Undo can put back each comic's exact page and read state.
+/// A change that can be taken back for a few seconds. For Read all, Undo puts back each comic's
+/// exact page and read state.
 struct MarkAllUndo: Identifiable {
     let id = UUID()
     let message: String
-    let urls: [URL]
-    let saved: [URL: Progress]
+    private let putBack: () -> Void
 
-    init(urls: [URL], read: Bool) {
-        self.urls = urls
-        saved = ReadingProgress.snapshot(urls)
-        message = read ? String(localized: "Marked all as read") : String(localized: "Marked all as unread")
+    init(message: String, restore: @escaping () -> Void) {
+        self.message = message
+        putBack = restore
     }
 
-    func restore() { ReadingProgress.restore(saved, for: urls) }
+    init(urls: [URL], read: Bool) {
+        let saved = ReadingProgress.snapshot(urls)
+        self.init(message: read ? String(localized: "Marked all as read") : String(localized: "Marked all as unread")) {
+            ReadingProgress.restore(saved, for: urls)
+        }
+    }
+
+    func restore() { putBack() }
 }
 
 private struct MarkAllUndoToast: ViewModifier {

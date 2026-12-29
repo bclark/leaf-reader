@@ -258,13 +258,14 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         XCTAssertTrue(serverContinue.waitForExistence(timeout: 10))
         XCTAssertTrue(serverContinue.label.contains("QA Server Continue"))
         serverContinue.tap()
-        XCTAssertTrue(app.navigationBars["QA Server Continue"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Comic details"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["QA Server Continue"].exists)
         XCTAssertTrue(app.staticTexts["Server-only continuation details."].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Read"].exists && app.buttons["Read"].isHittable)
         XCTAssertFalse(app.otherElements["ReaderCanvas"].exists,
             "Server-only Continue must open details without starting retrieval or the reader")
         capture("continue-server-only-opens-details", app: app)
-        let detailsBack = app.navigationBars.buttons["Back"]
+        let detailsBack = app.buttons["Back"].firstMatch
         XCTAssertTrue(detailsBack.exists && detailsBack.isHittable)
         detailsBack.tap()
         XCTAssertTrue(serverContinue.waitForExistence(timeout: 5))
@@ -510,11 +511,13 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         XCTAssertEqual(main.value as? String, "Needs connection, In progress")
         capture("hidden-captions-indicators-off-retain-meaning", app: app)
         main.tap()
+        app.buttons["detail.manage"].tap()
         let download = app.buttons["Download"]
-        revealDetailControl(download, app)
+        XCTAssertTrue(download.waitForExistence(timeout: 5))
         download.tap()
-        XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 20))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let saved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved on this device.")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 20))
+        app.goBack()
         let localCopy = card(cinematicTitle)
         let available = NSPredicate(format: "value BEGINSWITH %@", "Available offline,")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: available, object: localCopy)], timeout: 5), .completed)
@@ -633,7 +636,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
         let match = creatorMatchButton(app)
         capture("cinematic-creator-results", app: app)
         match.tap()
-        XCTAssertTrue(app.navigationBars["QA Creator Match"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Comic details"].waitForExistence(timeout: 10))
         let read = app.buttons["Read"]
         revealDetailControl(read, app)
         XCTAssertGreaterThanOrEqual(read.frame.height, 44)
@@ -671,7 +674,7 @@ final class FirstLaunchOnboardingUITests: XCTestCase {
     func testCachedCinematicDetailsAndCreatorErrorsCanRetry() {
         let app = connectCinematicFixture()
         openCinematicFixture(app)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.goBack()
         app.terminate(); app.launch()
         openCinematicFixture(app)
         let saved = app.staticTexts["Saved details. Connect to refresh."]

@@ -793,7 +793,7 @@ struct JellyfinTests {
     }
 
 
-    @Test func cinematicHeroAdaptsToPhoneTabletAndAccessibility() throws {
+    @Test func detailSummaryAdaptsToPhoneTabletAndAccessibility() throws {
         let suite = "leaf.cinematic." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -814,14 +814,12 @@ struct JellyfinTests {
             let width: CGFloat = index == 1 ? 768 : 320
             let accessibility = index == 2
             settings.amoled = index == 3
-            let content = JellyfinCinematicHero(item: wire.book, details: details, cover: index == 4 ? nil : cover) {
-                Text("Writer · Story").leafControlFont(12)
-                Text("Alexandra María de la Cruz").underline().leafControlFont(17, weight: 700)
-                    .fixedSize(horizontal: false, vertical: true)
+            let content = JellyfinDetailSummary(item: wire.book, details: details, cover: index == 4 ? nil : cover) {
+                Text("Page \(12) of \(188)").leafControlFont(13)
+            } actions: {
                 Button {} label: { Label("Read", systemImage: "book").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(JellyfinDetailReadStyle())
-                Text("Read offline").leafControlFont(13)
-                Text("Page \(12) of \(188)").leafControlFont(14)
+                Text("Saved on this device.").leafControlFont(13)
             }
             .environmentObject(settings)
             .environment(\.dynamicTypeSize, accessibility ? .accessibility3 : .large)

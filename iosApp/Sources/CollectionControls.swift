@@ -14,10 +14,11 @@ enum CollectionLayout {
     }
 }
 
-struct CollectionHeader: View {
+struct CollectionHeader<Trailing: View>: View {
     let title: String
-    let subtitle: String
+    let subtitle: String?
     let onBack: () -> Void
+    @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
         HStack(spacing: 4) {
@@ -35,18 +36,66 @@ struct CollectionHeader: View {
                     .font(.custom("SchibstedGrotesk-ExtraBold", size: 18, relativeTo: .headline))
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
-                Text(subtitle)
-                    .leafControlFont(13, weight: 500)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("collection.summary")
+                if let subtitle {
+                    Text(subtitle)
+                        .leafControlFont(13, weight: 500)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("collection.summary")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            trailing()
         }
         .foregroundColor(Leaf.paperWhite)
         .padding(.leading, 4)
         .padding(.trailing, 16)
         .padding(.vertical, 8)
         .background(Leaf.leafPrimary.ignoresSafeArea(edges: .top))
+    }
+}
+
+extension CollectionHeader where Trailing == EmptyView {
+    init(title: String, subtitle: String?, onBack: @escaping () -> Void) {
+        self.init(title: title, subtitle: subtitle, onBack: onBack, trailing: { EmptyView() })
+    }
+}
+
+extension View {
+    /// Keeps the edge swipe back on pushed screens that draw their own header.
+    func keepsSwipeBack() -> some View {
+        background(SwipeBackKeeper().frame(width: 0, height: 0).accessibilityHidden(true))
+    }
+}
+
+/// UIKit turns the edge swipe off with the navigation bar. This turns it back on while its
+/// screen is showing, then hands the gesture back.
+private struct SwipeBackKeeper: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController, UIGestureRecognizerDelegate {
+        private weak var previousDelegate: UIGestureRecognizerDelegate?
+        private weak var gesture: UIGestureRecognizer?
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            guard gesture == nil, let pop = navigationController?.interactivePopGestureRecognizer else { return }
+            previousDelegate = pop.delegate
+            pop.delegate = self
+            gesture = pop
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            if let gesture, gesture.delegate === self { gesture.delegate = previousDelegate }
+            gesture = nil
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let navigation = navigationController else { return false }
+            return navigation.viewControllers.count > 1 && navigation.transitionCoordinator == nil
+        }
     }
 }
 

@@ -372,7 +372,7 @@ struct LibraryView: View {
                 if let remoteBook {
                     JellyfinDetailView(item: remoteBook, model: jellyfin,
                         creatorLibraryID: catalogue.libraryID, creatorCachedBooks: catalogue.books,
-                        shelfEntry: catalogue.shelfEntry(remoteBook))
+                        shelfEntry: catalogue.shelfEntry(remoteBook), brandHeader: true)
                         .environmentObject(library)
                 }
             }

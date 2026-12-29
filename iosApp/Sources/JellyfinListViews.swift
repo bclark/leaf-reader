@@ -6,7 +6,7 @@ struct JellyfinAddToListMenu: View {
     @ObservedObject var library: LibraryStore
 
     var body: some View {
-        Menu("Add to Reading List") {
+        Menu {
             ForEach(library.readingLists) { list in
                 Button(list.name) {
                     ReadingListStore.addComics(to: list.id,
@@ -20,7 +20,7 @@ struct JellyfinAddToListMenu: View {
                 _ = list
                 library.refresh()
             }
-        }
+        } label: { Label("Add to Reading List", systemImage: "text.badge.plus") }
     }
 }
 
