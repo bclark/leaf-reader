@@ -47,6 +47,7 @@ class SavedSeriesScreenTest {
     private val opened = mutableListOf<Long>()
     private val browsed = mutableListOf<String>()
     private var ids = emptyList<Long>()
+    private var activity: ComponentActivity? = null
 
     private val entries = (1..3).map { n ->
         JellyfinCatalogueEntry(JellyfinItem("j$n", "Saga #$n", false, container = "cbz", seriesName = "Saga"),
@@ -109,6 +110,7 @@ class SavedSeriesScreenTest {
 
     private fun series(header: String = "1 of 3 read · 2 offline", test: () -> Unit) =
         Robolectric.buildActivity(ComponentActivity::class.java).setup().use { controller ->
+            activity = controller.get()
             controller.get().setContent {
                 ComicReaderTheme(mode = ThemeMode.SYSTEM) {
                     LibraryScreen(viewModel, { opened += it }, { _, _ -> }, {}, {}, {},
@@ -126,6 +128,12 @@ class SavedSeriesScreenTest {
     private fun seriesWithOnlyTheServerComicLeft(test: () -> Unit) {
         runBlocking { db.comicDao().updateCompletion(ids[1], true) }
         series("2 of 3 read · 2 offline", test)
+    }
+
+    /** The system Back gesture, delivered through the activity's real dispatcher rather than the header arrow. */
+    private fun systemBack() {
+        compose.runOnUiThread { activity!!.onBackPressedDispatcher.onBackPressed() }
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     private fun comic(n: Int) = compose.onNode(hasContentDescription("Saga #$n.", substring = true))
@@ -164,6 +172,66 @@ class SavedSeriesScreenTest {
         compose.onNodeWithContentDescription("Back").performClick()
         waitForText("Lists")
         assertNull(viewModel.jellyfinDetail.value)
+    }
+
+    @Test fun systemBackWhileDownloadAndReadLeavesLikeTheHeaderAndDropsThePendingRead() = seriesWithOnlyTheServerComicLeft {
+        compose.onNodeWithContentDescription("Download and read Saga #3").performClick()
+        waitForText("Downloading Saga #3…")
+        // Details are hidden while the download is pending, so nothing but the series may own Back.
+        assertEquals("j3", viewModel.jellyfinDetail.value?.item?.id)
+        systemBack()
+        waitForText("Lists")
+        assertNull(viewModel.jellyfinDetail.value)
+        assertEquals(emptyList<Long>(), opened)
+        assertEquals(false, activity!!.isFinishing)
+        // The pending read is gone, so reopening the series shows Play afresh rather than a stale download.
+        compose.onNode(hasContentDescription("saved issues", substring = true) and hasClickAction()).performClick()
+        waitForText("2 of 3 read · 2 offline")
+        compose.onNodeWithContentDescription("Download and read Saga #3").assertExists()
+    }
+
+    @Test fun systemBackStillClosesTheSeriesWhenNothingIsPending() = series {
+        systemBack()
+        waitForText("Lists")
+        assertEquals(false, activity!!.isFinishing)
+    }
+
+    @Test fun offlineOnlyPlayUsesADownloadedCopyAndNeverTheServerOnlyComic() = seriesWithOnlyTheServerComicLeft {
+        compose.onNodeWithContentDescription("Offline only").performClick()
+        waitForText("Showing 2 offline")
+        compose.onNodeWithContentDescription("Download and read Saga #3").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Read Saga #1 again").performClick()
+        compose.waitUntil(5_000) { opened.isNotEmpty() }
+        assertEquals(listOf(ids[0]), opened)
+        assertNull(viewModel.jellyfinDetail.value)
+        compose.onNodeWithText("Downloading Saga #3…").assertDoesNotExist()
+    }
+
+    @Test fun offlineOnlyPlayPrefersTheNextUnreadDownloadedCopy() = series {
+        compose.onNodeWithContentDescription("Offline only").performClick()
+        waitForText("Showing 2 offline")
+        compose.onNodeWithContentDescription("Continue Saga #2").performClick()
+        compose.waitUntil(5_000) { opened.isNotEmpty() }
+        assertEquals(listOf(ids[1]), opened)
+        assertNull(viewModel.jellyfinDetail.value)
+    }
+
+    @Test fun offlineOnlyWithNoDownloadedCopyOffersNoPlayAndRequestsNothing() {
+        runBlocking { ids.forEach { db.comicDao().delete(it) } }
+        series("0 of 3 read · 0 offline") {
+            compose.onNodeWithContentDescription("Download and read Saga #1").assertExists()
+            compose.onNodeWithContentDescription("Offline only").performClick()
+            waitForText("Showing 0 offline")
+            listOf("Download and read", "Start", "Continue", "Read").forEach {
+                compose.onAllNodes(hasContentDescription(it, substring = true) and hasClickAction() and
+                    hasContentDescription("Saga #", substring = true)).assertCountEquals(0)
+            }
+            compose.onAllNodesWithContentDescription("Cancel download").assertCountEquals(0)
+            assertNull(viewModel.jellyfinDetail.value)
+            assertEquals(emptyList<Long>(), opened)
+            compose.onNodeWithText("Show all").performClick()
+            compose.onNodeWithContentDescription("Download and read Saga #1").assertExists()
+        }
     }
 
     @Test fun filtersSayWhatTheyHideAndShowAllClearsBoth() = series {

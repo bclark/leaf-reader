@@ -395,7 +395,8 @@ fun LibraryScreen(
             viewModel.closeJellyfinDetail()
         }
     }
-    val libraryBack = libraryBackTarget(detailOpen = jellyfinDetail != null, searchOpen = isSearchOpen,
+    // The details sheet is hidden while Download and Read is pending, so Back belongs to the series then.
+    val libraryBack = libraryBackTarget(detailOpen = jellyfinDetail != null && continuingRemote == null, searchOpen = isSearchOpen,
         recentlyAdded = recentlyAdded, shelfSeriesOpen = activeShelfSeries != null,
         remoteSeriesOpen = remoteSeries != null, remoteCollectionOpen = catalogueState?.collection != null)
     BackHandler(enabled = libraryBack != null) {
@@ -601,12 +602,13 @@ fun LibraryScreen(
                 onUnreadOnly = { viewModel.unreadOnly.value = it },
                 downloading = activeShelfSeries.entries.firstOrNull { it.item.id == continuingRemote }?.item?.name
                     ?: if (importing) savedDownload ?: activeShelfSeries.name else null,
-                onPlay = { entry ->
+                onPlay = { entry, offlineOnly ->
                     val copy = downloadedCopies[entry.item.id]
                     if (copy != null) continueScope.launch {
                         if (viewModel.readableContinueComic(copy.id) != null) onOpenComic(copy.id)
+                        else if (offlineOnly) viewModel.showMessage(unreadableContinueMessage)
                         else viewModel.openJellyfinDetail(entry.item, entry)
-                    } else {
+                    } else if (!offlineOnly) {
                         continuingRemote = entry.item.id
                         continueDownloadStarted = false
                         viewModel.openJellyfinDetail(entry.item, entry)

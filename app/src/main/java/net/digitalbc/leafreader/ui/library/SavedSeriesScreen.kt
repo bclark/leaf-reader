@@ -60,7 +60,8 @@ internal fun SavedSeriesScreen(
     unreadOnly: Boolean,
     onUnreadOnly: (Boolean) -> Unit,
     downloading: String?,
-    onPlay: (JellyfinCatalogueEntry) -> Unit,
+    /** The second argument is true when the Offline filter is on, so the caller never reaches for the server. */
+    onPlay: (JellyfinCatalogueEntry, Boolean) -> Unit,
     onCancelDownload: () -> Unit,
     onAdd: () -> Unit,
     onBack: () -> Unit,
@@ -76,7 +77,9 @@ internal fun SavedSeriesScreen(
         val copy = copies[entry.item.id]
         (!offlineOnly || copy != null) && (!unreadOnly || (copy?.isUnread ?: (entry.played == false)))
     }
-    val next = entries.firstOrNull { statuses[it.item.id]?.completed != true } ?: entries.firstOrNull()
+    // With Offline only on, Play is drawn from the shown downloaded comics, or it is not offered at all.
+    val playable = if (offlineOnly) visible.filter { it.item.id in copies } else entries
+    val next = playable.firstOrNull { statuses[it.item.id]?.completed != true } ?: playable.firstOrNull()
     val columns = collectionColumns(savedColumns)
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -135,7 +138,7 @@ internal fun SavedSeriesScreen(
                         status.completed -> R.string.pill_play_again
                         status.started -> R.string.pill_play_continue
                         else -> R.string.pill_play_start
-                    }, next.item.name), busy = false) { onPlay(next) }
+                    }, next.item.name), busy = false) { onPlay(next, offlineOnly) }
                 }
                 PillAction(Icons.Default.Add, stringResource(R.string.pill_add), stringResource(R.string.library_add_comics),
                     onClick = onAdd)
