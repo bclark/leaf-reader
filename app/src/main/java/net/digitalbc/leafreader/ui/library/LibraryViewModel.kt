@@ -1176,14 +1176,37 @@ class LibraryViewModel(
         }
     }
 
-    fun markReadingListRead(listId: Long, read: Boolean) {
+    /** The last "Read all" that can still be undone, for the series or list screen named by [owner]. */
+    internal data class ReadUndo(val owner: String, val read: Boolean, val before: List<ComicEntity>)
+
+    private val _readUndo = MutableStateFlow<ReadUndo?>(null)
+    internal val readUndo: StateFlow<ReadUndo?> = _readUndo
+
+    internal fun undoReadAll(undo: ReadUndo) {
+        consumeReadUndo(undo)
+        viewModelScope.launch { undo.before.forEach { repository.undoMarkRead(it, undo.read) } }
+    }
+
+    private suspend fun markAllRead(owner: String, comics: List<ComicEntity>, read: Boolean) {
+        for (comic in comics) {
+            val newPage = if (read) (comic.pageCount - 1).coerceAtLeast(0) else 0
+            repository.saveProgress(comic.id, newPage, 0, explicitPlayed = read)
+        }
+        _readUndo.value = ReadUndo(owner, read, comics)
+    }
+
+    internal fun consumeReadUndo(undo: ReadUndo) {
+        _readUndo.compareAndSet(undo, null)
+    }
+
+    fun saveListOrder(listId: Long, keysInOrder: List<String>, removed: Set<String>) {
+        viewModelScope.launch { repository.saveListOrder(listId, keysInOrder, removed) }
+    }
+
+    fun markReadingListRead(listId: Long, read: Boolean, only: Set<Long>? = null) {
         viewModelScope.launch {
             val comics = repository.observeComicsForList(listId).firstOrNull() ?: return@launch
-            for (comic in comics) {
-                val newPage = if (read) (comic.pageCount - 1).coerceAtLeast(0) else 0
-                repository.saveProgress(comic.id, newPage, 0, explicitPlayed = read)
-            }
-            _message.value = if (read) "Marked all comics in list as read" else "Marked all comics in list as unread"
+            markAllRead(listReadOwner(listId), comics.filter { only == null || it.id in only }, read)
         }
     }
 
@@ -1196,15 +1219,10 @@ class LibraryViewModel(
         }
     }
 
-    fun markSeriesRead(seriesName: String, volume: String?, read: Boolean) {
+    fun markSeriesRead(seriesName: String, volume: String?, read: Boolean, only: Set<Long>? = null) {
         viewModelScope.launch {
-            val allComics = repository.comics.firstOrNull() ?: emptyList()
-            val matching = seriesMembers(allComics, seriesName, volume)
-            for (comic in matching) {
-                val newPage = if (read) (comic.pageCount - 1).coerceAtLeast(0) else 0
-                repository.saveProgress(comic.id, newPage, 0, explicitPlayed = read)
-            }
-            _message.value = if (read) "Marked $seriesName as completed" else "Marked $seriesName as unread"
+            val matching = seriesMembers(repository.comics.firstOrNull() ?: emptyList(), seriesName, volume)
+            markAllRead(seriesReadOwner(seriesName, volume), matching.filter { only == null || it.id in only }, read)
         }
     }
 
@@ -1256,3 +1274,7 @@ class LibraryViewModel(
             }
     }
 }
+
+/** Names the screen a "Read all" came from, so its Undo is offered there and nowhere else. */
+internal fun seriesReadOwner(seriesName: String, volume: String?) = "series:$seriesName|${volume.orEmpty()}"
+internal fun listReadOwner(listId: Long) = "list:$listId"

@@ -43,15 +43,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,7 +57,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,26 +83,20 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -136,8 +126,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -146,10 +138,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -157,7 +147,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -168,9 +157,7 @@ import androidx.compose.ui.res.stringResource
 import net.digitalbc.leafreader.R
 import net.digitalbc.leafreader.data.db.ReadingListEntity
 import net.digitalbc.leafreader.data.library.CoverImageDecoder
-import net.digitalbc.leafreader.data.smb.SmbEntry
 import net.digitalbc.leafreader.ui.brand.LeafWordmark
-import net.digitalbc.leafreader.ui.brand.LeafShape
 import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
 import net.digitalbc.leafreader.ui.theme.LeafDisplay
@@ -432,7 +419,6 @@ fun LibraryScreen(
 
     var searchReturnFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var searchReturnQuery by rememberSaveable { mutableStateOf("") }
-    var gridScrolling by remember { mutableStateOf(false) }
     fun closeSearch() {
         isSearchOpen = false
         searchReturnFilter?.let { viewModel.setLibraryFilter(LibraryFilter.valueOf(it)) }
@@ -454,10 +440,10 @@ fun LibraryScreen(
             viewModel.setLibraryFilter(LibraryFilter.ALL)
         }
     }
-    val unreadFocus = remember { FocusRequester() }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var menuExpanded by remember { mutableStateOf(false) }
+    var choosingColumns by remember { mutableStateOf(false) }
     val menuFocus = remember { FocusRequester() }
     var continuingRemote by rememberSaveable { mutableStateOf<String?>(null) }
     var continueDownloadStarted by rememberSaveable { mutableStateOf(false) }
@@ -572,8 +558,9 @@ fun LibraryScreen(
         }
     }
 
-    val horizontalSpacing = if (actualColumns >= 4) 12.dp else 16.dp
-    val verticalSpacing = if (actualColumns >= 4) 14.dp else 18.dp
+    val denseGrid = actualColumns >= 4 && screenWidthDp < 600.dp
+    val horizontalSpacing = if (denseGrid) 12.dp else 16.dp
+    val verticalSpacing = if (denseGrid) 14.dp else 16.dp
 
     if (jellyfinDetail != null && continuingRemote == null) {
         JellyfinBrowserScreen(viewModel, onBack = { viewModel.closeJellyfinDetail() },
@@ -592,7 +579,7 @@ fun LibraryScreen(
                 Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 10.dp),
+                    .padding(start = 16.dp, end = 10.dp, top = 4.dp, bottom = 8.dp),
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -607,39 +594,19 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (screenWidthDp >= 600.dp && !isEditMode && !remoteSelecting) {
-                            var columnsExpanded by remember { mutableStateOf(false) }
-                            val columnChoices = (availableColumns.filter { it <= maximumColumns } + actualColumns).distinct().sorted()
-                            val columnsLabel = stringResource(R.string.library_column_count, actualColumns)
-                            Box {
-                                androidx.compose.material3.TextButton(
-                                    onClick = { columnsExpanded = true },
-                                    enabled = columnChoices.size > 1,
-                                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .semantics { contentDescription = columnsLabel },
-                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                                        contentColor = PaperWhite, disabledContentColor = PaperWhite.copy(alpha = 0.6f)),
-                                ) {
-                                    ColumnDensityIcon(3, tint = PaperWhite)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(actualColumns.toString(), fontFamily = LeafText, fontWeight = FontWeight.Bold)
-                                }
-                                androidx.compose.material3.DropdownMenu(expanded = columnsExpanded,
-                                    onDismissRequest = { columnsExpanded = false }) {
-                                    columnChoices.forEach { count ->
-                                        androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.library_column_count, count)) },
-                                            leadingIcon = { if (count == actualColumns) Icon(Icons.Default.Check, null) },
-                                            modifier = Modifier.semantics { selected = count == actualColumns },
-                                            onClick = { viewModel.setLibraryColumns(count); columnsExpanded = false },
-                                        )
-                                    }
+                        if (!isEditMode && !remoteSelecting) {
+                            val creatingList = currentFilter == LibraryFilter.READING_LISTS && !isSearchOpen
+                            val addEnabled = !importing && continuingRemote == null && checkingContinue == null
+                            Box(Modifier.size(48.dp).clickable(enabled = addEnabled, role = Role.Button) {
+                                if (creatingList) showCreateListDialog = true else showSourceDialog = true
+                            }, contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(36.dp).clip(CircleShape).background(PaperWhite.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Add, stringResource(if (creatingList) R.string.library_create_reading_list
+                                        else R.string.library_add_comics), Modifier.size(20.dp),
+                                        tint = PaperWhite.copy(alpha = if (addEnabled) 1f else 0.38f))
                                 }
                             }
-                        }
-                        if (!isEditMode && !remoteSelecting) {
-                            UnreadOnlyControl(unreadOnly, { viewModel.unreadOnly.value = it },
-                                Modifier.focusRequester(unreadFocus), onToolbar = true)
                         }
                         Box(
                             Modifier
@@ -676,7 +643,7 @@ fun LibraryScreen(
                                 .clickable(
                                     role = Role.Button,
                                     onClickLabel = "Open menu",
-                                    onClick = { menuExpanded = true },
+                                    onClick = { choosingColumns = false; menuExpanded = true },
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -698,6 +665,28 @@ fun LibraryScreen(
                                 shape = RoundedCornerShape(14.dp), containerColor = MaterialTheme.colorScheme.surfaceVariant, onDismissRequest = {
                                 menuExpanded = false; menuFocus.requestFocus()
                             }) {
+                                val canFilter = !isEditMode && !remoteSelecting
+                                val columnChoices = (availableColumns.filter { it <= maximumColumns } + actualColumns).distinct().sorted()
+                                if (choosingColumns) {
+                                    columnChoices.forEach { count ->
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.library_column_count, count)) },
+                                            leadingIcon = { if (count == actualColumns) Icon(Icons.Default.Check, null) },
+                                            modifier = Modifier.semantics { selected = count == actualColumns },
+                                            onClick = { viewModel.setLibraryColumns(count); menuExpanded = false; menuFocus.requestFocus() })
+                                    }
+                                } else {
+                                if (canFilter) androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.library_unread_only)) },
+                                    leadingIcon = { if (unreadOnly) Icon(Icons.Default.Check, null) },
+                                    modifier = Modifier.semantics {
+                                        toggleableState = androidx.compose.ui.state.ToggleableState(unreadOnly)
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        viewModel.unreadOnly.value = !unreadOnly
+                                        menuFocus.requestFocus()
+                                    })
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_select_comics)) },
                                     leadingIcon = { Icon(Icons.Default.CheckCircle, null) },
@@ -707,17 +696,10 @@ fun LibraryScreen(
                                         if (remoteMode) remoteSelecting = true else viewModel.setEditMode(true)
                                     })
                                 androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_add_comics)) },
-                                    leadingIcon = { Icon(Icons.Default.Add, null) },
-                                    enabled = !importing,
-                                    onClick = { menuExpanded = false; showSourceDialog = true })
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_appearance)) },
-                                    onClick = { menuExpanded = false; showAppearance = true })
-                                androidx.compose.material3.DropdownMenuItem(
                                     text = { Text(androidx.compose.ui.res.stringResource(
                                         if (recentlyAdded) net.digitalbc.leafreader.R.string.library_default_order
                                         else net.digitalbc.leafreader.R.string.library_recently_added)) },
+                                    leadingIcon = { Icon(Icons.Default.Schedule, null) },
                                     onClick = {
                                         menuExpanded = false
                                         // LEAF-23: the local sort keeps the open server series to return to.
@@ -725,10 +707,19 @@ fun LibraryScreen(
                                         menuFocus.requestFocus()
                                     })
                                 androidx.compose.material3.HorizontalDivider()
+                                if (screenWidthDp >= 600.dp && canFilter && columnChoices.size > 1) androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.library_column_count, actualColumns)) },
+                                    leadingIcon = { ColumnDensityIcon(3, Modifier.padding(horizontal = 5.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    onClick = { choosingColumns = true })
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_appearance)) },
+                                    leadingIcon = { Icon(Icons.Default.Palette, null) },
+                                    onClick = { menuExpanded = false; showAppearance = true })
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_settings_more)) },
                                     leadingIcon = { Icon(Icons.Default.Settings, null) },
                                     onClick = { menuExpanded = false; onOpenMenu() })
+                                }
                             }
                         }
                     }
@@ -823,22 +814,11 @@ fun LibraryScreen(
             }
         }
 
-        if (!isEditMode && !isSearchOpen && !remoteSelecting) {
-            LibraryTabs(currentFilter) { filter ->
-                openedShelfSeries = null
-                remoteSeries = null
-                if (filter != LibraryFilter.OFFLINE) catalogue?.browseSavedCatalogue()
-                viewModel.setLibraryFilter(filter)
-            }
-            if (unreadOnly && !emptyLibrary) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.End) {
-                    UnreadOnlyChip {
-                        viewModel.unreadOnly.value = false
-                        unreadFocus.requestFocus()
-                    }
-                }
-            }
-        }
+        val showPill = !isEditMode && !remoteSelecting
+        if (unreadOnly && showPill && !emptyLibrary) ShowingLine(stringResource(R.string.showing_unread_only), onShowAll = {
+            viewModel.unreadOnly.value = false
+            menuFocus.requestFocus()
+        }, modifier = Modifier.padding(start = 16.dp, end = 4.dp))
 
         if (viewModel.hasJellyfinConfig && !isEditMode && !remoteSelecting && isSearchOpen && onlyAdded) {
             TextButton(onClick = { onOpenJellyfin(searchQuery.trim()) },
@@ -874,7 +854,9 @@ fun LibraryScreen(
                 ((currentFilter != LibraryFilter.READING_LISTS && !downloadedOnly && !isSearchOpen) || localRowsReady)
                 else localRowsReady
             if (emptyLibrary) {
-                LibraryEmpty(onAdd = { showSourceDialog = true }, onConnect = onConnectJellyfin, importing = importing)
+                Box(Modifier.navigationBarsPadding().padding(bottom = 96.dp)) {
+                    LibraryEmpty(onAdd = { showSourceDialog = true }, onConnect = onConnectJellyfin, importing = importing)
+                }
             } else if (rowsReady || (!isSearchOpen && !isEditMode && continueCandidates.isNotEmpty())) {
             gridPositions.SaveableStateProvider(gridKey) {
             // One constraint read for the screen, never one subcomposition per cover.
@@ -882,7 +864,7 @@ fun LibraryScreen(
             val gridWidth = this.maxWidth
             val remoteCoverWidthPx = with(androidx.compose.ui.platform.LocalDensity.current) {
                 net.digitalbc.leafreader.data.library.CoverImageDecoder.widthBucket(
-                    ((gridWidth - 36.dp - horizontalSpacing * (actualColumns - 1)) / actualColumns).roundToPx())
+                    ((gridWidth - 32.dp - horizontalSpacing * (actualColumns - 1)) / actualColumns).roundToPx())
             }
             val gridState = rememberLazyGridState()
             val hasContinueCandidates = continueCandidates.isNotEmpty()
@@ -915,11 +897,6 @@ fun LibraryScreen(
             LaunchedEffect(remoteSelecting) {
                 if (remoteSelecting) gridState.scrollToItem(0)
             }
-            LaunchedEffect(gridState) {
-                androidx.compose.runtime.snapshotFlow { gridState.isScrollInProgress }
-                    .collect { gridScrolling = it }
-            }
-            DisposableEffect(gridState) { onDispose { gridScrolling = false } }
             LaunchedEffect(gridState, catalogueState?.library?.id, catalogueState?.collection?.id,
                 catalogueState?.search, catalogueState?.entries?.size, catalogueState?.loading, catalogueState?.error) {
                 if (remoteMode && !downloadedOnly && catalogueState?.hasMore == true &&
@@ -934,8 +911,8 @@ fun LibraryScreen(
                 columns = GridCells.Fixed(actualColumns),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = if (gridWidth >= 600.dp) 32.dp else 18.dp, end = if (gridWidth >= 600.dp) 32.dp else 18.dp, top = 12.dp,
-                    bottom = if (isEditMode || importing) 120.dp else 96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp,
+                    bottom = (if (isEditMode) 120.dp else if (importing) PillClearance + 88.dp else PillClearance) + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
                 verticalArrangement = Arrangement.spacedBy(verticalSpacing),
             ) {
@@ -1224,12 +1201,8 @@ fun LibraryScreen(
                 if (rowsReady && activeShelfSeries == null && displayedLocalItems.isEmpty() && visibleShelf.isEmpty() && !remoteMode) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         if (unreadOnly) {
-                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_no_unread))
-                                androidx.compose.material3.TextButton(onClick = { viewModel.unreadOnly.value = false }) {
-                                    Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_clear_unread))
-                                }
-                            }
+                            // The line above the grid already offers the way back.
+                            Text(stringResource(R.string.library_no_unread), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else if (searchQuery.isNotBlank()) {
                             Column(
                                 Modifier
@@ -1266,6 +1239,8 @@ fun LibraryScreen(
                                     )
                                 }
                             }
+                        } else if (currentFilter == LibraryFilter.READING_LISTS && !recentlyAdded) {
+                            NoReadingLists { showCreateListDialog = true }
                         } else {
                             Text(
                                 if (recentlyAdded) androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_no_local_additions)
@@ -1339,26 +1314,9 @@ fun LibraryScreen(
                     }
                 }
 
-                val isListsFilter = currentFilter == LibraryFilter.READING_LISTS
-
-                if (rowsReady && isListsFilter && searchQuery.isBlank() && !isEditMode && !unreadOnly) {
-                    item {
-                        AddTile(
-                            importing = importing,
-                            progress = importProgress,
-                            status = importStatus,
-                            detail = importDetail,
-                            columns = actualColumns,
-                            isListsFilter = isListsFilter,
-                            onClick = {
-                                if (!importing) {
-                                    if (isListsFilter) showCreateListDialog = true
-                                    else showSourceDialog = true
-                                }
-                            },
-                            onCancel = { viewModel.cancelImport() },
-                        )
-                    }
+                if (rowsReady && currentFilter == LibraryFilter.READING_LISTS && remoteMode && displayedLocalItems.isEmpty() &&
+                    searchQuery.isBlank() && !unreadOnly) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { NoReadingLists { showCreateListDialog = true } }
                 }
             }
             }
@@ -1376,6 +1334,8 @@ fun LibraryScreen(
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
+                    // An import's progress sits above the pill.
+                    .padding(bottom = if (showPill) 86.dp else 0.dp)
                     .fillMaxWidth(),
             ) {
                 Column(
@@ -1485,24 +1445,16 @@ fun LibraryScreen(
                 }
             }
 
-            if (activeShelfSeries == null && !isEditMode && !remoteSelecting && !emptyLibrary && !gridScrolling && !importing && continuingRemote == null && checkingContinue == null) {
-                androidx.compose.material3.FloatingActionButton(
-                    onClick = {
-                        if (currentFilter == LibraryFilter.READING_LISTS && !isSearchOpen) showCreateListDialog = true
-                        else showSourceDialog = true
-                    }, containerColor = Ochre, contentColor = Ink,
-                    modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
-                ) {
-                    Icon(Icons.Default.Add, androidx.compose.ui.res.stringResource(
-                        if (currentFilter == LibraryFilter.READING_LISTS && !isSearchOpen)
-                            net.digitalbc.leafreader.R.string.library_create_reading_list else net.digitalbc.leafreader.R.string.library_add_comics))
-                }
-            }
+            if (showPill) LibraryTabPill(currentFilter, onSelect = { filter ->
+                // Search covers the whole library, so choosing a view leaves it.
+                if (isSearchOpen) { closeSearch(); focusManager.clearFocus() }
+                openedShelfSeries = null
+                remoteSeries = null
+                if (filter != LibraryFilter.OFFLINE) catalogue?.browseSavedCatalogue()
+                viewModel.setLibraryFilter(filter)
+            }, modifier = Modifier.align(Alignment.BottomCenter))
 
-            SnackbarHost(
-                snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-            )
+            PillSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter), abovePill = showPill)
         }
 
     }
@@ -3524,102 +3476,16 @@ private fun ReadingListCard(
     }
 }
 
+/** The Lists view before the first list, with the same action as the + in the top bar. */
 @Composable
-private fun AddTile(
-    importing: Boolean,
-    progress: Float?,
-    status: String? = null,
-    detail: String? = null,
-    columns: Int = 2,
-    isListsFilter: Boolean = false,
-    onClick: () -> Unit,
-    onCancel: () -> Unit = {},
-) {
-    val starburstSize = if (columns >= 5) 42.dp else if (columns >= 4) 50.dp else 64.dp
-    val iconSize = if (columns >= 5) 18.dp else if (columns >= 4) 22.dp else 26.dp
-    val fontSize = if (columns >= 5) 11.sp else if (columns >= 4) 12.5.sp else 14.sp
-    val spacing = if (columns >= 4) 6.dp else 10.dp
-    val contentPadding = if (columns >= 4) 8.dp else 16.dp
-    val strokeWidth = if (columns >= 4) 2.dp else 3.dp
-    val pct = ((progress ?: 0f) * 100).toInt().coerceIn(0, 100)
-
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(0.7f)
-            .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .drawBehind {
-                val p = PathEffect.dashPathEffect(floatArrayOf(16f, 12f), 0f)
-                drawRoundRect(
-                    color = LeafAccent,
-                    style = Stroke(width = strokeWidth.toPx(), pathEffect = p),
-                    cornerRadius = CornerRadius(4.dp.toPx()),
-                )
-            }
-            .clickable(onClick = onClick)
-            .padding(contentPadding),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(spacing),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(starburstSize)
-                    .clip(LeafShape)
-                    .background(LeafAccent),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (importing) CircularProgressIndicator(modifier = Modifier.size(iconSize), color = DeepInk, strokeWidth = 3.dp)
-                else Icon(Icons.Default.Add, contentDescription = "Load comic", tint = DeepInk, modifier = Modifier.size(iconSize))
-            }
-            Text(
-                if (importing) {
-                    if (status != null) (if (progress == null) status else "$pct% · $status").uppercase()
-                    else if ((progress ?: 0f) > 0f) "LOADING $pct%"
-                    else "LOADING…"
-                } else if (isListsFilter) "CREATE LIST" else "LOAD COMIC",
-                fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
-                fontSize = fontSize,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-            if (importing) {
-                ImportProgressBar(progress,
-                    Modifier.fillMaxWidth().height(if (columns >= 4) 4.dp else 6.dp).clip(RoundedCornerShape(3.dp)))
-                if (detail != null) {
-                    Text(
-                        detail,
-                        fontFamily = LeafText,
-                        fontSize = if (columns >= 4) 8.sp else 9.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, ComicRose, RoundedCornerShape(3.dp))
-                        .clickable { onCancel() }
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "CANCEL",
-                        fontFamily = LeafText, fontWeight = FontWeight.Bold,
-                        fontSize = if (columns >= 4) 9.sp else 10.5.sp,
-                        color = ComicRose,
-                        letterSpacing = 0.5.sp,
-                    )
-                }
-            }
+private fun NoReadingLists(onCreate: () -> Unit) {
+    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.lists_empty), fontFamily = LeafText, fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.Button(onClick = onCreate, modifier = Modifier.heightIn(min = 48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Ochre, contentColor = Ink)) {
+            Text(stringResource(R.string.library_create_reading_list), fontFamily = LeafText, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -15,6 +15,7 @@ This document details all third-party software libraries, native binaries, fonts
 | **Apache Commons Compress** (`org.apache.commons:commons-compress:1.27.1`) | Apache-2.0 | Android | Yes (bytecode) | Retain Apache 2.0 license & NOTICE. © The Apache Software Foundation |
 | **SMBJ** (`com.hierynomus:smbj:0.13.0`) | Apache-2.0 | Android | Yes (bytecode) | Retain Apache 2.0 license. © Jeroen van Erp (Hierynomus) |
 | **OkHttp** (`com.squareup.okhttp3:okhttp:4.12.0`) | Apache-2.0 | Android | Yes (bytecode) | Retain Apache 2.0 license & NOTICE. © Square, Inc. |
+| **Pepper&Carrot artwork** (`onboarding_cover_left`, `onboarding_cover_center`, `onboarding_cover_right`) | CC BY 4.0 | Android | Yes (asset) | Credit David Revoy, link the license, note changes. Also credited in the app under About. |
 | **LiteRT / TensorFlow Lite** (`litert:1.4.2` / `TensorFlowLiteSwift:2.17.0`) | Apache-2.0 | Android / iOS (optional) | Excluded in whole-page release builds | Retain Apache 2.0 license when bundled. © The TensorFlow / LiteRT Authors |
 | **7-Zip-JBinding-4Android** (`Release-16.02-2.03`) | **GNU LGPL-2.1** (+ unRAR restriction, BSD) | Android ONLY | Yes (native `.so`) | Retain LGPL-2.1 notice & unRAR restriction; allow library replacement (§6). See LGPL section below. |
 | **ZIPFoundation** (`0.9.19`) | MIT | iOS ONLY | Yes (compiled) | Retain MIT copyright notice. © Thomas Weichselbaumer |
@@ -55,6 +56,11 @@ Full text: [`THIRD_PARTY_LICENSES/OFL-1.1-SchibstedGrotesk.txt`](THIRD_PARTY_LIC
 
 - **Schibsted Grotesk** (Display and UI Font) — © 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk). Bundled as instances of the upstream variable font (variable with a SemiBold default, plus a static ExtraBold for iOS display text); no Reserved Font Name is declared.
 - *Obligation:* Fonts are bundled as application assets. Copyright and OFL license texts are retained. Fonts are not sold on a standalone basis.
+
+### Pepper&Carrot artwork in the Android app (CC BY 4.0)
+License: https://creativecommons.org/licenses/by/4.0/
+
+- **Pepper&Carrot** — © David Revoy (https://www.peppercarrot.com/). The three covers on the Android welcome screen are cropped and resized from Pepper&Carrot comic pages.
 
 ---
 

@@ -208,6 +208,24 @@ class LibraryRepositoryJellyfinTest {
     }
 
     @Test
+    fun undoingReadAllQueuesTheEarlierPositionForJellyfin() = runBlocking {
+        credStore.saveAuth(JellyfinAuth("token", "u", "srv", "Reader"))
+        val comic = retainedComic(JellyfinItemIdentity("srv", "u", "remote"))
+        repository.saveProgress(comic.id, 0, 0, explicitPlayed = false)
+        val before = comicDao.getById(comic.id)!!
+        val last = before.pageCount - 1
+        repository.saveProgress(comic.id, last, 0, explicitPlayed = true)
+        val marked = outboxDao.getPendingForComic(comic.id)!!
+        assertEquals(true, marked.markPlayed)
+        repository.undoMarkRead(before, markedRead = true)
+        assertEquals(before, comicDao.getById(comic.id))
+        val undone = outboxDao.getPendingForComic(comic.id)!!
+        assertEquals(false, undone.markPlayed)
+        assertEquals(before.lastPage, undone.pageIndex)
+        assertTrue(undone.revision > marked.revision)
+    }
+
+    @Test
     fun invalidSavedCoverAddressRemainsANonFatalPlaceholder() = runBlocking {
         credStore.saveAuth(JellyfinAuth("token", "u", "srv", "Reader"))
         settings.jellyfinServerUrl = "not-a-server-url"

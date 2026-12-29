@@ -1,38 +1,40 @@
 package net.digitalbc.leafreader.ui.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import net.digitalbc.leafreader.R
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -43,14 +45,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
@@ -63,29 +60,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.digitalbc.leafreader.data.db.ComicEntity
-import net.digitalbc.leafreader.ui.brand.BookStatusBadgeIcon
-import net.digitalbc.leafreader.ui.brand.comicShadow
 import net.digitalbc.leafreader.ui.brand.halftone
 import net.digitalbc.leafreader.ui.theme.LeafDisplay
 import net.digitalbc.leafreader.ui.theme.LeafText
 import net.digitalbc.leafreader.ui.theme.ComicRose
-import net.digitalbc.leafreader.ui.theme.CreamMuted
 import net.digitalbc.leafreader.ui.theme.DeepInk
-import net.digitalbc.leafreader.ui.theme.DeepInkSurface
 import net.digitalbc.leafreader.ui.theme.Ink
 import net.digitalbc.leafreader.ui.theme.LeafAccent
-import net.digitalbc.leafreader.ui.theme.LeafPrimary
 import net.digitalbc.leafreader.ui.theme.LeafSecondary
-import net.digitalbc.leafreader.ui.theme.Ochre
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -115,30 +103,24 @@ fun ReadingListDetailScreen(
     val allComics by viewModel.comics.collectAsStateWithLifecycle()
     val libraryColumns by viewModel.libraryColumns.collectAsStateWithLifecycle()
 
-    val configuration = LocalConfiguration.current
-    val screenWidthDp = configuration.screenWidthDp.dp
-    val availableColumns = remember(screenWidthDp) {
-        when {
-            screenWidthDp >= 600.dp -> listOf(2, 3, 4, 6)
-            screenWidthDp >= 380.dp -> listOf(2, 3, 4)
-            else -> listOf(2, 3)
-        }
-    }
-    // At more than 1.3x text on a compact width, three or more columns leave captions and "List options" a few
-    // letters wide, so they truncate or break mid-word; two columns stay readable. Wider layouts are unchanged.
-    val largeTextCompact = configuration.fontScale > 1.3f && screenWidthDp < 600.dp
-    val actualColumns = libraryColumns.coerceIn(2, if (largeTextCompact) 2 else availableColumns.last())
+    val actualColumns = collectionColumns(libraryColumns)
 
-    val allCompleted = scopedMembers.isNotEmpty() && scopedMembers.size == listComics.size && listComics.all { it.isCompleted }
-    val nextUnread = listComics.firstOrNull { it.pageCount > 0 && !it.isCompleted }
-        ?: listComics.firstOrNull()
-
-    val continueButtonText = when {
-        allCompleted && listComics.isNotEmpty() -> "Read from start: ${listComics.first().title}"
-        nextUnread != null && nextUnread.lastPage > 0 -> "Continue: ${nextUnread.title}"
-        nextUnread != null -> "Start: ${nextUnread.title}"
-        else -> null
+    fun isRead(member: LibraryViewModel.ListMember) = member.comic?.isCompleted ?: (member.remote?.played == true)
+    val readCount = scopedMembers.count(::isRead)
+    val allCompleted = scopedMembers.isNotEmpty() && readCount == scopedMembers.size
+    // Members the current account cannot open are kept in the list but never offered to play.
+    val playable = scopedMembers.filter { (it.comic?.pageCount ?: 0) > 0 || (it.comic == null && it.remote != null) }
+    val nextMember = playable.firstOrNull { !isRead(it) } ?: playable.firstOrNull()
+    fun title(member: LibraryViewModel.ListMember) = member.comic?.title ?: member.remote?.item?.name
+    val play = nextMember?.let {
+        PlayTarget(title(it).orEmpty(), when {
+            isRead(it) -> PlayKind.AGAIN
+            (it.comic?.lastPage ?: 0) > 0 || readCount > 0 -> PlayKind.CONTINUE
+            else -> PlayKind.START
+        })
     }
+    val snackbar = remember { SnackbarHostState() }
+    var editingOrder by rememberSaveable { mutableStateOf(false) }
 
     var showAddComicsDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -148,13 +130,21 @@ fun ReadingListDetailScreen(
     var selectedToAdd by remember { mutableStateOf(emptySet<Long>()) }
 
     var selectedComicForOptions by remember { mutableStateOf<ComicEntity?>(null) }
-    var comicToRemove by remember { mutableStateOf<ComicEntity?>(null) }
 
     if (detail != null) {
         JellyfinBrowserScreen(viewModel, onBack = { viewModel.closeJellyfinDetail() },
             onOpenComic = onOpenComic, onOpenLocal = { viewModel.closeJellyfinDetail() }, onOpenSettings = {})
         return
     }
+    val unavailable = stringResource(R.string.list_unavailable_comic)
+    if (editingOrder && allMembers.isNotEmpty()) {
+        EditOrderScreen(allMembers.map { OrderRow(it.reference.referenceKey, title(it) ?: unavailable, it.comic?.coverPath, it.remote?.item) },
+            onDone = { order, removed -> viewModel.saveListOrder(listId, order, removed); editingOrder = false },
+            onCancel = { editingOrder = false },
+            loadRemoteCover = { viewModel.loadJellyfinCover(it) })
+        return
+    }
+    ReadAllUndo(viewModel, listReadOwner(listId), snackbar)
     selectedMember?.let { member ->
         AlertDialog(onDismissRequest = { selectedMember = null },
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -183,92 +173,8 @@ fun ReadingListDetailScreen(
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // App Bar
-        Surface(
-            color = LeafPrimary,
-            modifier = Modifier.fillMaxWidth(),
-            shadowElevation = 3.dp,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = readingList?.name ?: "Reading list",
-                        fontFamily = LeafDisplay,
-                        fontSize = 18.sp,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "Custom reading list",
-                        fontFamily = LeafText,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
-                        letterSpacing = 0.sp,
-                        color = CreamMuted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.14f))
-                            .clickable {
-                                renameInput = readingList?.name.orEmpty()
-                                showRenameDialog = true
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.Edit,
-                            contentDescription = "Rename list",
-                            tint = Color.White,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
-                    Box(
-                        Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(ComicRose.copy(alpha = 0.85f))
-                            .clickable { showDeleteDialog = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = "Delete list",
-                            tint = Color.White,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
-                }
-            }
-        }
+        CollectionHeader(readingList?.name ?: stringResource(R.string.list_name_fallback),
+            collectionSubtitle(readCount, scopedMembers.size, nextMember?.takeUnless(::isRead)?.let(::title)), onBack)
 
         Box(Modifier.fillMaxWidth().weight(1f)) {
             Box(Modifier.matchParentSize().halftone(LeafSecondary, alpha = 0.05f))
@@ -276,190 +182,34 @@ fun ReadingListDetailScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(actualColumns),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (actualColumns >= 4) 12.dp else 16.dp),
-                verticalArrangement = Arrangement.spacedBy(if (actualColumns >= 4) 14.dp else 18.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp,
+                    bottom = PillClearance + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item(span = { GridItemSpan(actualColumns) }) {
-                    Column {
-                        androidx.compose.material3.FilterChip(selected = downloadedOnly, enabled = !offlineDownloads,
-                            onClick = { viewModel.downloadedOnly.value = !downloadedOnly },
-                            label = { Text("Downloaded only") }, modifier = Modifier.heightIn(min = 48.dp))
-                        UnreadOnlyControl(unreadOnly, { viewModel.unreadOnly.value = it })
-                        Text("${allMembers.size} list members · ${members.size} shown")
-                    }
-                }
-                // Hero Card Header (Compact, Uncluttered Status Row)
-                item(span = { GridItemSpan(actualColumns) }) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = DeepInkSurface),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .comicShadow(offset = 3.dp, color = Color(0xB3000000)),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            // Left Column: Unified Read Count Badge + Slim Progress Bar
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                val completedCount = listComics.count { it.isCompleted }
-                                val statusText = if (members.isEmpty()) {
-                                    "0 shown"
-                                } else if (scopedMembers.size != listComics.size) {
-                                    "${scopedMembers.size} members · local status partial"
-                                } else {
-                                    "$completedCount of ${scopedMembers.size} read"
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .border(
-                                            1.dp,
-                                            if (allCompleted) LeafAccent.copy(alpha = 0.65f) else Ochre.copy(alpha = 0.6f),
-                                            RoundedCornerShape(4.dp),
-                                        )
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                ) {
-                                    Text(
-                                        text = statusText,
-                                        fontFamily = LeafText, fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.tertiary,
-                                        letterSpacing = 0.sp,
-                                    )
-                                }
-
-                                if (listComics.isNotEmpty()) {
-                                    val completedCount = listComics.count { it.isCompleted }
-                                    val progressFraction = completedCount.toFloat() / scopedMembers.size.coerceAtLeast(1)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(3.dp)
-                                            .clip(RoundedCornerShape(1.5.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(progressFraction)
-                                                .background(if (allCompleted) LeafAccent else Ochre),
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Bulk actions apply only when every visible member is a local copy.
-                            if (listComics.isNotEmpty() && scopedMembers.size == listComics.size && !downloadedOnly) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    // Mark Read/Unread Book-Status Icon Button
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                                            .border(
-                                                1.dp,
-                                                if (allCompleted) ComicRose.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                                                RoundedCornerShape(6.dp),
-                                            )
-                                            .clickable { viewModel.markReadingListRead(listId, !allCompleted) },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        BookStatusBadgeIcon(
-                                            isAllCompleted = allCompleted,
-                                            bookTint = if (allCompleted) ComicRose else MaterialTheme.colorScheme.onSurface,
-                                            badgeColor = if (allCompleted) ComicRose else MaterialTheme.colorScheme.tertiary,
-                                            badgeGlyphTint = Ink,
-                                        )
-                                    }
-
-                                    // Compact Start / Continue Action Pill
-                                    val targetComic = if (allCompleted) listComics.first() else (nextUnread ?: listComics.first())
-                                    val shortActionLabel = when {
-                                        allCompleted -> "Restart"
-                                        targetComic.lastPage > 0 -> "Continue"
-                                        else -> "Start"
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Ochre)
-                                            .border(1.5.dp, Ink, RoundedCornerShape(6.dp))
-                                            .clickable { onOpenComic(targetComic.id) }
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(
-                                                Icons.Default.PlayArrow,
-                                                contentDescription = continueButtonText ?: shortActionLabel,
-                                                tint = Ink,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Text(
-                                                text = shortActionLabel,
-                                                fontFamily = LeafText, fontWeight = FontWeight.SemiBold,
-                                                fontSize = 13.sp,
-                                                color = Ink,
-                                                letterSpacing = 0.sp,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                // Everything here is offline when the screen was opened from Offline, so that is not a filter to clear.
+                if (unreadOnly || (downloadedOnly && !offlineDownloads)) item(span = { GridItemSpan(maxLineSpan) }) {
+                    ShowingLine(stringResource(if (unreadOnly) R.string.showing_unread_count
+                        else R.string.showing_downloaded_count, members.size), onShowAll = {
+                        viewModel.unreadOnly.value = false
+                        viewModel.downloadedOnly.value = false
+                    })
                 }
 
                 // Empty State or Comics Grid
-                if (members.isEmpty()) {
-                    item(span = { GridItemSpan(actualColumns) }) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 40.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = if (unreadOnly) "No unread members" else if (downloadedOnly) "No downloaded members" else "This list is empty",
-                                    fontFamily = LeafDisplay,
-                                    fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = if (downloadedOnly) "Turn off Downloaded only to see every member. Your list is unchanged." else "Tap + ADD COMICS in the bottom corner to curate your reading order.",
-                                    fontFamily = LeafText,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                if (allMembers.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(stringResource(R.string.list_empty_title), fontFamily = LeafText, fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(R.string.list_empty_body), fontFamily = LeafText, fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 } else {
                     itemsIndexed(members, key = { _, member -> member.reference.referenceKey }) { _, member ->
-                        Column {
-                            Text("#${member.reference.sortOrder + 1}", fontFamily = LeafDisplay,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Box {
                             val comic = member.comic
                             val remote = member.remote
                             when {
@@ -477,42 +227,53 @@ fun ReadingListDetailScreen(
                                     Text("Unavailable comic\nMembership preserved")
                                 }
                             }
-                            TextButton(onClick = { selectedMember = member },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            ) { Text("List options") }
+                            CoverBadge("#${member.reference.sortOrder + 1}", Modifier.align(Alignment.TopEnd).padding(6.dp), spoken = true)
                         }
                     }
                 }
             }
 
-            ExtendedFloatingActionButton(
-                onClick = {
+            CollectionPill(
+                hasComics = allMembers.isNotEmpty(),
+                unreadOnly = unreadOnly, onUnreadOnly = { viewModel.unreadOnly.value = it },
+                allRead = allCompleted,
+                // Only copies on this device can be marked here, so a list with other members is not marked in part.
+                canMarkAll = scopedMembers.isNotEmpty() && scopedMembers.size == listComics.size,
+                onMarkAll = { read -> viewModel.markReadingListRead(listId, read, only = listComics.map { it.id }.toSet()) },
+                play = play,
+                onPlay = {
+                    nextMember?.let { member ->
+                        val comic = member.comic
+                        if (comic != null) onOpenComic(comic.id)
+                        else member.remote?.let { viewModel.openJellyfinDetail(it.item) }
+                    }
+                },
+                onAdd = {
                     selectedToAdd = emptySet()
                     addSearchQuery = ""
                     showAddComicsDialog = true
                 },
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = DeepInk,
-                shape = RoundedCornerShape(4.dp),
-                elevation = FloatingActionButtonDefaults.elevation(6.dp),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(20.dp),
-                icon = {
-                    Icon(Icons.Default.Add, contentDescription = "Add comics", tint = DeepInk)
-                },
-                text = {
-                    Text(
-                        text = "Add comics",
-                        fontFamily = LeafText, fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        color = DeepInk,
-                        letterSpacing = 0.sp,
-                    )
-                },
-            )
+                onRemove = null,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) { dismiss ->
+                if (allMembers.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.list_edit_order)) },
+                    leadingIcon = { Icon(Icons.Default.SwapVert, null) },
+                    onClick = { dismiss(); editingOrder = true })
+                if (!offlineDownloads && allMembers.any { it.reference.itemId != null }) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.list_downloaded_only)) },
+                    leadingIcon = { if (downloadedOnly) Icon(Icons.Default.Check, null) },
+                    modifier = Modifier.semantics { toggleableState = ToggleableState(downloadedOnly) },
+                    onClick = { dismiss(); viewModel.downloadedOnly.value = !downloadedOnly })
+                DropdownMenuItem(text = { Text(stringResource(R.string.list_rename)) },
+                    leadingIcon = { Icon(Icons.Default.Edit, null) },
+                    onClick = { dismiss(); renameInput = readingList?.name.orEmpty(); showRenameDialog = true })
+                DropdownMenuItem(text = { Text(stringResource(R.string.list_delete)) },
+                    leadingIcon = { Icon(Icons.Default.Delete, null) },
+                    colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error,
+                        leadingIconColor = MaterialTheme.colorScheme.error),
+                    onClick = { dismiss(); showDeleteDialog = true })
+            }
+            PillSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
     }
 
@@ -658,40 +419,6 @@ fun ReadingListDetailScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { selectedComicForOptions = null }) {
-                    Text("CANCEL", fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
-    }
-
-    // Confirmation Dialog for Quick Remove (X)
-    comicToRemove?.let { comic ->
-        AlertDialog(
-            onDismissRequest = { comicToRemove = null },
-            title = {
-                Text("Remove from reading list?", fontFamily = LeafDisplay, color = MaterialTheme.colorScheme.onSurface)
-            },
-            text = {
-                Text(
-                    "Remove \"${comic.title}\" from this reading list? The comic remains in your library.",
-                    fontFamily = LeafText,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.removeComicFromReadingList(listId, comic.id)
-                        comicToRemove = null
-                    }
-                ) {
-                    Text("REMOVE", fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = ComicRose)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { comicToRemove = null }) {
                     Text("CANCEL", fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },

@@ -221,6 +221,19 @@ class LibraryRepository(
         if (db != null) db.withTransaction { edit() } else edit()
     }
 
+    /** Saves an edited order. Members that joined the list since the edit began stay, at the end. */
+    suspend fun saveListOrder(listId: Long, keysInOrder: List<String>, removed: Set<String>) = withContext(Dispatchers.IO) {
+        val listDao = readingListDao ?: return@withContext
+        suspend fun save() {
+            val items = listDao.getAllItems().filter { it.listId == listId && it.referenceKey !in removed }
+            val position = keysInOrder.withIndex().associate { (index, key) -> key to index }
+            val ordered = items.sortedWith(compareBy({ position[it.referenceKey] ?: Int.MAX_VALUE }, { it.sortOrder }))
+            listDao.clearItems(listId)
+            ordered.forEachIndexed { order, item -> listDao.insertItem(item.copy(sortOrder = order)) }
+        }
+        if (db != null) db.withTransaction { save() } else save()
+    }
+
     suspend fun removeComicFromReadingList(listId: Long, comicId: Long) = withContext(Dispatchers.IO) {
         readingListDao?.removeItem(listId, comicId)
     }
@@ -305,6 +318,22 @@ class LibraryRepository(
             val updated = if (db != null) db.withTransaction { update() } else update()
             if (queued) triggerJellyfinProgressSync(id, page, explicitPlayed = explicitPlayed)
             updated
+        }
+
+    /** Puts back the reading state [before] a bulk mark, unless the comic has been read or marked since. */
+    suspend fun undoMarkRead(before: ComicEntity, markedRead: Boolean) =
+        withContext(NonCancellable + Dispatchers.IO) {
+            suspend fun restore(): Boolean {
+                val current = dao.getById(before.id) ?: return false
+                val markedPage = if (markedRead) (before.pageCount - 1).coerceAtLeast(0) else 0
+                if (current.lastPage != markedPage || current.completionOverride != markedRead) return false
+                dao.updateProgress(before.id, before.lastPage, before.lastSlot, before.lastOpened)
+                dao.updateCompletion(before.id, before.completionOverride)
+                recordJellyfinOutboxInTransaction(before.id, before.lastPage, before.isCompleted)
+                return true
+            }
+            val restored = if (db != null) db.withTransaction { restore() } else restore()
+            if (restored) triggerJellyfinProgressSync(before.id, before.lastPage, explicitPlayed = before.isCompleted)
         }
 
     private suspend fun recordJellyfinOutboxInTransaction(
