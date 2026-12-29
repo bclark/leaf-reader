@@ -42,28 +42,6 @@ extension View {
     }
 }
 
-/// The 20-point comic action-burst (same control points as the Android StarburstShape).
-struct StarburstShape: Shape {
-    private static let pts: [CGFloat] = [
-        0.50, 0.00, 0.60, 0.16, 0.78, 0.09, 0.74, 0.28, 0.95, 0.30,
-        0.80, 0.46, 0.98, 0.62, 0.77, 0.64, 0.80, 0.86, 0.60, 0.74,
-        0.52, 0.96, 0.42, 0.75, 0.22, 0.88, 0.23, 0.65, 0.02, 0.64,
-        0.18, 0.46, 0.04, 0.30, 0.25, 0.28, 0.21, 0.09, 0.40, 0.16,
-    ]
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let pts = Self.pts
-        p.move(to: CGPoint(x: pts[0] * rect.width, y: pts[1] * rect.height))
-        var i = 2
-        while i < pts.count {
-            p.addLine(to: CGPoint(x: pts[i] * rect.width, y: pts[i + 1] * rect.height))
-            i += 2
-        }
-        p.closeSubpath()
-        return p
-    }
-}
-
 /// Four L-shaped reticle corner brackets, drawn as an overlay.
 struct Reticle: View {
     var color: Color = Leaf.cream
