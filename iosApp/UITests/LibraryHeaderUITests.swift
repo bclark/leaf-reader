@@ -217,12 +217,17 @@ final class LibraryHeaderUITests: XCTestCase {
         XCTAssertTrue(series.exists && series.isHittable)
         // A prior reader return can add Continue and move this card to the next row.
         // Arrange enough visible cover before measuring the original upward gesture.
+        // The scroll view extends under the floating tabs. Start on exposed artwork.
+        func exposedCover() -> CGRect {
+            var viewport = app.scrollViews.firstMatch.frame
+            viewport.size.height = views.frame.minY - viewport.minY
+            return series.frame.intersection(viewport)
+        }
         for _ in 0..<4 {
-            if series.frame.intersection(app.scrollViews.firstMatch.frame).height > 120 { break }
+            if exposedCover().height > 120 { break }
             scrollUp(app, column: 0.75)
         }
-        let viewport = app.scrollViews.firstMatch.frame
-        let frame = series.frame.intersection(viewport)
+        let frame = exposedCover()
         XCTAssertGreaterThan(frame.height, 120)
         let start = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.7))
@@ -315,7 +320,8 @@ final class LibraryHeaderUITests: XCTestCase {
             scrollUp(app)
         }
         XCTAssertTrue(direction.exists && direction.isHittable)
-        XCTAssertTrue(app.staticTexts["Grid Columns"].exists)
+        app.expandLibraryDisplay()
+        XCTAssertTrue(app.staticTexts["Grid Columns"].waitForExistence(timeout: 5))
         capture("menu-reading-and-grid-preferences", app: app)
         app.buttons["Back"].tap()
         XCTAssertTrue(views.waitForExistence(timeout: 5))

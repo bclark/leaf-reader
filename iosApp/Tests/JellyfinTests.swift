@@ -829,9 +829,20 @@ struct JellyfinTests {
             let renderer = ImageRenderer(content: content)
             let image = try #require(renderer.uiImage)
             #expect(image.size.width == width)
-            #expect(image.size.height > 300)
+            // The 2:3 fixture cover sets the height on tablet. On a compact phone
+            // the actions sit below the cover, and at AX sizes everything stacks.
+            let wideHeight = JellyfinDetailSummaryLayout.wideCover * 1.5
+            if accessibility {
+                #expect(image.size.height > wideHeight + 44 + 4 * 16)
+            } else if width == 768 {
+                #expect(image.size.height == wideHeight)
+            } else {
+                let coverHeight = JellyfinDetailSummaryLayout.compactCover * (index == 4 ? 1 / 0.7 : 1.5)
+                #expect(image.size.height >= coverHeight + 16 + 44 + 16)
+                #expect(image.size.height < wideHeight + 16 + 44)
+            }
             if #available(iOS 26.0, *) {
-                Attachment.record(image, named: "cinematic-\(index).png", as: .png)
+                Attachment.record(image, named: "detail-summary-\(index).png", as: .png)
             }
         }
     }

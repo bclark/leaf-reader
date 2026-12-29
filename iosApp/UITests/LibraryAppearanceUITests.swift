@@ -93,6 +93,7 @@ final class LibraryAppearanceUITests: XCTestCase {
         capture(app, "appearance-dark-large")
         app.buttons["Done"].tap()
         app.buttons["MENU"].tap(); app.buttons["Settings and more"].tap()
+        app.expandLibraryDisplay()
         let titles = app.switches["library.appearance.titles"]
         for _ in 0..<8 where !titles.isHittable { app.swipeUp() }
         XCTAssertTrue(titles.exists && titles.isHittable)
@@ -519,6 +520,7 @@ final class SavedSeriesAuditUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Select all"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Remove (0)"].isEnabled)
         app.buttons["Select all"].tap()
+        XCTAssertTrue(app.buttons["Clear all"].waitForExistence(timeout: 5))
         capture(app, "saved-series-ipad-remove")
         app.buttons["Remove (3)"].tap()
         XCTAssertTrue(app.staticTexts["No saved comics in this series"].waitForExistence(timeout: 8))
@@ -527,6 +529,9 @@ final class SavedSeriesAuditUITests: XCTestCase {
         capture(app, "saved-series-ipad-removed-empty")
         app.buttons["collection.undo"].tap()
         XCTAssertTrue(app.buttons["collection.primary"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["collection.summary"].label.contains("of 3 read"))
+        XCTAssertFalse(app.staticTexts["No saved comics in this series"].exists)
+        capture(app, "saved-series-ipad-restored")
         app.goBack()
         XCTAssertTrue(app.buttons["shelf.browse"].waitForExistence(timeout: 5))
     }

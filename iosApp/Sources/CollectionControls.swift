@@ -15,6 +15,7 @@ enum CollectionLayout {
 }
 
 struct CollectionHeader<Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: String
     let subtitle: String?
     let onBack: () -> Void
@@ -34,12 +35,12 @@ struct CollectionHeader<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.custom("SchibstedGrotesk-ExtraBold", size: 18, relativeTo: .headline))
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
                     Text(subtitle)
                         .leafControlFont(13, weight: 500)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                         .accessibilityIdentifier("collection.summary")
                 }
             }
@@ -231,7 +232,7 @@ struct RemoveFromSeriesSheet: View {
                 Text(title(url))
                     .leafControlFont(14, weight: 700)
                     .foregroundColor(Leaf.text)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 18))

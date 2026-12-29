@@ -785,7 +785,7 @@ private struct JellyfinRemoveComicsSheet: View {
             HStack(spacing: 12) {
                 JellyfinRemoveThumb(book: book, browser: browser)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(book.name).leafControlFont(14, weight: 700).foregroundStyle(Leaf.text).lineLimit(2)
+                    Text(book.name).leafControlFont(14, weight: 700).foregroundStyle(Leaf.text).fixedSize(horizontal: false, vertical: true)
                     if browser.downloaded[book.id] != nil {
                         Text("Offline").leafControlFont(12, weight: 500).foregroundStyle(Leaf.secondaryText)
                     }

@@ -1,37 +1,6 @@
 import SwiftUI
 
-// MARK: - Signature texture & motifs (ported from LeafBrand.kt)
-
-/// Low-opacity halftone dot wash drawn behind content. Keep alpha subtle (0.05–0.22).
-struct Halftone: View {
-    var color: Color = Leaf.ink
-    var alpha: Double = 0.06
-    var spacing: CGFloat = 9
-    var radius: CGFloat = 1.6
-
-    var body: some View {
-        Canvas { ctx, size in
-            let dot = Path(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2))
-            var y: CGFloat = 0
-            while y < size.height + spacing {
-                var x: CGFloat = 0
-                while x < size.width + spacing {
-                    ctx.fill(dot.offsetBy(dx: x, dy: y), with: .color(color.opacity(alpha)))
-                    x += spacing
-                }
-                y += spacing
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
 extension View {
-    /// Halftone dot wash layered behind the view.
-    func halftone(color: Color = Leaf.ink, alpha: Double = 0.06) -> some View {
-        background(Halftone(color: color, alpha: alpha))
-    }
-
     /// Hard offset comic shadow (no blur) peeking bottom-right.
     func comicShadow(offset: CGFloat = 5, color: Color = .black.opacity(0.7), corner: CGFloat = 0) -> some View {
         background(

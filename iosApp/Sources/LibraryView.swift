@@ -1686,7 +1686,9 @@ struct ComicStackCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(seriesName)
-        .accessibilityValue(Text("\(issueCountLabel), \(currentReadingState.label)"))
+        .accessibilityValue(count > 1
+            ? Text("\(currentIssueNum) / \(issueCountLabel), \(currentReadingState.label)")
+            : Text("\(issueCountLabel), \(currentReadingState.label)"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction { onOpenSeries() }
@@ -2184,7 +2186,6 @@ struct GeneratedCover: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Leaf.inkSoft
-            Halftone(color: Leaf.leafPrimary, alpha: 0.18)
             Text(title).font(.leafDisplay(fontSize)).foregroundColor(Leaf.cream).padding(columns >= 4 ? 8 : 12)
                 .padding(.bottom, 30) // Leave room for the reading-status badge on generated covers.
         }

@@ -63,6 +63,7 @@ struct FloatingBarLabel: View {
             Image(systemName: systemImage)
                 .font(.system(size: 20, weight: .medium))
                 .frame(height: 25)
+                .accessibilityHidden(true) // A checkmark symbol can otherwise announce the action as selected.
             Text(title)
                 .leafControlFont(12, weight: selected ? 700 : 600)
                 .lineLimit(1)
