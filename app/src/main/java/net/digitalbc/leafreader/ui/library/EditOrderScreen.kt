@@ -42,7 +42,8 @@ import net.digitalbc.leafreader.R
 import net.digitalbc.leafreader.data.jellyfin.JellyfinItem
 import net.digitalbc.leafreader.ui.theme.*
 
-internal data class OrderRow(val key: String, val title: String, val coverPath: String? = null, val remote: JellyfinItem? = null)
+internal data class OrderRow(val key: String, val title: String, val coverPath: String? = null, val remote: JellyfinItem? = null,
+    val detail: String? = null)
 
 /** Moves the row under the finger and keeps the list's own first-row anchoring from scrolling after it. */
 private class RowDrag(val list: LazyListState, val order: SnapshotStateList<String>) {
@@ -176,7 +177,7 @@ internal fun EditOrderScreen(rows: List<OrderRow>, onDone: (order: List<String>,
 }
 
 @Composable
-private fun OrderCover(row: OrderRow, load: (suspend (JellyfinItem) -> Bitmap?)?) {
+internal fun OrderCover(row: OrderRow, load: (suspend (JellyfinItem) -> Bitmap?)?) {
     val remote = if (row.coverPath == null) rememberRemoteCover(row.remote,
         with(LocalDensity.current) { 36.dp.roundToPx() }, load = load) else null
     if (remote == null) SmallCover(row.coverPath)

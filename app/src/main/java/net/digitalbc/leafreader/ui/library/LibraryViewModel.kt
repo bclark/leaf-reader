@@ -1104,15 +1104,22 @@ class LibraryViewModel(
     internal fun isDetailOnShelf(state: JellyfinDetailState): Boolean =
         canManageDetailShelf(state) && settings.jellyfinShelf().any { it.item.id == state.item.id }
 
-    internal fun toggleDetailShelf(state: JellyfinDetailState) {
-        if (_jellyfinDetail.value?.identity != state.identity || !canManageDetailShelf(state)) return
+    /** Keeps the catalogue's verified folder and series identity when a comic is added from its details. */
+    internal fun detailEntry(state: JellyfinDetailState): JellyfinCatalogueEntry {
         val details = state.details
-        // Keep the catalogue's verified folder and series identity when adding from detail.
-        val entry = state.catalogueEntry ?: settings.jellyfinShelf().firstOrNull { it.item.id == state.item.id }
+        return state.catalogueEntry ?: settings.jellyfinShelf().firstOrNull { it.item.id == state.item.id }
             ?: JellyfinCatalogueEntry(details?.item ?: state.item, "Book", (details?.item ?: state.item).played,
                 volumeNumber = details?.parentIndexNumber, issueNumber = details?.indexNumber?.toDouble(),
                 people = details?.people.orEmpty())
-        settings.toggleJellyfinShelf(entry)
+    }
+
+    /** Adds or removes the open comic. A removal returns its undo, which puts back exactly what was saved. */
+    internal fun toggleDetailShelf(state: JellyfinDetailState): (() -> Unit)? {
+        if (_jellyfinDetail.value?.identity != state.identity || !canManageDetailShelf(state)) return null
+        val scope = settings.jellyfinShelfKey
+        val saved = settings.jellyfinShelf().firstOrNull { it.item.id == state.item.id }
+        settings.toggleJellyfinShelf(detailEntry(state))
+        return saved?.let { { settings.restoreToJellyfinShelf(scope, listOf(it)) } }
     }
 
     fun captureRemoteIdentity(item: JellyfinItem): JellyfinItemIdentity? =

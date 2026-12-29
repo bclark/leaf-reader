@@ -45,14 +45,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.launch
 import net.digitalbc.leafreader.R
 import net.digitalbc.leafreader.data.jellyfin.JellyfinBrowserState
 import net.digitalbc.leafreader.data.jellyfin.JellyfinFailureKind
@@ -165,6 +171,20 @@ fun JellyfinBrowserScreen(
             value = viewModel.loadJellyfinCover(currentItem)
         }
         val creatorNavigation = LocalCreatorNavigation.current
+        val snackbarScope = rememberCoroutineScope()
+        val resources = androidx.compose.ui.platform.LocalContext.current.resources
+        val undo = stringResource(R.string.collection_undo)
+        var addingToList by remember(state.identity) { mutableStateOf(false) }
+        if (addingToList && state.identity != null) {
+            val lists by viewModel.readingLists.collectAsStateWithLifecycle()
+            val entry = viewModel.detailEntry(state)
+            AddToListDialog(lists, onAdd = {
+                viewModel.addRemoteToList(it, entry, state.identity, entry.folder?.libraryId); addingToList = false
+            }, onCreate = { name ->
+                viewModel.createReadingList(name) { viewModel.addRemoteToList(it, entry, state.identity, entry.folder?.libraryId) }
+                addingToList = false
+            }, onDismiss = { addingToList = false })
+        }
         positions.SaveableStateProvider("detail:${state.identity}") {
         Box(Modifier.fillMaxSize()) {
             JellyfinDetailScreen(
@@ -182,18 +202,26 @@ fun JellyfinBrowserScreen(
                 onDownload = { viewModel.downloadJellyfinDetail() },
                 onCancel = { viewModel.cancelImport() },
                 cover = { _, modifier -> JellyfinCoverImage(heroBitmap, modifier) },
-                heroBitmap = heroBitmap,
                 onCreator = creatorNavigation,
                 onSync = state.identity?.let { identity -> ({ viewModel.checkProgress(identity, syncRetryMessage) }) },
                 syncing = syncingProgress,
                 syncError = progressSyncError,
                 onRemoveDownload = state.identity?.let { identity -> ({ viewModel.removeJellyfinDownload(identity, removeFailureMessage) }) },
                 inShelf = remember(state, shelfRevision) { viewModel.isDetailOnShelf(state) },
-                onToggleShelf = if (viewModel.canManageDetailShelf(state)) ({ viewModel.toggleDetailShelf(state) }) else null,
+                onToggleShelf = if (viewModel.canManageDetailShelf(state)) ({
+                    val undoRemoval = viewModel.toggleDetailShelf(state)
+                    if (undoRemoval != null) snackbarScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            resources.getQuantityString(R.plurals.saved_series_removed, 1, 1), undo, duration = SnackbarDuration.Long)
+                        if (result == SnackbarResult.ActionPerformed) undoRemoval()
+                    }
+                }) else null,
+                onAddToList = state.identity?.let { { addingToList = true } },
                 confirmRemovalRequired = viewModel.confirmDownloadRemoval,
                 removingDownload = removingDownload,
             )
-            SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+            PillSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter), abovePill = false)
         }
         }
         return

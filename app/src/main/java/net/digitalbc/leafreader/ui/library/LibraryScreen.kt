@@ -281,7 +281,6 @@ fun LibraryScreen(
     // LEAF-23: Recently Added is local-only, so an open saved series stays hidden underneath it until it ends.
     val activeShelfSeries = selectedSavedSeries(allShelfSeries,
         openedShelfSeries.takeUnless { isSearchOpen || recentlyAdded }, openedShelfSeriesName)
-    val visibleShelfIds = remember(visibleShelf) { visibleShelf.map { it.item.id }.toSet() }
     val shelfScope = settings?.jellyfinShelfKey
     var shelfRemoval by remember(shelfScope, onlyAdded) {
         mutableStateOf<Pair<String, Set<String>>?>(null)
@@ -384,13 +383,25 @@ fun LibraryScreen(
         catalogueLifecycle.lifecycle.addObserver(observer)
         onDispose { catalogueLifecycle.lifecycle.removeObserver(observer) }
     }
+    var continuingRemote by rememberSaveable { mutableStateOf<String?>(null) }
+    val gridPositions = rememberSaveableStateHolder()
+    fun leaveShelfSeries() {
+        // Scroll and the Offline filter last through a comic's details, not through leaving the series.
+        openedShelfSeries?.let { gridPositions.removeState("saved-series:$it") }
+        openedShelfSeries = null
+        // The download carries on, but it no longer opens the reader over whatever comes next.
+        if (continuingRemote != null) {
+            continuingRemote = null
+            viewModel.closeJellyfinDetail()
+        }
+    }
     val libraryBack = libraryBackTarget(detailOpen = jellyfinDetail != null, searchOpen = isSearchOpen,
         recentlyAdded = recentlyAdded, shelfSeriesOpen = activeShelfSeries != null,
         remoteSeriesOpen = remoteSeries != null, remoteCollectionOpen = catalogueState?.collection != null)
     BackHandler(enabled = libraryBack != null) {
         when (libraryBack) {
             LibraryBackTarget.RECENTLY_ADDED -> viewModel.toggleRecentlyAdded()
-            LibraryBackTarget.SHELF_SERIES -> openedShelfSeries = null
+            LibraryBackTarget.SHELF_SERIES -> leaveShelfSeries()
             LibraryBackTarget.REMOTE_SERIES -> remoteSeries = null
             LibraryBackTarget.REMOTE_COLLECTION -> closeRemoteCollection()
             null -> Unit
@@ -446,7 +457,6 @@ fun LibraryScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var choosingColumns by remember { mutableStateOf(false) }
     val menuFocus = remember { FocusRequester() }
-    var continuingRemote by rememberSaveable { mutableStateOf<String?>(null) }
     var continueDownloadStarted by rememberSaveable { mutableStateOf(false) }
     var missingContinueIds by remember(catalogueState?.accountScope) { mutableStateOf(emptySet<String>()) }
     var missingContinueCopies by remember { mutableStateOf(emptySet<Long>()) }
@@ -542,7 +552,6 @@ fun LibraryScreen(
         minOf(availableColumns.last(), maxOf(1, (configuration.screenWidthDp / (160f * configuration.fontScale)).toInt()))
         else availableColumns.last()
     val actualColumns = libraryColumns.coerceIn(if (configuration.fontScale > 1.3f) 1 else 2, maximumColumns)
-    val gridPositions = rememberSaveableStateHolder()
 
     val picker = rememberComicFilePicker { uris ->
         if (!uris.isNullOrEmpty()) viewModel.importComics(uris)
@@ -567,6 +576,77 @@ fun LibraryScreen(
         JellyfinBrowserScreen(viewModel, onBack = { viewModel.closeJellyfinDetail() },
             onOpenComic = onOpenComic, onOpenLocal = { viewModel.closeJellyfinDetail() },
             onOpenSettings = onOpenMenu)
+        return
+    }
+
+    var addingToList by remember(shelfScope) { mutableStateOf<RemoteListSelection?>(null) }
+    addingToList?.let { selection ->
+        val lists by viewModel.readingLists.collectAsStateWithLifecycle()
+        val libraryId = selection.entry.folder?.libraryId
+        AddToListDialog(lists, onAdd = {
+            viewModel.addRemoteToList(it, selection.entry, selection.identity, libraryId); addingToList = null
+        }, onCreate = { name ->
+            viewModel.createReadingList(name) { viewModel.addRemoteToList(it, selection.entry, selection.identity, libraryId) }
+            addingToList = null
+        }, onDismiss = { addingToList = null })
+    }
+    if (activeShelfSeries != null) {
+        var savedDownload by remember(activeShelfSeries.key) { mutableStateOf<String?>(null) }
+        fun selection(entry: JellyfinCatalogueEntry) =
+            viewModel.captureRemoteIdentity(entry.item)?.let { RemoteListSelection(entry, it) }
+        val undo = stringResource(R.string.collection_undo)
+        val resources = androidx.compose.ui.platform.LocalContext.current.resources
+        gridPositions.SaveableStateProvider("saved-series:${activeShelfSeries.key}") {
+            SavedSeriesScreen(activeShelfSeries, downloadedCopies, libraryColumns, unreadOnly,
+                onUnreadOnly = { viewModel.unreadOnly.value = it },
+                downloading = activeShelfSeries.entries.firstOrNull { it.item.id == continuingRemote }?.item?.name
+                    ?: if (importing) savedDownload ?: activeShelfSeries.name else null,
+                onPlay = { entry ->
+                    val copy = downloadedCopies[entry.item.id]
+                    if (copy != null) continueScope.launch {
+                        if (viewModel.readableContinueComic(copy.id) != null) onOpenComic(copy.id)
+                        else viewModel.openJellyfinDetail(entry.item, entry)
+                    } else {
+                        continuingRemote = entry.item.id
+                        continueDownloadStarted = false
+                        viewModel.openJellyfinDetail(entry.item, entry)
+                    }
+                },
+                onCancelDownload = {
+                    if (importing) viewModel.cancelImport()
+                    if (continuingRemote != null) { viewModel.closeJellyfinDetail(); continuingRemote = null }
+                },
+                onAdd = { onOpenJellyfin(activeShelfSeries.name) },
+                onBack = ::leaveShelfSeries,
+                actions = SavedComicActions(
+                    onDetails = { entry ->
+                        continuingRemote = null
+                        viewModel.openJellyfinDetail(entry.item, entry)
+                    },
+                    onAddToList = { addingToList = selection(it) },
+                    onDownload = { entry ->
+                        savedDownload = entry.item.name
+                        selection(entry)?.let { viewModel.downloadRemoteSelection(listOf(it), copyFailure) }
+                    },
+                    onRemoveDownload = { entry -> selection(entry)?.let { removeRemote(listOf(it)) } },
+                    onRemove = { ids ->
+                        val removed = shelf.filter { it.item.id in ids }
+                        if (settings != null && shelfScope != null && removed.isNotEmpty()) {
+                            settings.removeFromJellyfinShelf(shelfScope, ids)
+                            if (activeShelfSeries.entries.all { it.item.id in ids }) leaveShelfSeries()
+                            continueScope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val result = snackbarHostState.showSnackbar(
+                                    resources.getQuantityString(R.plurals.saved_series_removed, removed.size, removed.size),
+                                    undo, duration = androidx.compose.material3.SnackbarDuration.Long)
+                                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed)
+                                    settings.restoreToJellyfinShelf(shelfScope, removed)
+                            }
+                        }
+                    }),
+                snackbar = snackbarHostState,
+                loadCover = { item, width -> viewModel.loadJellyfinCover(item, width) })
+        }
         return
     }
 
@@ -834,7 +914,7 @@ fun LibraryScreen(
         ) {
             val gridKey = listOf(viewModel.jellyfinBrowsePositionKey(null),
                 if (remoteMode) catalogueState?.library?.id.orEmpty() else "", onlyAdded.toString(), currentFilter.name,
-                searchQuery, downloadedOnly.toString(), unreadOnly.toString(), recentlyAdded.toString(), remoteSeries.orEmpty(), catalogueState?.collection?.id.orEmpty(), activeShelfSeries?.key.orEmpty())
+                searchQuery, downloadedOnly.toString(), unreadOnly.toString(), recentlyAdded.toString(), remoteSeries.orEmpty(), catalogueState?.collection?.id.orEmpty())
                 .joinToString(":") { "${it.length}:$it" }
             val targetView = when (currentFilter) {
                 LibraryFilter.ALL -> JellyfinCatalogueView.ALL
@@ -868,9 +948,9 @@ fun LibraryScreen(
             val gridState = rememberLazyGridState()
             val hasContinueCandidates = continueCandidates.isNotEmpty()
             val showContinueReading = !isEditMode && !remoteSelecting && !isSearchOpen &&
-                activeShelfSeries == null && hasContinueCandidates
+                hasContinueCandidates
             val canReanchorContinue = !isEditMode && !remoteSelecting && !isSearchOpen &&
-                !recentlyAdded && activeShelfSeries == null && remoteSeries == null &&
+                !recentlyAdded && remoteSeries == null &&
                 catalogueState?.collection == null && progressConflicts.isEmpty() &&
                 catalogueState?.launchFailure == null &&
                 (currentFilter == LibraryFilter.SERIES || currentFilter == LibraryFilter.ALL)
@@ -1087,82 +1167,24 @@ fun LibraryScreen(
                 }
 
                 val showShelfBrowse = onlyAdded && !isSearchOpen && !recentlyAdded && !isEditMode &&
-                    !remoteSelecting && !downloadedOnly && activeShelfSeries == null &&
+                    !remoteSelecting && !downloadedOnly &&
                     currentFilter in listOf(LibraryFilter.ALL, LibraryFilter.SERIES)
-                if (rowsReady && (visibleShelf.isNotEmpty() || showShelfBrowse || activeShelfSeries != null)) {
+                if (rowsReady && (visibleShelf.isNotEmpty() || showShelfBrowse)) {
                     item(key = "curated-shelf", span = { GridItemSpan(maxLineSpan) }) {
-                        Column {
-                            if (activeShelfSeries != null) {
-                                val group = activeShelfSeries
-                                TextButton(onClick = { openedShelfSeries = null },
-                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                                    modifier = Modifier.heightIn(min = 48.dp)) {
-                                    Text(stringResource(R.string.jellyfin_shelf_back))
-                                }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(group.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                                    var seriesMenu by remember { mutableStateOf(false) }
-                                    Box {
-                                        androidx.compose.material3.IconButton(onClick = { seriesMenu = true }, modifier = Modifier.size(48.dp)) {
-                                            Icon(Icons.Default.MoreVert, stringResource(R.string.saved_series_options))
-                                        }
-                                        androidx.compose.material3.DropdownMenu(expanded = seriesMenu, onDismissRequest = { seriesMenu = false }) {
-                                            androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.library_add_comics)) },
-                                                onClick = { seriesMenu = false; showSourceDialog = true })
-                                            androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.jellyfin_shelf_remove_series)) },
-                                                enabled = group.entries.isNotEmpty(), onClick = {
-                                                    seriesMenu = false
-                                                    shelfRemoval = group.name to group.entries.map { it.item.id }.toSet()
-                                                })
-                                        }
-                                    }
-                                }
-                                val statuses = group.entries.map { shelfReadingStatus(it, downloadedCopies[it.item.id]) }
-                                Text(stringResource(R.string.saved_series_summary, group.entries.size, statuses.count { it.completed },
-                                    group.entries.count { downloadedCopies[it.item.id] != null }),
-                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (statuses.any { !it.known }) Text(stringResource(R.string.saved_series_unknown, statuses.count { !it.known }),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                val target = group.entries.firstOrNull { !shelfReadingStatus(it, downloadedCopies[it.item.id]).completed }
-                                    ?: group.entries.firstOrNull()
-                                if (target != null) {
-                                    val copy = downloadedCopies[target.item.id]
-                                    val state = shelfReadingStatus(target, copy)
-                                    val label = when {
-                                        statuses.all { it.completed } -> R.string.saved_series_first
-                                        copy != null && state.started -> R.string.saved_series_continue
-                                        copy != null -> R.string.saved_series_read
-                                        else -> R.string.saved_series_next
-                                    }
-                                    androidx.compose.material3.Button(onClick = {
-                                        if (copy != null && !state.completed) {
-                                            continueScope.launch {
-                                                if (viewModel.readableContinueComic(copy.id) != null) onOpenComic(copy.id)
-                                                else viewModel.openJellyfinDetail(target.item, target)
-                                            }
-                                        } else viewModel.openJellyfinDetail(target.item, target)
-                                    }, enabled = !importing, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Ochre, contentColor = Ink)) {
-                                        Text(stringResource(label, target.item.name))
-                                    }
-                                }
-                            } else {
-                                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(stringResource(R.string.jellyfin_saved_shelf), style = MaterialTheme.typography.titleMedium)
-                                    if (showShelfBrowse) androidx.compose.material3.OutlinedButton(onClick = { onOpenJellyfin("") },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                        shape = RoundedCornerShape(12.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)),
-                                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                                            contentColor = MaterialTheme.colorScheme.tertiary)) { Text(stringResource(R.string.jellyfin_browse)) }
-                                }
-                            }
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.jellyfin_saved_shelf), style = MaterialTheme.typography.titleMedium)
+                            if (showShelfBrowse) androidx.compose.material3.OutlinedButton(onClick = { onOpenJellyfin("") },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)),
+                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.tertiary)) { Text(stringResource(R.string.jellyfin_browse)) }
                         }
                     }
                 }
-                if (rowsReady && (visibleShelf.isNotEmpty() || activeShelfSeries != null)) {
-                    if (activeShelfSeries == null && !isSearchOpen) {
+                if (rowsReady && visibleShelf.isNotEmpty()) {
+                    if (!isSearchOpen) {
                         items(shelfSeries.filter { it.entries.size > 1 }, key = { "curated-series:${it.key}" }) { group ->
                             RemoteSeriesStackCard(group, actualColumns,
                                 { viewModel.loadJellyfinCover(it, remoteCoverWidthPx) }, remoteCoverWidthPx,
@@ -1172,20 +1194,8 @@ fun LibraryScreen(
                             }
                         }
                     }
-                    val shelfIssues = when {
-                        activeShelfSeries != null -> activeShelfSeries.entries.filter { it.item.id in visibleShelfIds }
-                        isSearchOpen -> visibleShelf
-                        else -> shelfSeries.filter { it.entries.size == 1 }.flatMap { it.entries }
-                    }
-                    if (activeShelfSeries != null && shelfIssues.isEmpty()) item(key = "saved-series-empty", span = { GridItemSpan(maxLineSpan) }) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(stringResource(if (activeShelfSeries.entries.isEmpty()) R.string.saved_series_empty else R.string.saved_series_filtered),
-                                style = MaterialTheme.typography.bodyLarge)
-                            if (unreadOnly && activeShelfSeries.entries.isNotEmpty()) TextButton(onClick = { viewModel.unreadOnly.value = false },
-                                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                                modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.library_clear_unread)) }
-                        }
-                    }
+                    val shelfIssues = if (isSearchOpen) visibleShelf
+                        else shelfSeries.filter { it.entries.size == 1 }.flatMap { it.entries }
                     items(shelfIssues, key = { "curated:${it.item.id}" }) { entry ->
                         val copy = downloadedCopies[entry.item.id]
                         ComicCard(remote = entry, columns = actualColumns, remoteCoverWidthPx = remoteCoverWidthPx,
@@ -1197,7 +1207,7 @@ fun LibraryScreen(
                             loadRemoteCover = { viewModel.loadJellyfinCover(it, remoteCoverWidthPx) })
                     }
                 }
-                if (rowsReady && activeShelfSeries == null && displayedLocalItems.isEmpty() && visibleShelf.isEmpty() && !remoteMode) {
+                if (rowsReady && displayedLocalItems.isEmpty() && visibleShelf.isEmpty() && !remoteMode) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         if (unreadOnly) {
                             // The line above the grid already offers the way back.
@@ -1258,7 +1268,7 @@ fun LibraryScreen(
                 if (remoteMode && currentFilter == LibraryFilter.READING_LISTS) {
                     item(span = { GridItemSpan(maxLineSpan) }) { Text("Leaf lists") }
                 }
-                items(if (rowsReady && activeShelfSeries == null) displayedLocalItems else emptyList(), key = { item ->
+                items(if (rowsReady) displayedLocalItems else emptyList(), key = { item ->
                     when (item) {
                         is LibraryItem.SingleComic -> "comic-${item.comic.id}"
                         is LibraryItem.SeriesStack -> "series-${item.seriesName}-${item.volume.orEmpty()}"
@@ -1447,7 +1457,6 @@ fun LibraryScreen(
             if (showPill) LibraryTabPill(currentFilter, onSelect = { filter ->
                 // Search covers the whole library, so choosing a view leaves it.
                 if (isSearchOpen) { closeSearch(); focusManager.clearFocus() }
-                openedShelfSeries = null
                 remoteSeries = null
                 if (filter != LibraryFilter.OFFLINE) catalogue?.browseSavedCatalogue()
                 viewModel.setLibraryFilter(filter)
@@ -2321,6 +2330,8 @@ internal fun ComicCard(
     onLongClickLabel: String? = null,
     inShelf: Boolean = false,
     onToggleShelf: (() -> Unit)? = null,
+    issueBadge: Boolean = false,
+    markMissingDownload: Boolean = true,
 ) {
     require((comic == null) != (remote == null))
     val appearance = LocalLibraryAppearance.current
@@ -2422,7 +2433,12 @@ internal fun ComicCard(
 
             if (!isEditMode && !collection) CoverReadingIndicator(completed,
                 if (comic != null) started else remoteStarted, if (comic != null) pct else remoteFraction)
-            if (remote != null && !collection) CoverAvailability(remoteDownloaded)
+            if (remote != null && !collection && (remoteDownloaded || markMissingDownload)) CoverAvailability(remoteDownloaded)
+            if (issueBadge) remote?.issueNumber?.let { number ->
+                val label = if (number % 1.0 == 0.0) number.toLong().toString() else number.toString()
+                CoverBadge(stringResource(R.string.collection_issue, label),
+                    Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 12.dp))
+            }
 
         }
         if (appearance.showTitles) CoverTitle(title, columns)

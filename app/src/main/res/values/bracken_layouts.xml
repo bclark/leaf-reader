@@ -48,4 +48,33 @@
     <string name="removed_comics_stay">Removed comics stay in your library.</string>
     <string name="remove_comics_title">Remove comics</string>
     <string name="remove_comics_count">Remove (%1$d)</string>
+    <string name="saved_series_offline">Offline</string>
+    <string name="saved_series_offline_count">%1$d offline</string>
+    <string name="saved_series_downloading">Downloading %1$s…</string>
+    <string name="saved_series_empty_title">No saved comics in this series</string>
+    <string name="saved_series_empty_body">Tap Add to choose some from Jellyfin.</string>
+    <string name="saved_series_remove_note">This only takes them out of your library. Jellyfin, downloads and reading progress won\'t change.</string>
+    <string name="saved_comic_actions">Comic actions</string>
+    <string name="pill_offline">Offline</string>
+    <string name="pill_offline_description">Offline only</string>
+    <string name="pill_play_download">Download and read %1$s</string>
+    <string name="showing_offline_count">Showing %1$d offline</string>
+    <string name="showing_unread_offline_count">Showing %1$d unread and offline</string>
+    <string name="remove_clear_all">Clear all</string>
+    <string name="cancel_download">Cancel download</string>
+    <string name="add_to_reading_list">Add to Reading List</string>
+    <string name="new_list_name">New list name</string>
+    <string name="create_list_and_add">Create list and add</string>
+    <string name="detail_continue">Continue</string>
+    <string name="detail_read_again">Read again</string>
+    <string name="detail_read_state">Read</string>
+    <string name="detail_page">Page %1$d of %2$d</string>
+    <string name="detail_issue">Issue %1$s</string>
+    <string name="detail_on_device">Saved on this device.</string>
+    <string name="detail_downloads_first">Downloads first, then stays on this device.</string>
+    <string name="detail_in_library">In your library.</string>
+    <plurals name="saved_series_removed">
+        <item quantity="one">Removed %1$d comic</item>
+        <item quantity="other">Removed %1$d comics</item>
+    </plurals>
 </resources>

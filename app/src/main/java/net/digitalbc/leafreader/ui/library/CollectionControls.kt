@@ -1,5 +1,6 @@
 package net.digitalbc.leafreader.ui.library
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.digitalbc.leafreader.R
 import net.digitalbc.leafreader.data.db.ComicEntity
+import net.digitalbc.leafreader.data.jellyfin.JellyfinItem
 import net.digitalbc.leafreader.ui.theme.*
 
 internal enum class PlayKind { START, CONTINUE, AGAIN }
@@ -56,20 +58,24 @@ internal fun collectionColumns(saved: Int): Int {
 }
 
 @Composable
-internal fun CollectionHeader(title: String, subtitle: String, onBack: () -> Unit) {
+internal fun CollectionHeader(title: String, subtitle: String?, onBack: () -> Unit, action: (@Composable () -> Unit)? = null) {
     Surface(color = LeafPrimary, contentColor = PaperWhite, modifier = Modifier.fillMaxWidth(), shadowElevation = 3.dp) {
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp),
+        Row(Modifier.fillMaxWidth().statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.collection_back))
             }
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(title, fontFamily = LeafDisplay, fontSize = 18.sp, lineHeight = 22.sp, maxLines = 1,
+                Text(title, fontFamily = LeafDisplay, fontSize = 18.sp, lineHeight = 22.sp,
+                    maxLines = if (subtitle == null && LocalConfiguration.current.fontScale > 1.3f) 2 else 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                Text(subtitle, fontFamily = LeafText, fontSize = 13.sp, lineHeight = 18.sp,
+                if (subtitle != null) Text(subtitle, fontFamily = LeafText, fontSize = 13.sp, lineHeight = 18.sp,
                     maxLines = if (LocalConfiguration.current.fontScale > 1.3f) 2 else 1,
                     overflow = TextOverflow.Ellipsis, color = PaperWhite.copy(alpha = 0.8f))
             }
+            action?.invoke()
         }
     }
 }
@@ -103,11 +109,7 @@ internal fun CollectionPill(hasComics: Boolean, unreadOnly: Boolean, onUnreadOnl
                 PlayKind.CONTINUE -> R.string.pill_play_continue
                 PlayKind.AGAIN -> R.string.pill_play_again
             }, play.title)
-            Box(Modifier.padding(horizontal = 6.dp).size(60.dp).clip(CircleShape).background(LeafAccent)
-                .clickable(role = Role.Button, onClick = onPlay).semantics { contentDescription = description },
-                contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.PlayArrow, null, Modifier.size(32.dp), tint = DeepInk)
-            }
+            PillPlay(description, busy = false, onPlay)
         }
         PillAction(Icons.Default.Add, stringResource(R.string.pill_add), stringResource(R.string.library_add_comics), onClick = onAdd)
         if (onRemove != null && hasComics) PillAction(Icons.Outlined.RemoveCircleOutline, stringResource(R.string.pill_remove),
@@ -128,8 +130,19 @@ internal fun CollectionPill(hasComics: Boolean, unreadOnly: Boolean, onUnreadOnl
     }
 }
 
+/** The pill's gold button. While [busy] it shows a spinner, and pressing it stops the work. */
 @Composable
-private fun RowScope.PillAction(icon: ImageVector, label: String, description: String, checked: Boolean? = null,
+internal fun PillPlay(description: String, busy: Boolean, onClick: () -> Unit) {
+    Box(Modifier.padding(horizontal = 6.dp).size(60.dp).clip(CircleShape).background(LeafAccent)
+        .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
+        contentAlignment = Alignment.Center) {
+        if (busy) CircularProgressIndicator(Modifier.size(26.dp).clearAndSetSemantics { }, color = DeepInk, strokeWidth = 3.dp)
+        else Icon(Icons.Default.PlayArrow, null, Modifier.size(32.dp), tint = DeepInk)
+    }
+}
+
+@Composable
+internal fun RowScope.PillAction(icon: ImageVector, label: String, description: String, checked: Boolean? = null,
     enabled: Boolean = true, onClick: () -> Unit) {
     val on = checked == true
     val action = if (checked != null) Modifier.toggleable(on, enabled = enabled, role = Role.Switch) { onClick() }
@@ -176,30 +189,47 @@ internal fun ReadAllUndo(viewModel: LibraryViewModel, host: SnackbarHostState) {
 }
 
 @Composable
-internal fun RemoveComicsDialog(comics: List<ComicEntity>, onRemove: (Set<Long>) -> Unit, onDismiss: () -> Unit) {
-    var picked by remember { mutableStateOf(emptySet<Long>()) }
+internal fun RemoveComicsDialog(comics: List<ComicEntity>, onRemove: (Set<Long>) -> Unit, onDismiss: () -> Unit) =
+    RemoveComicsDialog(comics.map { OrderRow(it.id.toString(), it.title, it.coverPath) },
+        note = stringResource(R.string.removed_comics_stay),
+        onRemove = { keys -> onRemove(keys.map { it.toLong() }.toSet()) }, onDismiss = onDismiss)
+
+@Composable
+internal fun RemoveComicsDialog(comics: List<OrderRow>, note: String, onRemove: (Set<String>) -> Unit, onDismiss: () -> Unit,
+    selectAll: Boolean = false, loadRemoteCover: (suspend (JellyfinItem) -> Bitmap?)? = null) {
+    var picked by remember { mutableStateOf(emptySet<String>()) }
     AlertDialog(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(28.dp),
         title = { Text(stringResource(R.string.remove_comics_title), fontFamily = LeafDisplay) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (selectAll) TextButton(onClick = {
+                    picked = if (picked.size == comics.size) emptySet() else comics.map { it.key }.toSet()
+                }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.tertiary)) {
+                    Text(stringResource(if (picked.size == comics.size) R.string.remove_clear_all
+                        else R.string.library_select_all), fontFamily = LeafText, fontWeight = FontWeight.Bold)
+                }
                 LazyColumn(Modifier.weight(1f, fill = false)) {
-                    items(comics, key = { it.id }) { comic ->
-                        val on = comic.id in picked
+                    items(comics, key = { it.key }) { comic ->
+                        val on = comic.key in picked
                         Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) {
-                            picked = if (on) picked - comic.id else picked + comic.id
+                            picked = if (on) picked - comic.key else picked + comic.key
                         }.heightIn(min = 64.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SmallCover(comic.coverPath)
-                            Text(comic.title, Modifier.weight(1f), fontFamily = LeafText, fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis)
+                            OrderCover(comic, loadRemoteCover)
+                            Column(Modifier.weight(1f)) {
+                                Text(comic.title, fontFamily = LeafText, fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis)
+                                comic.detail?.let { Text(it, fontFamily = LeafText, fontSize = 12.sp) }
+                            }
                             Checkbox(on, onCheckedChange = null, colors = CheckboxDefaults.colors(
                                 checkedColor = LeafAccent, checkmarkColor = DeepInk))
                         }
                     }
                 }
-                Text(stringResource(R.string.removed_comics_stay), fontFamily = LeafText, fontSize = 13.sp)
+                Text(note, fontFamily = LeafText, fontSize = 13.sp)
             }
         },
         confirmButton = {
