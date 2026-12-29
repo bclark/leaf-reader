@@ -115,7 +115,6 @@ struct ReadingListDetailView: View {
     var body: some View {
         ZStack {
             settings.ground.ignoresSafeArea()
-            Halftone(color: Leaf.crimson, alpha: 0.05).ignoresSafeArea()
 
             VStack(spacing: 0) {
                 appBar
@@ -271,6 +270,7 @@ struct ReadingListDetailView: View {
             .disabled(member.url == nil && member.book == nil && member.linked == nil)
         if let url = member.url {
             Button(ReadingProgress.isCompleted(url) ? "Mark as Unread" : "Mark as Read") {
+                markAllUndo = nil
                 library.markComicsRead(urls: [url], read: !ReadingProgress.isCompleted(url))
             }
         }

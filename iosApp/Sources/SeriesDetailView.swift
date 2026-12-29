@@ -121,7 +121,6 @@ struct SeriesDetailView: View {
     var body: some View {
         ZStack {
             settings.ground.ignoresSafeArea()
-            Halftone(color: Leaf.crimson, alpha: 0.05).ignoresSafeArea()
 
             VStack(spacing: 0) {
                 appBar
@@ -237,6 +236,7 @@ struct SeriesDetailView: View {
                                 )
                             }
                             Button {
+                                markAllUndo = nil
                                 mark([url], read: !isRead)
                             } label: {
                                 Label(isRead ? String(localized: "Mark as Unread") : String(localized: "Mark as Read"), systemImage: "checkmark.circle")
