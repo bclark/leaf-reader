@@ -537,7 +537,10 @@ class JellyfinProgressPolicyTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun readerTreatsOnlyAnUntouchedFirstOpenAsNoSyncEdit() = runBlocking {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        // One real main thread, as in the app. Unconfined let page 0 replace page 3 on this thread before the
+        // reader had saved page 3 on another, so the visit was never recorded as an edit.
+        val main = java.util.concurrent.Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        Dispatchers.setMain(main)
         try {
             suspend fun readerComic(item: String): Long {
                 val file = File.createTempFile(item, ".cbz").apply { deleteOnExit() }
@@ -557,14 +560,13 @@ class JellyfinProgressPolicyTest {
             }
             suspend fun read(id: Long, pages: List<Int>) {
                 val store = ViewModelStore()
-                val vm = ReaderViewModel(id, repository, NoopPanelSource)
-                store.put("reader", vm)
+                val vm = withContext(main) { ReaderViewModel(id, repository, NoopPanelSource).also { store.put("reader", it) } }
                 withTimeout(10_000) { vm.state.first { it.page != null && !it.loading && it.error == null } }
                 for (page in pages) {
-                    vm.jumpToPage(page)
+                    withContext(main) { vm.jumpToPage(page) }
                     withTimeout(10_000) { vm.state.first { it.readingPageIndex == page && !it.loading } }
                 }
-                store.clear()
+                withContext(main) { store.clear() }
             }
             settings.jellyfinServerUrl = "" // keep the reader's background flush out of these assertions
             val untouched = readerComic("reader-untouched")
@@ -590,6 +592,7 @@ class JellyfinProgressPolicyTest {
             assertTrue(remote.writes.isEmpty())
         } finally {
             Dispatchers.resetMain()
+            main.close()
         }
     }
 

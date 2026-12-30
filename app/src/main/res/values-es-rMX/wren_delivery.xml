@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delivery_bringing">Trayendo %1$s</string>
+    <string name="delivery_count">Cómic %1$d de %2$d</string>
+    <string name="delivery_ready">Listo para leer sin conexión.</string>
+    <string name="delivery_show">Mostrar</string>
+    <string name="delivery_retry">Reintentar</string>
+    <string name="delivery_dismiss">Cerrar</string>
+    <string name="delivery_failed_one">No se pudo importar %1$s</string>
+    <plurals name="delivery_failed_many">
+        <item quantity="one">No se pudo importar %1$d cómic</item>
+        <item quantity="many">No se pudieron importar %1$d de cómics</item>
+        <item quantity="other">No se pudieron importar %1$d cómics</item>
+    </plurals>
+    <plurals name="delivery_done">
+        <item quantity="one">%1$d cómic entregado</item>
+        <item quantity="many">%1$d de cómics entregados</item>
+        <item quantity="other">%1$d cómics entregados</item>
+    </plurals>
+    <plurals name="delivery_rest_safe">
+        <item quantity="one">El otro cómic llegó bien.</item>
+        <item quantity="many">Los otros %1$d de cómics llegaron bien.</item>
+        <item quantity="other">Los otros %1$d cómics llegaron bien.</item>
+    </plurals>
+</resources>

@@ -201,16 +201,46 @@ class LibraryViewModelTest {
         importer: suspend (android.net.Uri, (Float) -> Unit, () -> Boolean) -> Result<Long>,
     ) = LibraryViewModel(
         repository, settings, defaultDispatcher = testDispatcher,
-        importFile = importer, importDispatcher = dispatcher,
+        importFile = importer, importDispatcher = dispatcher, importTitle = { "Comic ${it.lastPathSegment}" },
     ).also { stores += ViewModelStore().apply { put("file-import", it) } }
 
     private suspend fun fileResult(vm: LibraryViewModel, id: Long): FileImportState =
         withTimeout(3000) { vm.fileImportState.first { it?.operationId == id && it.finished }!! }
 
+    @Test
+    fun retryingADeliveryImportsOnlyTheComicsThatFailed() = runBlocking {
+        val tried = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val vm = fileImportViewModel { uri, _, _ ->
+            val id = uri.lastPathSegment!!
+            tried += id
+            if (id == "2" && tried.count { it == "2" } == 1) Result.failure(java.io.IOException("Offline")) else Result.success(id.toLong())
+        }
+        fileResult(vm, vm.importComics(listOf(fileUri(1), fileUri(2), fileUri(3)))!!)
+        vm.retryDelivery()
+        val landed = withTimeout(3000) { vm.delivery.first { it?.landed == true && it.total == 1 }!! }
+        assertEquals(listOf("1", "2", "3", "2"), tried.toList())
+        assertEquals(1, landed.delivered)
+        assertTrue(landed.failed.isEmpty())
+        vm.retryDelivery()
+        assertEquals(4, tried.size)
+    }
+
+    @Test
+    fun showingADeliveryOpensTheNewestComicsAndClearsTheCard() = runBlocking {
+        val vm = fileImportViewModel { _, _, _ -> Result.success(1L) }
+        fileResult(vm, vm.importComics(listOf(fileUri(1)))!!)
+        assertTrue(vm.delivery.value!!.landed)
+        vm.showDelivered()
+        assertNull(vm.delivery.value)
+        assertTrue(vm.recentlyAdded.value)
+        vm.showDelivered()
+        assertTrue(vm.recentlyAdded.value)
+    }
+
     private fun fileUri(id: Int) = android.net.Uri.parse("content://fixture/$id")
 
     @Test
-    fun fileImportReportsOnlyConfirmedIdsAndKeepsPartialFailureMessage() = runBlocking {
+    fun fileImportReportsOnlyConfirmedIdsAndNamesTheComicThatFailed() = runBlocking {
         val vm = fileImportViewModel { uri, _, _ ->
             if (uri == fileUri(2)) Result.failure(java.io.IOException("Invalid archive"))
             else Result.success(uri.lastPathSegment!!.toLong())
@@ -222,7 +252,9 @@ class LibraryViewModelTest {
         assertEquals(1, result.failedCount)
         assertFalse(result.cancelled)
         assertFalse(vm.importing.value)
-        assertEquals("Imported 2 of 3 comics (1 failed).", vm.message.value)
+        // The delivery card reports the result, so no snackbar repeats it.
+        assertNull(vm.message.value)
+        assertEquals(Delivery(3, number = 3, fraction = 1f, delivered = 2, failed = listOf("Comic 2"), landed = true), vm.delivery.value)
         vm.consumeFileImportResult(id)
         assertNull(vm.fileImportState.value)
     }
@@ -360,6 +392,7 @@ class LibraryViewModelTest {
         assertEquals(0, result.failedCount)
         assertTrue(result.importedComicIds.isEmpty())
         assertEquals("Import cancelled.", vm.message.value)
+        assertNull(vm.delivery.value)
     }
 
     @Test
