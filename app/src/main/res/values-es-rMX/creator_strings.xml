@@ -15,5 +15,4 @@
     <string name="creator_downloaded">Descargados</string>
     <string name="creator_no_library">Conéctate a una biblioteca de cómics para buscar a esta persona.</string>
     <string name="creator_account_changed">La cuenta conectada cambió. Vuelve a tu biblioteca y selecciona de nuevo a una persona.</string>
-    <string name="jellyfin_retained_read_explanation">Se descarga el cómic completo antes de abrirlo. La copia permanece en este dispositivo hasta que la elimines.</string>
 </resources>

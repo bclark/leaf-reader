@@ -101,6 +101,8 @@ class LibraryRepository(
 ) {
     private val backupRestoreMutex = db?.backupRestoreMutex ?: Mutex()
     private val metadataMutex = Mutex()
+    /** Serialises local progress saves with bulk marks and their Undo, so each compare-and-write is atomic. */
+    private val progressMutex = Mutex()
     private val fileAvailability = ComicFileAvailability()
     private val jellyfinCoverCache = CoverBitmapCache(jellyfinSyncScope,
         thumbnails = CoverThumbnailStore(File(context.cacheDir, "jellyfin-thumbnails")),
@@ -221,6 +223,19 @@ class LibraryRepository(
         if (db != null) db.withTransaction { edit() } else edit()
     }
 
+    /** Saves an edited order. Members that joined the list since the edit began stay, at the end. */
+    suspend fun saveListOrder(listId: Long, keysInOrder: List<String>, removed: Set<String>) = withContext(Dispatchers.IO) {
+        val listDao = readingListDao ?: return@withContext
+        suspend fun save() {
+            val items = listDao.getAllItems().filter { it.listId == listId && it.referenceKey !in removed }
+            val position = keysInOrder.withIndex().associate { (index, key) -> key to index }
+            val ordered = items.sortedWith(compareBy({ position[it.referenceKey] ?: Int.MAX_VALUE }, { it.sortOrder }))
+            listDao.clearItems(listId)
+            ordered.forEachIndexed { order, item -> listDao.insertItem(item.copy(sortOrder = order)) }
+        }
+        if (db != null) db.withTransaction { save() } else save()
+    }
+
     suspend fun removeComicFromReadingList(listId: Long, comicId: Long) = withContext(Dispatchers.IO) {
         readingListDao?.removeItem(listId, comicId)
     }
@@ -288,23 +303,76 @@ class LibraryRepository(
     suspend fun saveProgress(id: Long, page: Int, slot: Int, explicitPlayed: Boolean? = null,
         isEdit: Boolean = true): Int =
         withContext(NonCancellable + Dispatchers.IO) {
-            var queued = true
-            suspend fun update(): Int {
-                val comic = dao.getById(id) ?: return 0
-                val count = dao.updateProgress(id, page, slot, System.currentTimeMillis())
-                val completed = explicitPlayed ?: if (comic.pageCount > 0 && page >= comic.pageCount - 1)
-                    true else comic.completionOverride
-                dao.updateCompletion(id, completed)
-                // Reaching the last page of a one-page comic is a real completion, so it still syncs.
-                val nowCompleted = completed ?: (comic.pageCount > 0 && page >= comic.pageCount - 1)
-                queued = isEdit || nowCompleted != comic.isCompleted ||
-                    jellyfinSyncOutboxDao?.getPendingForComic(id) != null
-                if (queued) recordJellyfinOutboxInTransaction(id, page, explicitPlayed)
-                return count
+            val (updated, queued) = progressMutex.withLock {
+                if (db != null) db.withTransaction { saveProgressLocked(id, page, slot, explicitPlayed, isEdit) }
+                else saveProgressLocked(id, page, slot, explicitPlayed, isEdit)
             }
-            val updated = if (db != null) db.withTransaction { update() } else update()
             if (queued) triggerJellyfinProgressSync(id, page, explicitPlayed = explicitPlayed)
             updated
+        }
+
+    /**
+     * Callers hold [progressMutex] (inside a transaction when there is a database). Every save moves
+     * `lastOpened` strictly forward, so a later save is always distinguishable from an earlier one even
+     * when it lands on the same page with the same read flag.
+     */
+    private suspend fun saveProgressLocked(id: Long, page: Int, slot: Int, explicitPlayed: Boolean?,
+        isEdit: Boolean): Pair<Int, Boolean> {
+        val comic = dao.getById(id) ?: return 0 to false
+        val count = dao.updateProgress(id, page, slot, maxOf(System.currentTimeMillis(), comic.lastOpened + 1))
+        val completed = explicitPlayed ?: if (comic.pageCount > 0 && page >= comic.pageCount - 1)
+            true else comic.completionOverride
+        dao.updateCompletion(id, completed)
+        // Reaching the last page of a one-page comic is a real completion, so it still syncs.
+        val nowCompleted = completed ?: (comic.pageCount > 0 && page >= comic.pageCount - 1)
+        val queued = isEdit || nowCompleted != comic.isCompleted ||
+            jellyfinSyncOutboxDao?.getPendingForComic(id) != null
+        if (queued) recordJellyfinOutboxInTransaction(id, page, explicitPlayed)
+        return count to queued
+    }
+
+    /** One bulk "mark read/unread" write: the comic [before] it and as the bulk write left it ([after]). */
+    data class BulkMark(val before: ComicEntity, val after: ComicEntity, val read: Boolean)
+
+    private fun ComicEntity.sameProgressAs(other: ComicEntity) = lastPage == other.lastPage &&
+        lastSlot == other.lastSlot && lastOpened == other.lastOpened && completionOverride == other.completionOverride
+
+    /** Marks one comic read or unread, reading its before/after state in the same atomic step as the write. */
+    suspend fun markRead(id: Long, read: Boolean): BulkMark? =
+        withContext(NonCancellable + Dispatchers.IO) {
+            suspend fun mark(): Triple<BulkMark?, Int, Boolean> {
+                val before = dao.getById(id) ?: return Triple(null, 0, false)
+                val page = if (read) (before.pageCount - 1).coerceAtLeast(0) else 0
+                val (_, queued) = saveProgressLocked(id, page, 0, read, isEdit = true)
+                val after = dao.getById(id) ?: return Triple(null, page, queued)
+                return Triple(BulkMark(before, after, read), page, queued)
+            }
+            val (mark, page, queued) = progressMutex.withLock {
+                if (db != null) db.withTransaction { mark() } else mark()
+            }
+            if (mark != null && queued) triggerJellyfinProgressSync(id, page, explicitPlayed = read)
+            mark
+        }
+
+    /**
+     * Puts back the reading state from before a bulk mark, only while that mark is still the comic's latest
+     * write: the comparison and the restore are one atomic step, so a newer save (even to the same page with
+     * the same read flag) or an Undo that already ran is never overwritten.
+     */
+    suspend fun undoMarkRead(mark: BulkMark): Boolean =
+        withContext(NonCancellable + Dispatchers.IO) {
+            val before = mark.before
+            suspend fun restore(): Boolean {
+                val current = dao.getById(before.id) ?: return false
+                if (!current.sameProgressAs(mark.after)) return false
+                dao.updateProgress(before.id, before.lastPage, before.lastSlot, before.lastOpened)
+                dao.updateCompletion(before.id, before.completionOverride)
+                recordJellyfinOutboxInTransaction(before.id, before.lastPage, before.isCompleted)
+                return true
+            }
+            val restored = progressMutex.withLock { if (db != null) db.withTransaction { restore() } else restore() }
+            if (restored) triggerJellyfinProgressSync(before.id, before.lastPage, explicitPlayed = before.isCompleted)
+            restored
         }
 
     private suspend fun recordJellyfinOutboxInTransaction(

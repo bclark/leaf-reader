@@ -186,6 +186,18 @@ class AppSettings internal constructor(private val prefs: android.content.Shared
         jellyfinShelfChanges.value++
     }
 
+    /** Undo for a removal: puts back only what is still missing, and only for the account it left. */
+    internal fun restoreToJellyfinShelf(expectedScope: String, entries: List<JellyfinCatalogueEntry>) {
+        if (!hasJellyfinConfig || expectedScope != jellyfinShelfKey) return
+        val current = jellyfinShelf()
+        val missing = entries.filter { entry -> current.none { it.item.id == entry.item.id } }
+        if (missing.isEmpty()) return
+        val key = "jellyfin_shelf:$expectedScope"
+        val saved = prefs.getStringSet(key, emptySet()).orEmpty()
+        prefs.edit { putStringSet(key, saved + missing.map { JellyfinSnapshots.encode(it) }) }
+        jellyfinShelfChanges.value++
+    }
+
     val hasJellyfinConfig: Boolean
         get() = jellyfinServerUrl.isNotBlank() && jellyfinUserId.isNotBlank()
 

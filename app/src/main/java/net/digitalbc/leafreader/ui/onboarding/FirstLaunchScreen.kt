@@ -78,8 +78,9 @@ internal fun FirstLaunchScreen(
                     LaunchedEffect(optional, enabled) {
                         if (enabled) { withFrameNanos { }; primaryFocus.requestFocus() }
                     }
-                    Image(painterResource(if (optional) R.drawable.ic_onboarding_jellyfin else R.drawable.ic_leaf_logo),
+                    if (optional) Image(painterResource(R.drawable.ic_onboarding_jellyfin),
                         contentDescription = null, modifier = Modifier.size(88.dp))
+                    else WelcomeCovers()
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(if (optional) R.string.onboarding_jellyfin_title else R.string.onboarding_welcome_title),
                         style = MaterialTheme.typography.headlineLarge,

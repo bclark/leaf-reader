@@ -66,18 +66,15 @@
     <string name="jellyfin_detail_unsupported">This format cannot be opened in Leaf.</string>
     <string name="jellyfin_creators">Creators</string>
     <string name="jellyfin_synopsis">Synopsis</string>
-    <string name="jellyfin_genres">Genres</string>
     <string name="jellyfin_issue_number">Issue %1$d</string>
     <string name="jellyfin_read_on_server">Read on Jellyfin</string>
     <string name="jellyfin_in_progress_on_server">In progress on Jellyfin</string>
     <string name="jellyfin_server_percent">%1$s read on Jellyfin</string>
     <string name="jellyfin_select_download">Select %1$s for download</string>
     <string name="jellyfin_read">Read</string>
-    <string name="jellyfin_continue_reading">Continue reading</string>
     <string name="jellyfin_checking_copy">Checking downloaded copy…</string>
     <string name="jellyfin_copy_unavailable">The downloaded copy cannot be opened. Your saved progress is preserved. Restore the local file, then check again.</string>
     <string name="jellyfin_check_copy">Check download again</string>
-    <string name="jellyfin_device_position">Saved on this device · Page %1$d of %2$d</string>
     <string name="jellyfin_libraries_action">Libraries</string>
     <string name="jellyfin_settings_action">Settings</string>
     <string name="jellyfin_launch_unreachable">Jellyfin is unreachable. Showing downloaded comics.</string>
@@ -101,7 +98,6 @@
     <string name="creator_no_matches">No matching comics in the available metadata.</string>
     <string name="creator_downloaded">Downloaded</string>
     <string name="creator_no_library">Connect to a comic library to find this creator.</string>
-    <string name="jellyfin_retained_read_explanation">Downloads the complete comic before opening. The copy stays on this device until you remove it.</string>
     <string name="creator_account_changed">The connected account changed. Return to your library and choose a creator again.</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="notices_load_failed">Could not load third-party notices.</string>
@@ -126,7 +122,6 @@
     <string name="jellyfin_search">Search Jellyfin</string>
     <string name="jellyfin_add_to_leaf">Add to Leaf</string>
     <string name="jellyfin_remove_from_leaf">Remove from Leaf</string>
-    <string name="jellyfin_shelf_back">Back to library</string>
     <string name="jellyfin_saved_shelf">Added from Jellyfin</string>
     <string name="jellyfin_shelf_actions">Shelf actions for %1$s</string>
     <string name="jellyfin_in_leaf">In Leaf</string>
@@ -150,7 +145,6 @@
     <string name="jellyfin_browse_go">Go</string>
     <string name="jellyfin_browse_retry">Retry</string>
     <string name="jellyfin_browse_unavailable">Could not connect to Jellyfin.</string>
-    <string name="jellyfin_shelf_remove_series">Remove series from Leaf</string>
     <plurals name="jellyfin_shelf_remove_notice">
         <item quantity="one">Remove %1$s from this shelf? Jellyfin, downloads, and reading progress won’t change.</item>
         <item quantity="other">Remove all %2$d saved comics in %1$s from this shelf? Jellyfin, downloads, and reading progress won’t change.</item>
@@ -169,9 +163,6 @@
     </plurals>
     <string name="jellyfin_manage_comic">Manage comic</string>
     <string name="jellyfin_cover_artists_count">Cover artists (%1$d)</string>
-    <string name="jellyfin_detail_series">Series</string>
-    <string name="jellyfin_detail_issue">Issue</string>
-    <string name="jellyfin_detail_year">Year</string>
     <string name="jellyfin_detail_expanded">Expanded</string>
     <string name="jellyfin_detail_collapsed">Collapsed</string>
     <string name="creator_role_cover_artist">Cover artist</string>
@@ -208,15 +199,6 @@
     <string name="reader_fit_width">Page fit: Fit to width</string>
     <string name="reader_direction_ltr">Reading direction: Left to right</string>
     <string name="reader_direction_rtl">Reading direction: Right to left</string>
-    <string name="saved_series_options">Series options</string>
-    <string name="saved_series_summary">%1$d saved · %2$d read · %3$d offline</string>
-    <string name="saved_series_unknown">%1$d with unknown reading status</string>
-    <string name="saved_series_first">View first issue: %1$s</string>
-    <string name="saved_series_continue">Continue: %1$s</string>
-    <string name="saved_series_read">Read next issue: %1$s</string>
-    <string name="saved_series_next">View next issue: %1$s</string>
-    <string name="saved_series_empty">No issues are saved in this series. Return to your library to add it again.</string>
-    <string name="saved_series_filtered">No unread issues in this series. Clear the filter to see all saved issues.</string>
     <string name="settings_show_setup">Show setup again</string>
     <string name="jellyfin_setup_url_example">Enter your server address, for example https://comics.example.com.</string>
     <string name="jellyfin_setup_invalid_url">Enter a valid Jellyfin address. Remote servers require HTTPS.</string>

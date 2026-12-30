@@ -4,6 +4,21 @@ import android.graphics.Bitmap
 import android.text.Html
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
+import net.digitalbc.leafreader.ui.theme.Ink
+import net.digitalbc.leafreader.ui.theme.Ochre
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -12,7 +27,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,13 +34,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asImageBitmap
@@ -85,7 +97,6 @@ internal fun JellyfinDetailScreen(
     onCancel: () -> Unit,
     onCheckCopy: () -> Unit = {},
     cover: @Composable (JellyfinItem, Modifier) -> Unit,
-    heroBitmap: Bitmap? = null,
     onCreator: ((JellyfinPerson) -> Unit)? = null,
     onSync: (() -> Unit)? = null,
     syncing: Boolean = false,
@@ -95,6 +106,7 @@ internal fun JellyfinDetailScreen(
     confirmRemovalRequired: Boolean = true,
     inShelf: Boolean = false,
     onToggleShelf: (() -> Unit)? = null,
+    onAddToList: (() -> Unit)? = null,
 ) {
     var confirmRemoval by remember(state.identity) { mutableStateOf(false) }
     if (confirmRemoval && onRemoveDownload != null) {
@@ -115,95 +127,55 @@ internal fun JellyfinDetailScreen(
             })
     }
     val item = state.details?.item ?: state.item
+    val removeDownload = onRemoveDownload?.takeIf { state.localComic?.source == "jellyfin" }?.let { remove ->
+        { if (confirmRemovalRequired) confirmRemoval = true else remove() }
+    }
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().background(net.digitalbc.leafreader.ui.theme.LeafPrimary)
-                .statusBarsPadding()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.jellyfin_back_to_catalogue),
-                    tint = net.digitalbc.leafreader.ui.theme.PaperWhite)
-            }
-            Text(stringResource(R.string.jellyfin_comic_details),
-                style = MaterialTheme.typography.titleLarge, fontFamily = LeafText,
-                color = net.digitalbc.leafreader.ui.theme.PaperWhite)
+        CollectionHeader(stringResource(R.string.jellyfin_comic_details), subtitle = null, onBack = onBack) {
+            DetailMenu(state, importing, onAddToList, onDownload, removeDownload, onSync,
+                busy = syncing || removingDownload, inShelf, onToggleShelf)
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.TopCenter) {
-            val fontScale = LocalDensity.current.fontScale
-            val wide = maxWidth >= 600.dp && fontScale < 1.5f
-            val sideBySide = wide || (maxWidth >= 360.dp && fontScale <= 1.2f)
-            val coverWidth = if (heroBitmap == null) 84.dp else if (wide) 200.dp else 112.dp
+            val largeText = LocalDensity.current.fontScale >= 1.5f
+            val wide = maxWidth >= 600.dp && !largeText
+            val inset = if (wide) 24.dp else 16.dp
             LazyColumn(
                 modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 32.dp),
+                contentPadding = PaddingValues(start = inset, top = inset, end = inset, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 item(key = "hero") {
-                    Box(Modifier.fillMaxWidth()) {
-                        heroBitmap?.let { bitmap ->
-                            Image(bitmap.asImageBitmap(), null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.matchParentSize())
-                        }
-                        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                            MaterialTheme.colorScheme.background))).padding(24.dp),
-                            verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                            if (sideBySide) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                                    cover(item, Modifier.width(coverWidth).aspectRatio(2f / 3f))
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        DetailHeading(item, state.details)
-                                    }
-                                }
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                                    cover(item, Modifier.width(coverWidth).aspectRatio(2f / 3f))
-                                    DetailHeading(item, state.details)
-                                }
-                            }
-                            DetailActions(state, importing, importProgress, importDetail,
-                                onRead, onCancel, onCheckCopy, syncing, syncError, removingDownload)
-                            onToggleShelf?.let { toggle ->
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (inShelf) Text(stringResource(R.string.jellyfin_in_leaf),
-                                        style = MaterialTheme.typography.labelLarge)
-                                    OutlinedButton(onClick = toggle, modifier = Modifier.heightIn(min = 48.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant)) {
-                                        Text(stringResource(if (inShelf) R.string.jellyfin_remove_from_leaf
-                                            else R.string.jellyfin_add_to_leaf))
-                                    }
-                                }
+                    val art = Modifier.width(if (wide) 200.dp else 128.dp).aspectRatio(2f / 3f)
+                    val actions: @Composable () -> Unit = {
+                        DetailActions(state, importing, importProgress, importDetail, onRead, onCancel, onCheckCopy,
+                            syncing, syncError, removingDownload, inShelf, onToggleShelf, stacked = largeText)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        if (largeText) {
+                            cover(item, art)
+                            DetailHeading(item, state, wide)
+                        } else Row(horizontalArrangement = Arrangement.spacedBy(if (wide) 24.dp else 16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            cover(item, art)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                                DetailHeading(item, state, wide)
+                                if (wide) actions()
                             }
                         }
+                        if (!wide) actions()
                     }
                 }
-                if (state.details?.fromCache == true) item {
-                    Text(stringResource(R.string.creator_saved_scope), Modifier.padding(horizontal = 24.dp))
-                }
-                val local = state.localComic
-                val canManage = !state.checkingLocal && !state.localCopyFailure &&
-                    if (local != null) onSync != null || (local.source == "jellyfin" && onRemoveDownload != null)
-                    else !importing && state.details != null && state.failure == null && state.details.item.isImportable
-                if (canManage) item(key = "management") {
-                    DetailManagementControls(state, importing, onDownload, onSync, syncing,
-                        onRemoveDownload?.let { remove ->
-                            { if (confirmRemovalRequired) confirmRemoval = true else remove() }
-                        }, removingDownload)
-                }
+                if (state.details?.fromCache == true) item { Text(stringResource(R.string.creator_saved_scope)) }
                 if (state.loading) {
                     item {
-                        Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(24.dp))
                             Text(stringResource(R.string.jellyfin_loading_details))
@@ -217,43 +189,72 @@ internal fun JellyfinDetailScreen(
                             JellyfinFailureKind.NOT_FOUND -> R.string.jellyfin_detail_not_found
                             else -> R.string.jellyfin_detail_load_failed
                         }
-                        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(stringResource(description), color = MaterialTheme.colorScheme.error)
-                            OutlinedButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                                shape = RoundedCornerShape(12.dp)) {
-                                Text(stringResource(R.string.jellyfin_retry))
-                            }
+                            DetailSecondaryButton(R.string.jellyfin_retry, onClick = onRetry)
                         }
                     }
                 }
                 state.details?.let { details ->
-                        details.overview?.let { overview ->
-                            item {
-                                DetailSection(stringResource(R.string.jellyfin_synopsis)) {
-                                    SelectionContainer {
-                                        Text(Html.fromHtml(overview, Html.FROM_HTML_MODE_COMPACT).toString().trim(),
-                                            style = MaterialTheme.typography.bodyLarge)
-                                    }
+                    if (details.overview != null || details.genres.isNotEmpty()) item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            details.overview?.let { overview ->
+                                DetailSectionTitle(stringResource(R.string.jellyfin_synopsis))
+                                SelectionContainer {
+                                    Text(Html.fromHtml(overview, Html.FROM_HTML_MODE_COMPACT).toString().trim(),
+                                        style = MaterialTheme.typography.bodyLarge)
                                 }
                             }
-                        }
-                        if (details.genres.isNotEmpty()) {
-                            item {
-                                DetailSection(stringResource(R.string.jellyfin_genres)) {
-                                    Text(details.genres.joinToString(" · "))
-                                }
-                            }
+                            if (details.genres.isNotEmpty()) Text(details.genres.joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                if (!state.details?.people.isNullOrEmpty()) item(key = "creators") {
-                    DetailCredits(state.details?.people.orEmpty(), state.identity, onCreator)
+                    if (details.people.isNotEmpty()) item(key = "creators") {
+                        DetailCredits(details.people, state.identity, onCreator,
+                            columns = if (wide) 2 else 1, stacked = largeText)
+                    }
                 }
             }
         }
     }
     }
 }
+
+/** Everything that is not reading: hidden entirely when the comic offers none of it right now. */
+@Composable
+private fun DetailMenu(state: JellyfinDetailState, importing: Boolean, onAddToList: (() -> Unit)?, onDownload: () -> Unit,
+    onRemoveDownload: (() -> Unit)?, onSync: (() -> Unit)?, busy: Boolean, inShelf: Boolean, onToggleShelf: (() -> Unit)?) {
+    val settled = !state.checkingLocal && !state.localCopyFailure
+    val local = settled && state.localComic != null
+    val canDownload = settled && !local && !importing && state.failure == null && state.details?.item?.isImportable == true
+    if (onAddToList == null && onToggleShelf == null && !canDownload && !(local && (onRemoveDownload != null || onSync != null))) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Default.MoreVert, stringResource(R.string.jellyfin_manage_comic))
+        }
+        ActionMenu(open, { open = false }) {
+            onAddToList?.let { ActionMenuItem(R.string.add_to_reading_list, Icons.AutoMirrored.Filled.PlaylistAdd) { open = false; it() } }
+            if (canDownload) ActionMenuItem(R.string.jellyfin_download_offline, Icons.Outlined.FileDownload) { open = false; onDownload() }
+            if (local) {
+                onRemoveDownload?.let { ActionMenuItem(R.string.remove_download, Icons.Outlined.Delete, enabled = !busy) { open = false; it() } }
+                onSync?.let { ActionMenuItem(R.string.sync_reading_position, Icons.Default.Sync, enabled = !busy) { open = false; it() } }
+            }
+            onToggleShelf?.let {
+                if (inShelf) ActionMenuItem(R.string.jellyfin_remove_from_leaf, Icons.Outlined.RemoveCircleOutline,
+                    destructive = true) { open = false; it() }
+                else ActionMenuItem(R.string.jellyfin_add_to_leaf, Icons.Default.Add) { open = false; it() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailSecondaryButton(label: Int, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant)) { Text(stringResource(label)) }
 
 @Composable
 private fun DetailActions(
@@ -267,182 +268,114 @@ private fun DetailActions(
     syncing: Boolean,
     syncError: String?,
     removingDownload: Boolean,
+    inShelf: Boolean,
+    onToggleShelf: (() -> Unit)?,
+    stacked: Boolean,
 ) {
     val comic = state.localComic
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val add = onToggleShelf?.takeIf { !inShelf }
+    val note = MaterialTheme.typography.bodyMedium
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
-            state.checkingLocal -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.jellyfin_checking_copy))
-                }
-            }
+            state.checkingLocal -> DetailBusy(R.string.jellyfin_checking_copy)
             state.localCopyFailure -> {
-                Text(stringResource(R.string.jellyfin_copy_unavailable),
-                    color = MaterialTheme.colorScheme.error)
-                OutlinedButton(onClick = onCheckCopy, modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                    Text(stringResource(R.string.jellyfin_check_copy))
-                }
+                Text(stringResource(R.string.jellyfin_copy_unavailable), color = MaterialTheme.colorScheme.error)
+                DetailSecondaryButton(R.string.jellyfin_check_copy, onClick = onCheckCopy)
             }
-            comic != null -> {
-                Button(onClick = onRead, enabled = !removingDownload, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = net.digitalbc.leafreader.ui.theme.Ochre,
-                        contentColor = net.digitalbc.leafreader.ui.theme.Ink,
-                    )) {
-                    Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (comic.lastPage > 0 || comic.lastSlot > 0)
-                        R.string.jellyfin_continue_reading else R.string.jellyfin_read))
-                }
-                Text(stringResource(R.string.jellyfin_device_position,
-                    comic.lastPage.coerceIn(0, (comic.pageCount - 1).coerceAtLeast(0)) + 1, comic.pageCount),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (comic.pageCount > 0) {
-                    LinearProgressIndicator(progress = { ((comic.lastPage + 1).toFloat() / comic.pageCount).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth())
-                }
-                syncError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (syncing || removingDownload) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(24.dp))
-                        Text(stringResource(R.string.loading))
-                    }
-                }
-            }
-            importing -> {
+            importing && comic == null -> {
                 Text(importDetail ?: stringResource(R.string.importing))
-                if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                    Text(stringResource(R.string.cancel))
-                }
+                if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiary)
+                else LinearProgressIndicator(progress = { progress }, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.fillMaxWidth())
+                DetailSecondaryButton(R.string.cancel_download, onClick = onCancel)
             }
-            state.details != null && state.failure == null -> {
-                if (state.details.item.isImportable) {
-                    Button(onClick = onRead, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            comic != null || (state.details != null && state.failure == null && state.details.item.isImportable) -> {
+                val label = when {
+                    comic == null -> R.string.jellyfin_read
+                    comic.isCompleted -> R.string.detail_read_again
+                    comic.lastPage > 0 || comic.lastSlot > 0 -> R.string.detail_continue
+                    else -> R.string.jellyfin_read
+                }
+                val read: @Composable (Modifier) -> Unit = { modifier ->
+                    Button(onClick = onRead, enabled = !removingDownload, modifier = modifier.heightIn(min = 48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = net.digitalbc.leafreader.ui.theme.Ochre,
-                            contentColor = net.digitalbc.leafreader.ui.theme.Ink)) {
+                        colors = ButtonDefaults.buttonColors(containerColor = Ochre, contentColor = Ink)) {
                         Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.jellyfin_read))
+                        Text(stringResource(label))
                     }
-                    Text(stringResource(R.string.jellyfin_retained_read_explanation),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else Text(stringResource(R.string.jellyfin_detail_unsupported))
+                }
+                if (add == null || stacked) {
+                    read(Modifier.fillMaxWidth())
+                    add?.let { DetailSecondaryButton(R.string.jellyfin_add_to_leaf, Modifier.fillMaxWidth(), it) }
+                } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    read(Modifier.weight(1f))
+                    DetailSecondaryButton(R.string.jellyfin_add_to_leaf, Modifier.weight(1f), add)
+                }
+                Text(listOfNotNull(
+                    stringResource(if (comic != null) R.string.detail_on_device else R.string.detail_downloads_first),
+                    if (inShelf) stringResource(R.string.detail_in_library) else null).joinToString(" "),
+                    style = note, color = quiet)
             }
+            state.details != null && state.failure == null -> Text(stringResource(R.string.jellyfin_detail_unsupported))
+            // The server is out of reach, but a comic saved earlier can still be added or removed.
+            add != null && !state.loading -> DetailSecondaryButton(R.string.jellyfin_add_to_leaf, onClick = add)
         }
+        if (comic != null) syncError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (comic != null && (syncing || removingDownload)) DetailBusy(R.string.loading)
     }
 }
 
 @Composable
-private fun DetailHeading(item: JellyfinItem, details: JellyfinItemDetails?) {
-    Text(item.name, style = MaterialTheme.typography.headlineMedium,
-        fontFamily = LeafText, fontWeight = FontWeight.Bold)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item.seriesName?.takeIf { it.isNotBlank() }?.let {
-            DetailMetadataRow(stringResource(R.string.jellyfin_detail_series), it)
-        }
-        details?.indexNumber?.let {
-            DetailMetadataRow(stringResource(R.string.jellyfin_detail_issue), NumberFormat.getIntegerInstance().format(it))
-        }
-        item.productionYear?.let {
-            DetailMetadataRow(stringResource(R.string.jellyfin_detail_year), it.toString())
-        }
-    }
-    if (details != null) {
-        val percentage = details.playedPercentage
-        val progress = when {
-            item.played -> stringResource(R.string.jellyfin_read_on_server)
-            percentage != null -> stringResource(R.string.jellyfin_server_percent,
-                NumberFormat.getPercentInstance().format(percentage / 100.0))
-            item.playbackPositionTicks > 0L -> stringResource(R.string.jellyfin_in_progress_on_server)
-            else -> null
-        }
-        progress?.let { Text(it, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
+private fun DetailBusy(label: Int) = Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically) {
+    CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(label))
 }
 
 @Composable
-private fun DetailSection(title: String, inset: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.padding(horizontal = if (inset) 24.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() })
-        content()
-    }
-}
-
-@Composable
-private fun DetailMetadataRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, Modifier.weight(2f), style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-private fun DetailDisclosure(title: String, expanded: Boolean, onToggle: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit) {
-    val description = stringResource(if (expanded) R.string.jellyfin_detail_expanded else R.string.jellyfin_detail_collapsed)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onToggle,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { stateDescription = description },
-            contentPadding = PaddingValues(0.dp),
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Start)
-            Icon(Icons.Filled.ExpandMore, null, Modifier.rotate(if (expanded) 180f else 0f))
-        }
-        AnimatedVisibility(expanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-        }
-    }
-}
-
-@Composable
-private fun DetailManagementControls(state: JellyfinDetailState, importing: Boolean,
-    onDownload: () -> Unit, onSync: (() -> Unit)?, syncing: Boolean,
-    onRemoveDownload: (() -> Unit)?, removingDownload: Boolean) {
+private fun DetailHeading(item: JellyfinItem, state: JellyfinDetailState, wide: Boolean) {
+    val details = state.details
     val comic = state.localComic
-    val localReady = comic != null && !state.checkingLocal && !state.localCopyFailure
-    val remoteReady = comic == null && !state.checkingLocal && !state.localCopyFailure && !importing &&
-        state.details != null && state.failure == null && state.details.item.isImportable
-    if (!remoteReady && !(localReady && (onSync != null || (comic?.source == "jellyfin" && onRemoveDownload != null)))) return
-    var expanded by rememberSaveable(state.identity) { mutableStateOf(false) }
-    Column(Modifier.padding(horizontal = 24.dp)) {
-        DetailDisclosure(stringResource(R.string.jellyfin_manage_comic), expanded, { expanded = !expanded }) {
-            if (localReady) {
-                onSync?.let { sync ->
-                    OutlinedButton(onClick = sync, enabled = !syncing && !removingDownload,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                        Text(stringResource(if (syncing) R.string.loading else R.string.sync_reading_position))
-                    }
-                }
-                onRemoveDownload?.takeIf { comic?.source == "jellyfin" }?.let { remove ->
-                    OutlinedButton(onClick = remove, enabled = !removingDownload && !syncing,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                        Text(stringResource(if (removingDownload) R.string.loading else R.string.remove_download))
-                    }
-                }
-            } else {
-                OutlinedButton(onClick = onDownload, modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                    shape = RoundedCornerShape(12.dp)) { Text(stringResource(R.string.jellyfin_download_offline)) }
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(item.name, fontFamily = LeafText, fontWeight = FontWeight.Bold, fontSize = if (wide) 30.sp else 24.sp,
+            lineHeight = if (wide) 36.sp else 29.sp, modifier = Modifier.semantics { heading() })
+        val meta = listOfNotNull(item.seriesName?.takeIf { it.isNotBlank() },
+            details?.indexNumber?.let { stringResource(R.string.detail_issue, NumberFormat.getIntegerInstance().format(it)) },
+            item.productionYear?.toString())
+        if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = quiet)
+        val percentage = details?.playedPercentage
+        when {
+            comic != null && comic.isCompleted -> Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
+                Text(stringResource(R.string.detail_read_state), style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold)
             }
+            comic != null && comic.pageCount > 0 && (comic.lastPage > 0 || comic.lastSlot > 0) -> {
+                val page = comic.lastPage.coerceIn(0, comic.pageCount - 1) + 1
+                Text(stringResource(R.string.detail_page, page, comic.pageCount), style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(progress = { page.toFloat() / comic.pageCount }, color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth().clearAndSetSemantics { })
+            }
+            comic != null -> if (comic.pageCount > 0) Text(pluralStringResource(R.plurals.library_page_count,
+                comic.pageCount, comic.pageCount), style = MaterialTheme.typography.bodyMedium)
+            details == null -> Unit
+            else -> when {
+                item.played -> stringResource(R.string.jellyfin_read_on_server)
+                percentage != null -> stringResource(R.string.jellyfin_server_percent,
+                    NumberFormat.getPercentInstance().format(percentage / 100.0))
+                item.playbackPositionTicks > 0L -> stringResource(R.string.jellyfin_in_progress_on_server)
+                else -> null
+            }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }
+
+@Composable
+private fun DetailSectionTitle(title: String) = Text(title, style = MaterialTheme.typography.titleMedium,
+    fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
 
 internal val JellyfinPerson.isCoverArtistCredit: Boolean
     get() = listOfNotNull(type, role).any { value ->
@@ -450,43 +383,74 @@ internal val JellyfinPerson.isCoverArtistCredit: Boolean
     }
 
 @Composable
-private fun DetailCredits(people: List<JellyfinPerson>, identity: JellyfinItemIdentity?, onCreator: ((JellyfinPerson) -> Unit)?) {
-    if (people.isEmpty()) return
+private fun DetailCredits(people: List<JellyfinPerson>, identity: JellyfinItemIdentity?,
+    onCreator: ((JellyfinPerson) -> Unit)?, columns: Int, stacked: Boolean) {
     val (covers, story) = remember(people) { people.partition { it.isCoverArtistCredit } }
     var expanded by rememberSaveable(identity) { mutableStateOf(false) }
-    DetailSection(stringResource(R.string.jellyfin_creators)) {
-        CreditRows(story, onCreator)
+    Column {
+        DetailSectionTitle(stringResource(R.string.jellyfin_creators))
+        Spacer(Modifier.height(8.dp))
+        story.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                row.forEach { CreditRow(it, onCreator, stacked, Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
         if (covers.isNotEmpty()) {
-            DetailDisclosure(stringResource(R.string.jellyfin_cover_artists_count, covers.size), expanded, { expanded = !expanded }) {
-                CreditRows(covers, onCreator)
+            val description = stringResource(if (expanded) R.string.jellyfin_detail_expanded else R.string.jellyfin_detail_collapsed)
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded }
+                .semantics { stateDescription = description }.heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.jellyfin_cover_artists_count, covers.size), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                Icon(Icons.Filled.ExpandMore, null, Modifier.rotate(if (expanded) 180f else 0f))
+            }
+            AnimatedVisibility(expanded) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    covers.forEach { person ->
+                        val label = stringResource(R.string.creator_find_accessibility, person.name, creatorRole(person))
+                        // 48dp to touch, 36dp to see.
+                        Box((if (onCreator == null) Modifier else Modifier
+                            .clickable(role = Role.Button) { onCreator(person) }
+                            .semantics { contentDescription = label }).heightIn(min = 48.dp),
+                            contentAlignment = Alignment.Center) {
+                            Text(person.name, (if (onCreator == null) Modifier else Modifier.clearAndSetSemantics { })
+                                .padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CreditRows(people: List<JellyfinPerson>, onCreator: ((JellyfinPerson) -> Unit)?) {
-    people.forEach { person ->
-        val role = creatorRole(person)
-        val label = stringResource(R.string.creator_find_accessibility, person.name, role)
-        if (onCreator == null) {
-            Text(role, style = MaterialTheme.typography.labelLarge)
-            Text(person.name, style = MaterialTheme.typography.titleMedium)
-        } else {
-            TextButton(onClick = { onCreator(person) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = label },
-                // The default pill clips edge-aligned text in taller, multiline rows.
-                shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                // The button's own label already carries the role and name; keep the visible text out of the merged node.
-                Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(role, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(person.name, style = MaterialTheme.typography.titleLarge, textDecoration = TextDecoration.Underline)
-                }
-                Spacer(Modifier.width(8.dp))
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(24.dp).rotate(180f))
+private fun CreditRow(person: JellyfinPerson, onCreator: ((JellyfinPerson) -> Unit)?, stacked: Boolean, modifier: Modifier) {
+    val role = creatorRole(person)
+    val label = stringResource(R.string.creator_find_accessibility, person.name, role)
+    Column(modifier) {
+        HorizontalDivider()
+        Row((if (onCreator == null) Modifier else Modifier.clickable(role = Role.Button) { onCreator(person) }
+            .semantics { contentDescription = label }).fillMaxWidth().heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            // The button's own label already carries the role and name; keep the visible text out of the merged node.
+            val quiet = if (onCreator == null) Modifier else Modifier.clearAndSetSemantics { }
+            val roleText: @Composable (Modifier) -> Unit = {
+                Text(role, it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            // Names wrap instead of clipping (LEAF-22).
+            val name: @Composable (Modifier) -> Unit = {
+                Text(person.name, it, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+            }
+            if (stacked) Column(Modifier.weight(1f).padding(vertical = 8.dp).then(quiet)) { roleText(Modifier); name(Modifier) }
+            else Row(Modifier.weight(1f).padding(vertical = 8.dp).then(quiet), verticalAlignment = Alignment.CenterVertically) {
+                roleText(Modifier.width(72.dp)); Spacer(Modifier.width(8.dp)); name(Modifier.weight(1f))
+            }
+            if (onCreator != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -526,7 +490,7 @@ internal fun JellyfinDetailPreview() {
                     genres = listOf("Adventure"), indexNumber = 1, playedPercentage = 25.0)),
             {}, false, null, null, {}, {}, {}, {},
             cover = { _, modifier -> JellyfinCoverImage(syntheticCover, modifier) },
-            heroBitmap = syntheticCover, onCreator = {},
+            onCreator = {},
         )
     }
 }

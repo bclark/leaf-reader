@@ -1104,15 +1104,22 @@ class LibraryViewModel(
     internal fun isDetailOnShelf(state: JellyfinDetailState): Boolean =
         canManageDetailShelf(state) && settings.jellyfinShelf().any { it.item.id == state.item.id }
 
-    internal fun toggleDetailShelf(state: JellyfinDetailState) {
-        if (_jellyfinDetail.value?.identity != state.identity || !canManageDetailShelf(state)) return
+    /** Keeps the catalogue's verified folder and series identity when a comic is added from its details. */
+    internal fun detailEntry(state: JellyfinDetailState): JellyfinCatalogueEntry {
         val details = state.details
-        // Keep the catalogue's verified folder and series identity when adding from detail.
-        val entry = state.catalogueEntry ?: settings.jellyfinShelf().firstOrNull { it.item.id == state.item.id }
+        return state.catalogueEntry ?: settings.jellyfinShelf().firstOrNull { it.item.id == state.item.id }
             ?: JellyfinCatalogueEntry(details?.item ?: state.item, "Book", (details?.item ?: state.item).played,
                 volumeNumber = details?.parentIndexNumber, issueNumber = details?.indexNumber?.toDouble(),
                 people = details?.people.orEmpty())
-        settings.toggleJellyfinShelf(entry)
+    }
+
+    /** Adds or removes the open comic. A removal returns its undo, which puts back exactly what was saved. */
+    internal fun toggleDetailShelf(state: JellyfinDetailState): (() -> Unit)? {
+        if (_jellyfinDetail.value?.identity != state.identity || !canManageDetailShelf(state)) return null
+        val scope = settings.jellyfinShelfKey
+        val saved = settings.jellyfinShelf().firstOrNull { it.item.id == state.item.id }
+        settings.toggleJellyfinShelf(detailEntry(state))
+        return saved?.let { { settings.restoreToJellyfinShelf(scope, listOf(it)) } }
     }
 
     fun captureRemoteIdentity(item: JellyfinItem): JellyfinItemIdentity? =
@@ -1176,14 +1183,40 @@ class LibraryViewModel(
         }
     }
 
-    fun markReadingListRead(listId: Long, read: Boolean) {
+    /**
+     * The last "Read all" that can still be undone. [label] names the series or list so the offer is clear on
+     * whichever screen shows it; the newest bulk mark replaces an older one, and an Undo only restores a comic
+     * that no later write has touched (see [LibraryRepository.undoMarkRead]).
+     */
+    internal data class ReadUndo(val owner: String, val label: String, val read: Boolean,
+        val marks: List<LibraryRepository.BulkMark>, val at: Long = System.currentTimeMillis())
+
+    private val _readUndo = MutableStateFlow<ReadUndo?>(null)
+    internal val readUndo: StateFlow<ReadUndo?> = _readUndo
+
+    /** Runs the Undo once: only the caller that takes it off the shelf restores anything. */
+    internal fun undoReadAll(undo: ReadUndo) {
+        if (!_readUndo.compareAndSet(undo, null)) return
+        viewModelScope.launch { undo.marks.forEach { repository.undoMarkRead(it) } }
+    }
+
+    private suspend fun markAllRead(owner: String, label: String, comics: List<ComicEntity>, read: Boolean) {
+        val marks = comics.mapNotNull { repository.markRead(it.id, read) }
+        _readUndo.value = ReadUndo(owner, label, read, marks)
+    }
+
+    internal fun consumeReadUndo(undo: ReadUndo) {
+        _readUndo.compareAndSet(undo, null)
+    }
+
+    fun saveListOrder(listId: Long, keysInOrder: List<String>, removed: Set<String>) {
+        viewModelScope.launch { repository.saveListOrder(listId, keysInOrder, removed) }
+    }
+
+    fun markReadingListRead(listId: Long, read: Boolean, only: Set<Long>? = null) {
         viewModelScope.launch {
             val comics = repository.observeComicsForList(listId).firstOrNull() ?: return@launch
-            for (comic in comics) {
-                val newPage = if (read) (comic.pageCount - 1).coerceAtLeast(0) else 0
-                repository.saveProgress(comic.id, newPage, 0, explicitPlayed = read)
-            }
-            _message.value = if (read) "Marked all comics in list as read" else "Marked all comics in list as unread"
+            markAllRead(listReadOwner(listId), repository.observeReadingList(listId).firstOrNull()?.name.orEmpty(), comics.filter { only == null || it.id in only }, read)
         }
     }
 
@@ -1196,15 +1229,10 @@ class LibraryViewModel(
         }
     }
 
-    fun markSeriesRead(seriesName: String, volume: String?, read: Boolean) {
+    fun markSeriesRead(seriesName: String, volume: String?, read: Boolean, only: Set<Long>? = null) {
         viewModelScope.launch {
-            val allComics = repository.comics.firstOrNull() ?: emptyList()
-            val matching = seriesMembers(allComics, seriesName, volume)
-            for (comic in matching) {
-                val newPage = if (read) (comic.pageCount - 1).coerceAtLeast(0) else 0
-                repository.saveProgress(comic.id, newPage, 0, explicitPlayed = read)
-            }
-            _message.value = if (read) "Marked $seriesName as completed" else "Marked $seriesName as unread"
+            val matching = seriesMembers(repository.comics.firstOrNull() ?: emptyList(), seriesName, volume)
+            markAllRead(seriesReadOwner(seriesName, volume), seriesName, matching.filter { only == null || it.id in only }, read)
         }
     }
 
@@ -1256,3 +1284,7 @@ class LibraryViewModel(
             }
     }
 }
+
+/** Names the screen a "Read all" came from, so its Undo is offered there and nowhere else. */
+internal fun seriesReadOwner(seriesName: String, volume: String?) = "series:$seriesName|${volume.orEmpty()}"
+internal fun listReadOwner(listId: Long) = "list:$listId"

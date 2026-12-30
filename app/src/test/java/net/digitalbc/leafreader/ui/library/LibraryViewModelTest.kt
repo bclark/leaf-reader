@@ -1823,6 +1823,105 @@ class LibraryViewModelTest {
         assertEquals(0, all.find { it.id == 2L }?.lastPage)
     }
 
+    private suspend fun awaitComics(condition: (List<ComicEntity>) -> Boolean) = withTimeout(3000) {
+        while (!condition(fakeComicDao.getAll().sortedBy { it.id })) kotlinx.coroutines.delay(10)
+    }
+
+    @Test
+    fun undoAfterReadAllRestoresEachComicsPageStateAndPlaceInContinueReading() = runBlocking {
+        val before = listOf(
+            createComic(1, "Invincible 01", series = "Invincible", lastPage = 19).copy(completionOverride = true),
+            createComic(2, "Invincible 02", series = "Invincible", lastPage = 7).copy(lastSlot = 2),
+            createComic(3, "Invincible 03", series = "Invincible"),
+        )
+        fakeComicDao.setComics(before)
+        viewModel.markSeriesRead("Invincible", null, true)
+        awaitComics { all -> all.all { it.isCompleted } }
+        val undo = withTimeout(3000) { viewModel.readUndo.first { it != null } }!!
+        assertTrue(undo.read)
+        assertEquals(seriesReadOwner("Invincible", null), undo.owner)
+        viewModel.undoReadAll(undo)
+        awaitComics { it == before }
+        assertNull(viewModel.readUndo.value)
+    }
+
+    @Test
+    fun undoAfterReadAllKeepsReadingDoneSince() = runBlocking {
+        fakeComicDao.setComics(listOf(
+            createComic(1, "Invincible 01", series = "Invincible", lastPage = 3),
+            createComic(2, "Invincible 02", series = "Invincible", lastPage = 4),
+        ))
+        viewModel.markSeriesRead("Invincible", null, true)
+        val undo = withTimeout(3000) { viewModel.readUndo.first { it != null } }!!
+        repository.saveProgress(1, 9, 0)
+        viewModel.undoReadAll(undo)
+        awaitComics { it[1].lastPage == 4 }
+        assertEquals(listOf(9, 4), fakeComicDao.getAll().sortedBy { it.id }.map { it.lastPage })
+    }
+
+    @Test
+    fun undoAfterReadAllSkipsAComicSavedAgainOnTheMarkedPage() = runBlocking {
+        fakeComicDao.setComics(listOf(
+            createComic(1, "Invincible 01", series = "Invincible", lastPage = 3),
+            createComic(2, "Invincible 02", series = "Invincible", lastPage = 4),
+        ))
+        viewModel.markSeriesRead("Invincible", null, true)
+        val undo = withTimeout(3000) { viewModel.readUndo.first { it != null } }!!
+        // Same page and same read flag as the bulk mark, but a newer write.
+        repository.saveProgress(1, 19, 0, explicitPlayed = true)
+        val newer = fakeComicDao.getAll().sortedBy { it.id }[0]
+        viewModel.undoReadAll(undo)
+        awaitComics { it[1].lastPage == 4 }
+        assertEquals(newer, fakeComicDao.getAll().sortedBy { it.id }[0])
+    }
+
+    @Test
+    fun aSecondUndoTapDoesNotRestoreAnything() = runBlocking {
+        fakeComicDao.setComics(listOf(createComic(1, "Invincible 01", series = "Invincible", lastPage = 3)))
+        viewModel.markSeriesRead("Invincible", null, true)
+        val undo = withTimeout(3000) { viewModel.readUndo.first { it != null } }!!
+        viewModel.undoReadAll(undo)
+        awaitComics { it[0].lastPage == 3 }
+        repository.saveProgress(1, 11, 0)
+        viewModel.undoReadAll(undo)
+        kotlinx.coroutines.delay(200)
+        assertEquals(11, fakeComicDao.getAll().single().lastPage)
+    }
+
+    @Test
+    fun readAllMarksOnlyTheComicsTheScreenCounted() = runBlocking {
+        fakeComicDao.setComics(listOf(createComic(1, "Invincible 01", series = "Invincible"),
+            createComic(2, "Invincible 02", series = "Invincible")))
+        viewModel.markSeriesRead("Invincible", null, true, only = setOf(2L))
+        withTimeout(3000) { viewModel.readUndo.first { it != null } }
+        assertEquals(listOf(0, 19), fakeComicDao.getAll().sortedBy { it.id }.map { it.lastPage })
+    }
+
+    @Test
+    fun readAllOffersUndoOnItsOwnScreenInsteadOfALaterLibraryMessage() = runBlocking {
+        fakeComicDao.setComics(listOf(createComic(1, "Event 01")))
+        fakeReadingListDao.setListsAndItems(listOf(ReadingListEntity(1L, "Crossover")),
+            listOf(ReadingListItemEntity(1L, 1L, sortOrder = 0)))
+        viewModel.markReadingListRead(1L, true)
+        val undo = withTimeout(3000) { viewModel.readUndo.first { it != null } }!!
+        assertEquals(listReadOwner(1L), undo.owner)
+        assertNull(viewModel.message.value)
+        viewModel.consumeReadUndo(undo)
+        assertNull(viewModel.readUndo.value)
+    }
+
+    @Test
+    fun savingAnEditedOrderRemovesOnlyWhatWasRemovedAndKeepsLaterAdditions() = runBlocking {
+        val items = (1L..4L).map { ReadingListItemEntity(1L, it, sortOrder = it.toInt() - 1) }
+        fakeReadingListDao.setListsAndItems(listOf(ReadingListEntity(1L, "Crossover")), items)
+        // Item 4 was added while the order was being edited.
+        viewModel.saveListOrder(1L, listOf(items[2].referenceKey, items[0].referenceKey), setOf(items[1].referenceKey))
+        withTimeout(3000) {
+            while (fakeReadingListDao.getAllItems().sortedBy { it.sortOrder }.map { it.comicId } != listOf(3L, 1L, 4L))
+                kotlinx.coroutines.delay(10)
+        }
+    }
+
     @Test
     fun readingListRenameAndDelete() = runBlocking {
         val list = ReadingListEntity(1L, "Old Title")

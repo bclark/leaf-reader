@@ -208,6 +208,66 @@ class LibraryRepositoryJellyfinTest {
     }
 
     @Test
+    fun undoingReadAllQueuesTheEarlierPositionForJellyfin() = runBlocking {
+        credStore.saveAuth(JellyfinAuth("token", "u", "srv", "Reader"))
+        val comic = retainedComic(JellyfinItemIdentity("srv", "u", "remote"))
+        repository.saveProgress(comic.id, 0, 0, explicitPlayed = false)
+        val before = comicDao.getById(comic.id)!!
+        val last = before.pageCount - 1
+        val mark = repository.markRead(comic.id, read = true)!!
+        assertEquals(last, mark.after.lastPage)
+        val marked = outboxDao.getPendingForComic(comic.id)!!
+        assertEquals(true, marked.markPlayed)
+        assertTrue(repository.undoMarkRead(mark))
+        assertEquals(before, comicDao.getById(comic.id))
+        val undone = outboxDao.getPendingForComic(comic.id)!!
+        assertEquals(false, undone.markPlayed)
+        assertEquals(before.lastPage, undone.pageIndex)
+        assertTrue(undone.revision > marked.revision)
+    }
+
+    @Test
+    fun aLaterSaveToTheSamePageAndFlagSurvivesUndoAndStaleUndoIsRefused() = runBlocking {
+        credStore.saveAuth(JellyfinAuth("token", "u", "srv", "Reader"))
+        val comic = retainedComic(JellyfinItemIdentity("srv", "u", "remote"))
+        repository.saveProgress(comic.id, 3, 1, explicitPlayed = false)
+        val mark = repository.markRead(comic.id, read = true)!!
+        val last = mark.after.lastPage
+        // The reader lands on the same last page with the same read flag after the bulk mark.
+        repository.saveProgress(comic.id, last, 0, explicitPlayed = true)
+        val newer = comicDao.getById(comic.id)!!
+        val newerOutbox = outboxDao.getPendingForComic(comic.id)!!
+        assertEquals(mark.after.lastPage, newer.lastPage)
+        assertEquals(mark.after.completionOverride, newer.completionOverride)
+        assertFalse(repository.undoMarkRead(mark))
+        assertEquals(newer, comicDao.getById(comic.id))
+        assertEquals(newerOutbox, outboxDao.getPendingForComic(comic.id))
+    }
+
+    @Test
+    fun undoRunsOnceAndAnOlderUndoCannotRestoreANewerBulkMark() = runBlocking {
+        credStore.saveAuth(JellyfinAuth("token", "u", "srv", "Reader"))
+        val comic = retainedComic(JellyfinItemIdentity("srv", "u", "remote"))
+        repository.saveProgress(comic.id, 3, 2, explicitPlayed = false)
+        val original = comicDao.getById(comic.id)!!
+        val first = repository.markRead(comic.id, read = true)!!
+        assertTrue(repository.undoMarkRead(first))
+        val afterUndo = comicDao.getById(comic.id)!!
+        assertEquals(original.lastPage, afterUndo.lastPage)
+        assertEquals(original.lastSlot, afterUndo.lastSlot)
+        assertEquals(original.lastOpened, afterUndo.lastOpened)
+        val revision = outboxDao.getPendingForComic(comic.id)!!.revision
+        // A second tap on the same Undo restores nothing and queues nothing.
+        assertFalse(repository.undoMarkRead(first))
+        assertEquals(revision, outboxDao.getPendingForComic(comic.id)!!.revision)
+        // A newer bulk mark is not undone by the older Undo.
+        val second = repository.markRead(comic.id, read = true)!!
+        assertFalse(repository.undoMarkRead(first))
+        assertEquals(second.after, comicDao.getById(comic.id))
+        assertTrue(repository.undoMarkRead(second))
+    }
+
+    @Test
     fun invalidSavedCoverAddressRemainsANonFatalPlaceholder() = runBlocking {
         credStore.saveAuth(JellyfinAuth("token", "u", "srv", "Reader"))
         settings.jellyfinServerUrl = "not-a-server-url"
