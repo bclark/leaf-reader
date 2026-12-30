@@ -12,10 +12,14 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var readingLists: [ReadingListRecord] = []
     @Published var importing = false
     @Published var importError: String?
+    /// The Files batch the wren is carrying. It stays, landed, until it is dismissed.
+    @Published private(set) var delivery: Delivery?
 
     private let dir: URL
     private let importPipeline: ComicImportPipeline
     private var pendingImports = 0
+    private var deliveryTask: Task<Void, Never>?
+    private var failedImports: [URL] = []
 
     /// Types the file importer allows. Includes the app's exported CBZ/CBR types plus the generic
     /// zip/archive/rar/pdf families so a plain .zip, .rar, or .pdf comic is selectable too.
@@ -70,6 +74,51 @@ final class LibraryStore: ObservableObject {
                 importError = String(localized: "Couldn't import \(url.lastPathComponent): \(error.localizedDescription)")
             }
         }
+    }
+
+    /// Imports picked files one at a time and reports them as one delivery. A second batch waits its turn.
+    @discardableResult
+    func importComics(_ urls: [URL]) -> Task<Void, Never> {
+        let previous = deliveryTask
+        let task = Task {
+            await previous?.value
+            guard !Task.isCancelled, !urls.isEmpty else { return }
+            failedImports = []
+            delivery = Delivery(total: urls.count)
+            for (index, url) in urls.enumerated() {
+                let title = url.deletingPathExtension().lastPathComponent
+                delivery?.start(title, number: index + 1)
+                do {
+                    _ = try await importComicAwaitingCompletion(from: url, collision: .replace)
+                    delivery?.delivered += 1
+                } catch is CancellationError {
+                    // Cancellation is not a failed comic. Comics that already arrived stay.
+                    delivery = nil
+                    return
+                } catch {
+                    failedImports.append(url)
+                    delivery?.fail(title, reason: error.localizedDescription)
+                }
+            }
+            delivery?.land()
+        }
+        deliveryTask = task
+        return task
+    }
+
+    func cancelDelivery() { deliveryTask?.cancel() }
+
+    func dismissDelivery() {
+        if delivery?.landed == true { delivery = nil }
+    }
+
+    /// Imports only the comics that failed.
+    @discardableResult
+    func retryDelivery() -> Task<Void, Never>? {
+        guard delivery?.lost == true, !failedImports.isEmpty else { return nil }
+        let urls = failedImports
+        failedImports = []
+        return importComics(urls)
     }
 
     /// Returns only after preparation, atomic publication and metadata bookkeeping finish.

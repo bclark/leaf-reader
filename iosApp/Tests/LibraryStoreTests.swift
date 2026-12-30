@@ -173,6 +173,44 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertNil(library.importError)
     }
 
+    func testDeliveryNamesTheFailedComicAndRetriesOnlyThatOne() async throws {
+        let library = LibraryStore(directory: tempDir.appendingPathComponent("Imported"))
+        let good = try makeTestCbz(named: "Good-\(UUID().uuidString).cbz", pageCount: 2)
+        let late = try makeTestCbz(named: "Late-\(UUID().uuidString).cbz", pageCount: 2)
+        let archive = try Data(contentsOf: late)
+        try Data("invalid archive".utf8).write(to: late)
+        defer { [good, late].forEach { ReadingProgress.clear($0); ComicMetadataStore.clear($0); CoverLoader.invalidate($0) } }
+
+        await library.importComics([late, good]).value
+        XCTAssertEqual(library.delivery?.failed, [late.deletingPathExtension().lastPathComponent])
+        XCTAssertEqual(library.delivery?.delivered, 1)
+        XCTAssertEqual(library.delivery?.lost, true)
+        XCTAssertNotNil(library.delivery?.detail)
+        XCTAssertNil(library.importError, "The card reports the failure, so no alert repeats it")
+
+        try archive.write(to: late)
+        await library.retryDelivery()?.value
+        XCTAssertEqual(library.delivery?.total, 1)
+        XCTAssertEqual(library.delivery?.delivered, 1)
+        XCTAssertEqual(library.delivery?.lost, false)
+        XCTAssertEqual(library.comics.count, 2)
+        XCTAssertNil(library.retryDelivery())
+        library.dismissDelivery()
+        XCTAssertNil(library.delivery)
+    }
+
+    func testCancelledDeliveryClearsTheCard() async throws {
+        let library = LibraryStore(directory: tempDir.appendingPathComponent("Imported"))
+        let source = try makeTestCbz(named: "Cancelled-\(UUID().uuidString).cbz")
+        defer { ReadingProgress.clear(source); ComicMetadataStore.clear(source); CoverLoader.invalidate(source) }
+        let task = library.importComics([source])
+        library.cancelDelivery()
+        await task.value
+        XCTAssertNil(library.delivery)
+        XCTAssertNil(library.importError)
+        XCTAssertTrue(library.comics.isEmpty)
+    }
+
     func testFailedAndCancelledImportsNeverCallOnboardingSuccess() async throws {
         let name = "leaf.import-onboarding." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

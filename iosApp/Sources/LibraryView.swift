@@ -233,7 +233,9 @@ struct LibraryView: View {
             case .success(let urls):
                 switch filesAction {
                 case .copy:
-                    urls.forEach { url in library.importComic(from: url) { _ in onboarding.finish() } }
+                    // The welcome screen reports its own progress and errors.
+                    if onboarding.isComplete { library.importComics(urls) }
+                    else { urls.forEach { url in library.importComic(from: url) { _ in onboarding.finish() } } }
                 case .link:
                     guard let url = urls.first else { return }
                     linkingFile = true
@@ -283,6 +285,12 @@ struct LibraryView: View {
         }
     }
 
+    private func showDelivered() {
+        searchQuery = ""
+        isSearchOpen = false
+        browse.showDelivered()
+    }
+
     private var libraryNavigation: some View {
         NavigationStack {
             GeometryReader { window in
@@ -300,6 +308,9 @@ struct LibraryView: View {
                     editActionBar
                 }
             }
+            .floatingDelivery(isEditMode ? nil : library.delivery, onCancel: { library.cancelDelivery() },
+                onShow: { library.dismissDelivery(); showDelivered() },
+                onRetry: { library.retryDelivery() }, onDismiss: { library.dismissDelivery() })
             .floatingBar(isPresented: !isEditMode) { LibraryTabBar(selection: selectedView) }
             }
             .navigationBarHidden(true)
@@ -405,7 +416,7 @@ struct LibraryView: View {
                 }
             }
             .sheet(isPresented: $showSmbBrowser) {
-                SmbBrowserView().environmentObject(library)
+                SmbBrowserView(onShow: showDelivered).environmentObject(library)
             }
             .sheet(isPresented: $showSetSeriesSheet) {
                 setSeriesSheet.leafAppearance(settings.theme)
@@ -1024,7 +1035,7 @@ struct LibraryView: View {
                     }
                     }
                 }
-                .padding(.bottom, isEditMode ? 0 : FloatingBarLayout.clearance)
+                .padding(.bottom, isEditMode ? 0 : FloatingBarLayout.clearance + (library.delivery == nil ? 0 : 164))
             }
             .coordinateSpace(name: "library.scroll")
             .onPreferenceChange(LibraryScrollPositions.self) { positions in
