@@ -232,6 +232,8 @@ fun LibraryScreen(
     val requestedDownloads by viewModel.downloadedOnly.collectAsStateWithLifecycle()
     val launchFallback = catalogueState?.downloadedFallback == true
     var remoteSeries by rememberSaveable { mutableStateOf<String?>(null) }
+    // A series opened while browsing everything must not linger behind the "Only show what I add" library.
+    LaunchedEffect(onlyAdded) { if (onlyAdded) remoteSeries = null }
     var collectionRootQuery by rememberSaveable { mutableStateOf("") }
     fun closeRemoteCollection() {
         catalogue?.closeCollection()
@@ -291,7 +293,7 @@ fun LibraryScreen(
             title = { Text(stringResource(R.string.jellyfin_remove_from_leaf)) },
             text = { Text(pluralStringResource(R.plurals.jellyfin_shelf_remove_notice, ids.size, label, ids.size)) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), onClick = {
                     if (settings != null && shelfScope != null && settings.onlyAddedJellyfin) {
                         settings.removeFromJellyfinShelf(shelfScope, ids)
                     }
@@ -299,7 +301,8 @@ fun LibraryScreen(
                 }) { Text(stringResource(R.string.jellyfin_remove_from_leaf)) }
             },
             dismissButton = {
-                TextButton(onClick = { shelfRemoval = null }) { Text(stringResource(R.string.compact_cancel)) }
+                TextButton(onClick = { shelfRemoval = null },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) { Text(stringResource(R.string.compact_cancel)) }
             },
         )
     }
@@ -335,18 +338,23 @@ fun LibraryScreen(
         val plan = planRemoteCopies(selected, downloadedCopies)
         androidx.compose.material3.AlertDialog(onDismissRequest = { pendingRemoteRemoval = null },
             title = { Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.compact_remove_title)) },
-            text = { Text(androidx.compose.ui.res.pluralStringResource(net.digitalbc.leafreader.R.plurals.compact_remove_body,
-                plan.removals.size, plan.removals.size, selected.size - plan.removals.size)) },
+            text = {
+                val unchanged = selected.size - plan.removals.size
+                val body = androidx.compose.ui.res.pluralStringResource(R.plurals.compact_remove_body,
+                    plan.removals.size, plan.removals.size)
+                Text(if (unchanged == 0) body else "$body ${stringResource(R.string.compact_remove_unchanged, unchanged)}")
+            },
             confirmButton = {
                 androidx.compose.material3.TextButton(enabled = plan.removals.isNotEmpty() && !removingRemote && !importing,
                     onClick = {
                         viewModel.removeRemoteSelection(selected, copyFailure)
                         pendingRemoteRemoval = null; remoteSelecting = false; remoteSelected = emptyMap()
-                    }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.compact_remove))
                 }
             }, dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingRemoteRemoval = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                androidx.compose.material3.TextButton(onClick = { pendingRemoteRemoval = null },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.compact_cancel))
                 }
             })
@@ -488,6 +496,7 @@ fun LibraryScreen(
             candidate.remote?.item?.id !in missingContinueIds)
     }
     val continueFailureMessage = androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_continue_failed)
+    val damagedCopyMessage = stringResource(R.string.jellyfin_copy_unavailable)
     val currentContinueIntent by rememberUpdatedState(continuingRemote)
     DisposableEffect(viewModel) {
         onDispose {
@@ -520,6 +529,7 @@ fun LibraryScreen(
                 detail == null -> continuingRemote = null
                 detail.localCopyFailure && !detail.checkingLocal -> {
                     continuingRemote = null; viewModel.closeJellyfinDetail()
+                    viewModel.showMessage(damagedCopyMessage)
                 }
             }
         }

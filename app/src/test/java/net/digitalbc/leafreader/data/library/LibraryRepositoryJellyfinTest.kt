@@ -2040,6 +2040,21 @@ class LibraryRepositoryJellyfinTest {
         assertEquals(id, repository.observeDownloadedJellyfinCopies().first()[item.id]!!.id)
     }
 
+    @Test fun aRemovedDownloadReadsAsNotDownloadedSoItCanBeFetchedAgain() = runBlocking {
+        val (item, id) = importedRetentionFixture("retention-readable")
+        val identity = JellyfinItemIdentity("srv", "u", item.id)
+        assertEquals(id, repository.getReadableJellyfinComic(identity).getOrThrow()?.id)
+        assertTrue(repository.removeJellyfinDownload(identity).isSuccess)
+        val absent = repository.getReadableJellyfinComic(identity)
+        assertTrue("A copy the reader removed is not a damaged copy", absent.isSuccess)
+        assertNull(absent.getOrThrow())
+        enqueueArchive()
+        assertEquals(id, repository.importJellyfinComic(item).getOrThrow())
+        assertEquals(id, repository.getReadableJellyfinComic(identity).getOrThrow()?.id)
+        File(comicDao.getById(id)!!.filePath).writeText("damaged")
+        assertTrue("A damaged copy still reports a failure", repository.getReadableJellyfinComic(identity).isFailure)
+    }
+
     @Test fun failedRedownloadLeavesRetainedHistoryPendingAndListsUntouched() = runBlocking {
         val (item, id) = importedRetentionFixture("retention-failure")
         saveOffline(id, 2, false)
