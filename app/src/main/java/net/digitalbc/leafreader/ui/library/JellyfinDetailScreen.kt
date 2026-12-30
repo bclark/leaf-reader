@@ -285,8 +285,7 @@ private fun DetailActions(
             }
             importing && comic == null -> {
                 Text(importDetail ?: stringResource(R.string.importing))
-                if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiary)
-                else LinearProgressIndicator(progress = { progress }, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.fillMaxWidth())
+                WrenDownload(progress)
                 DetailSecondaryButton(R.string.cancel_download, onClick = onCancel)
             }
             comic != null || (state.details != null && state.failure == null && state.details.item.isImportable) -> {

@@ -98,7 +98,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -211,8 +210,7 @@ fun LibraryScreen(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
-    val importStatus by viewModel.importStatus.collectAsStateWithLifecycle()
-    val importDetail by viewModel.importDetail.collectAsStateWithLifecycle()
+    val delivery by viewModel.delivery.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val libraryColumns by viewModel.libraryColumns.collectAsStateWithLifecycle()
     val isEditMode by viewModel.isEditMode.collectAsStateWithLifecycle()
@@ -1003,7 +1001,7 @@ fun LibraryScreen(
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp,
-                    bottom = (if (isEditMode) 120.dp else if (importing) PillClearance + 88.dp else PillClearance) + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                    bottom = (if (isEditMode) 120.dp else if (delivery != null) PillClearance + 164.dp else PillClearance) + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
                 verticalArrangement = Arrangement.spacedBy(verticalSpacing),
             ) {
@@ -1363,13 +1361,13 @@ fun LibraryScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ImportProgressBanner(
-                        importing = importing,
-                        progress = importProgress,
-                        status = importStatus,
-                        detail = importDetail,
-                        onCancel = { viewModel.cancelImport() },
-                    )
+                    DeliveryCard(delivery, onCancel = viewModel::cancelImport, onShow = {
+                        if (isSearchOpen) { closeSearch(); focusManager.clearFocus() }
+                        remoteSeries = null
+                        viewModel.setEditMode(false)
+                        viewModel.showDelivered()
+                    }, onRetry = viewModel::retryDelivery, onDismiss = viewModel::dismissDelivery,
+                        modifier = Modifier.align(Alignment.CenterHorizontally))
 
                     AnimatedVisibility(
                         visible = isEditMode && selectedComicIds.isNotEmpty(),
@@ -2495,8 +2493,7 @@ fun SmbDriveScreen(
     }
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
-    val importStatus by viewModel.importStatus.collectAsStateWithLifecycle()
-    val importDetail by viewModel.importDetail.collectAsStateWithLifecycle()
+    val delivery by viewModel.delivery.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -2695,13 +2692,9 @@ fun SmbDriveScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ImportProgressBanner(
-                        importing = importing,
-                        progress = importProgress,
-                        status = importStatus,
-                        detail = importDetail,
-                        onCancel = { viewModel.cancelImport() },
-                    )
+                    DeliveryCard(delivery, onCancel = viewModel::cancelImport,
+                        onShow = { viewModel.showDelivered(); onBack() }, onRetry = viewModel::retryDelivery,
+                        onDismiss = viewModel::dismissDelivery, modifier = Modifier.align(Alignment.CenterHorizontally))
 
                     if (selectedCount > 0 && !importing && !loading) {
                         Box(
@@ -3513,136 +3506,6 @@ private fun NoReadingLists(onCreate: () -> Unit) {
             shape = RoundedCornerShape(12.dp),
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Ochre, contentColor = Ink)) {
             Text(stringResource(R.string.library_create_reading_list), fontFamily = LeafText, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun ImportProgressBar(progress: Float?, modifier: Modifier) {
-    if (progress == null) {
-        LinearProgressIndicator(color = MaterialTheme.colorScheme.tertiary, trackColor = DeepInk, modifier = modifier)
-    } else {
-        LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) },
-            color = MaterialTheme.colorScheme.tertiary, trackColor = DeepInk, modifier = modifier)
-    }
-}
-
-@Composable
-private fun ImportProgressBanner(
-    importing: Boolean,
-    progress: Float?,
-    status: String?,
-    detail: String?,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = importing,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
-        modifier = modifier,
-    ) {
-        val pct = ((progress ?: 0f) * 100).toInt().coerceIn(0, 100)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .comicShadow(offset = 4.dp, color = Color(0xB3000000))
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(2.dp, LeafAccent, RoundedCornerShape(8.dp))
-                .padding(12.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.tertiary,
-                            strokeWidth = 2.5.dp,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = status?.uppercase() ?: "DOWNLOADING COMIC…",
-                            fontFamily = LeafText, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(LeafPrimary)
-                            .border(1.dp, LeafAccent, RoundedCornerShape(3.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = if (progress == null) "IMPORTING" else "$pct%",
-                            fontFamily = LeafText, fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = LeafAccent,
-                            letterSpacing = 0.5.sp,
-                        )
-                    }
-                }
-
-                ImportProgressBar(progress,
-                    Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(3.5.dp)))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = detail ?: if ((progress ?: 0f) > 0f) "$pct% completed" else "Connecting…",
-                        fontFamily = LeafText,
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(1.dp, ComicRose, RoundedCornerShape(4.dp))
-                            .clickable { onCancel() }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Cancel import",
-                                tint = ComicRose,
-                                modifier = Modifier.size(12.dp),
-                            )
-                            Text(
-                                text = "CANCEL",
-                                fontFamily = LeafText, fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
-                                color = ComicRose,
-                                letterSpacing = 0.5.sp,
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

@@ -122,6 +122,7 @@ class LibraryViewModel(
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
     private val importFile: suspend (Uri, (Float) -> Unit, () -> Boolean) -> Result<Long> = repository::importComic,
     private val importDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+    private val importTitle: suspend (Uri) -> String? = repository::importTitle,
     private val listSmbDirectory: suspend (String) -> Result<List<SmbEntry>> = repository::listSmbDirectory,
 ) : ViewModel() {
 
@@ -270,6 +271,29 @@ class LibraryViewModel(
         }
     }
 
+    /** Opens the newest comics, where a finished delivery is on top. */
+    fun showDelivered() {
+        _delivery.value = null
+        if (!_recentlyAdded.value) toggleRecentlyAdded()
+    }
+
+    fun dismissDelivery() {
+        _delivery.update { if (it?.landed == true) null else it }
+    }
+
+    fun retryDelivery() {
+        val retry = retryFailed ?: return
+        retryFailed = null
+        retry()
+    }
+
+    /** Ends a batch: the wren lands, unless the batch was cancelled or brought nothing to report. */
+    private fun land(cancelled: Boolean, retry: (() -> Unit)?) {
+        retryFailed = retry.takeUnless { cancelled }
+        _delivery.update { it?.takeUnless { cancelled }?.copy(landed = true, title = null, fraction = 1f, detail = null) }
+        if (cancelled) _message.value = "Import cancelled."
+    }
+
     val comics: StateFlow<List<ComicEntity>> = combine(repository.comics, _searchQuery) { list, query ->
         list to query.trim()
     }.mapLatest { (list, query) ->
@@ -320,8 +344,10 @@ class LibraryViewModel(
     private val _importProgress = MutableStateFlow<Float?>(0f)
     val importProgress: StateFlow<Float?> = _importProgress.asStateFlow()
 
-    private val _importStatus = MutableStateFlow<String?>(null)
-    val importStatus: StateFlow<String?> = _importStatus.asStateFlow()
+    private val _delivery = MutableStateFlow<Delivery?>(null)
+    /** What the wren is carrying. A finished Files or SMB batch stays, landed, until it is dismissed. */
+    val delivery: StateFlow<Delivery?> = _delivery.asStateFlow()
+    private var retryFailed: (() -> Unit)? = null
 
     private val _importDetail = MutableStateFlow<String?>(null)
     val importDetail: StateFlow<String?> = _importDetail.asStateFlow()
@@ -737,6 +763,7 @@ class LibraryViewModel(
             _importing.value = true
             _importProgress.value = 0f
             _importDetail.value = "Connecting to Jellyfin…"
+            _delivery.value = Delivery(selectedItems.size, detail = "Connecting to Jellyfin…")
             var importedCount = 0
             val total = selectedItems.size
             try {
@@ -744,6 +771,7 @@ class LibraryViewModel(
                     if (!isActive) break
                     _importProgress.value = (index.toFloat() / total).coerceIn(0f, 1f)
                     _importDetail.value = "Downloading ${item.name} (${index + 1}/$total)"
+                    _delivery.update { it?.copy(number = index + 1, title = item.name, fraction = 0f, detail = null) }
 
                     val result = repository.importJellyfinComic(
                         item = item,
@@ -751,12 +779,14 @@ class LibraryViewModel(
                             val fileProgress = progress.fraction
                             val overall = ((index + fileProgress) / total).coerceIn(0f, 1f)
                             _importProgress.value = overall
+                            _delivery.update { it?.copy(fraction = fileProgress) }
                         },
                         isCancelled = { !isActive },
                         session = session,
                     )
                     if (result.isSuccess) {
                         importedCount++
+                        _delivery.update { it?.copy(delivered = importedCount) }
                     } else {
                         val err = result.exceptionOrNull()
                         if (err !is CancellationException) {
@@ -769,6 +799,8 @@ class LibraryViewModel(
                 _importing.value = false
                 _importProgress.value = null
                 _importDetail.value = null
+                // Jellyfin screens report their own result, and a single download opens straight away.
+                _delivery.value = null
                 val currentSession = repository.isCurrentJellyfinImportSession(session)
                 if (importedCount > 0 && currentSession) {
                     _message.value = "Imported $importedCount ${if (importedCount == 1) "comic" else "comics"} from Jellyfin"
@@ -792,7 +824,7 @@ class LibraryViewModel(
         val operationId = fileImportIds.incrementAndGet()
         _fileImportState.value = FileImportState(operationId, selectedUris.size)
         val importedComicIds = mutableListOf<Long>()
-        var failedCount = 0
+        val failedUris = mutableListOf<Uri>()
         var wasCancelled = false
         val previousImport = importJob
         previousImport?.cancel()
@@ -800,9 +832,8 @@ class LibraryViewModel(
             previousImport?.join()
             _importing.value = true
             _importProgress.value = 0f
-            _importDetail.value = null
-            var importedCount = 0
             val total = selectedUris.size
+            _delivery.value = Delivery(total)
 
             try {
                 for ((index, uri) in selectedUris.withIndex()) {
@@ -810,26 +841,26 @@ class LibraryViewModel(
                         wasCancelled = true
                         break
                     }
-                    _importStatus.value = if (total > 1) "Importing ${index + 1} of $total…" else "Importing comic…"
+                    val title = importTitle(uri)
+                    _delivery.update { it?.copy(number = index + 1, title = title, fraction = null) }
                     val result = importFile(
                         uri,
                         { fileProgress ->
-                            val overall = (index + fileProgress) / total
-                            _importProgress.value = overall
-                            val pct = (overall * 100).toInt().coerceIn(0, 100)
-                            _importDetail.value = "$pct% completed"
+                            _importProgress.value = (index + fileProgress) / total
+                            _delivery.update { it?.copy(fraction = fileProgress) }
                         },
                         { !isActive },
                     )
                     if (result.isSuccess) {
-                        importedCount++
                         importedComicIds += result.getOrThrow()
+                        _delivery.update { it?.copy(delivered = importedComicIds.size) }
                     } else {
                         if (!isActive || result.exceptionOrNull() is CancellationException) {
                             wasCancelled = true
                             break
                         }
-                        failedCount++
+                        failedUris += uri
+                        _delivery.update { it?.copy(failed = it.failed + (title ?: "comic ${index + 1}")) }
                     }
                 }
             } catch (e: CancellationException) {
@@ -837,17 +868,7 @@ class LibraryViewModel(
             } finally {
                 _importing.value = false
                 _importProgress.value = 0f
-                _importStatus.value = null
-                _importDetail.value = null
-                if (wasCancelled) {
-                    _message.value = "Import cancelled."
-                } else {
-                    if (failedCount == 0) {
-                        _message.value = if (total == 1) "Imported 1 comic." else "Imported $importedCount comics."
-                    } else {
-                        _message.value = "Imported $importedCount of $total comics ($failedCount failed)."
-                    }
-                }
+                land(wasCancelled, failedUris.toList().ifEmpty { null }?.let { { importComics(it) } })
             }
         }
         importJob = job
@@ -857,7 +878,7 @@ class LibraryViewModel(
                 if (state?.operationId == operationId) state.copy(
                     finished = true,
                     importedComicIds = importedComicIds.toList(),
-                    failedCount = failedCount,
+                    failedCount = failedUris.size,
                     cancelled = wasCancelled || error is CancellationException,
                 ) else state
             }
@@ -926,10 +947,9 @@ class LibraryViewModel(
             previousImport?.join()
             _importing.value = true
             _importProgress.value = 0f
-            _importDetail.value = "Connecting to drive…"
             _importProgress.value = null
-            var importedCount = 0
-            var failedCount = 0
+            _delivery.value = Delivery(selectedEntries.size, detail = "Connecting to drive…")
+            val failedEntries = mutableListOf<SmbEntry>()
             var wasCancelled = false
             val total = selectedEntries.size
 
@@ -939,8 +959,8 @@ class LibraryViewModel(
                         wasCancelled = true
                         break
                     }
-                    val baseStatus = if (total > 1) "Importing ${index + 1} of $total: ${entry.name}" else "Importing ${entry.name}"
-                    _importStatus.value = baseStatus
+                    val title = entry.name.substringBeforeLast('.', entry.name)
+                    _delivery.update { it?.copy(number = index + 1, title = title, fraction = null) }
 
                     val result = repository.importSmbComic(
                         entry = entry,
@@ -955,23 +975,27 @@ class LibraryViewModel(
                             } else if (transfer.bytesTransferred > 0L) {
                                 "${formatFileSize(transfer.bytesTransferred)} downloaded"
                             } else ""
-                            _importDetail.value = when {
+                            val detail = when {
                                 bytesText.isNotEmpty() && speedText.isNotEmpty() -> "$bytesText · $speedText"
                                 bytesText.isNotEmpty() -> bytesText
                                 speedText.isNotEmpty() -> speedText
                                 else -> null
                             }
+                            val fraction = if (transfer.totalBytes > 0L)
+                                (transfer.bytesTransferred.toFloat() / transfer.totalBytes).coerceIn(0f, 1f) else null
+                            _delivery.update { it?.copy(fraction = fraction, detail = detail) }
                         },
                         isCancelled = { !isActive },
                     )
                     if (result.isSuccess) {
-                        importedCount++
+                        _delivery.update { it?.copy(delivered = it.delivered + 1) }
                     } else {
                         if (!isActive) {
                             wasCancelled = true
                             break
                         }
-                        failedCount++
+                        failedEntries += entry
+                        _delivery.update { it?.copy(failed = it.failed + title) }
                     }
                 }
             } catch (e: CancellationException) {
@@ -979,16 +1003,8 @@ class LibraryViewModel(
             } finally {
                 _importing.value = false
                 _importProgress.value = 0f
-                _importStatus.value = null
-                _importDetail.value = null
-                if (wasCancelled) {
-                    _message.value = "Import cancelled."
-                } else {
-                    if (failedCount == 0) {
-                        _message.value = if (total == 1) "Imported 1 comic." else "Imported $importedCount comics."
-                    } else {
-                        _message.value = "Imported $importedCount of $total comics ($failedCount failed)."
-                    }
+                land(wasCancelled, failedEntries.toList().ifEmpty { null }?.let { { importSmbComics(it) } })
+                if (!wasCancelled) {
                     onFinished()
                 }
             }

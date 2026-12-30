@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarDuration
@@ -559,20 +558,7 @@ fun JellyfinBrowserScreenContent(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (importProgress != null) {
-                            LinearProgressIndicator(
-                                progress = { importProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Ochre,
-                                trackColor = DeepInk.copy(alpha = 0.2f),
-                            )
-                        } else {
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Ochre,
-                                trackColor = DeepInk.copy(alpha = 0.2f),
-                            )
-                        }
+                        WrenDownload(importProgress)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,

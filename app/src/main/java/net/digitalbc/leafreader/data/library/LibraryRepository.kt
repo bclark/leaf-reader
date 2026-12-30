@@ -888,6 +888,11 @@ class LibraryRepository(
             .map { it.uri }
     }
 
+    /** The file's name without its extension, as an import would title it. */
+    suspend fun importTitle(uri: Uri): String? = withContext(Dispatchers.IO) {
+        queryFileMeta(uri).first?.let { it.substringBeforeLast('.', it) }
+    }
+
     /** Copies, validates, and indexes a picked comic. Returns the new row id, or an error. */
     suspend fun importComic(
         uri: Uri,
