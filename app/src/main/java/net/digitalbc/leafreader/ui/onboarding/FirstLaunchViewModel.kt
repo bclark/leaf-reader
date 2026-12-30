@@ -88,7 +88,6 @@ internal class FirstLaunchViewModel(
                     // reconcile readable retained rows locally; never infer success from selection.
                     if (outcomes.value == null || outcomes.value?.operationId != saved.get<Long>(BATCH)) recoverImport()
                 }
-                FirstLaunchPresentation.SETUP -> if (withContext(io) { connected() }) complete()
                 else -> Unit
             }
             saved.get<String>(TARGET)?.let { save(FirstLaunchState.valueOf(it)) }
@@ -176,25 +175,14 @@ internal class FirstLaunchViewModel(
         connection?.takeIf { it.isActive }?.let { return it.await() }
         if (_state.value.busy || _state.value.presentation != FirstLaunchPresentation.SETUP)
             return Result.failure(IllegalStateException("Setup is no longer active"))
-        val id = _state.value.setupId
         _connecting.value = true
         _connectionFailed.value = false
         val job = viewModelScope.async {
             serverConnector(server, allowHttp, username, password).also { _connectionFailed.value = it.isFailure }
         }
         connection = job
-        job.invokeOnCompletion { error ->
-            _connecting.value = false
-            if (error == null) closeSetupIfConnected(id)
-        }
+        job.invokeOnCompletion { _connecting.value = false }
         return job.await()
-    }
-
-    private fun closeSetupIfConnected(id: Long) {
-        viewModelScope.launch {
-            if (_state.value.presentation == FirstLaunchPresentation.SETUP && id == _state.value.setupId &&
-                withContext(io) { connected() }) closeSetup(id)
-        }
     }
 
     fun closeSetup(id: Long) {

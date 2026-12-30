@@ -18,4 +18,5 @@
     <string name="onboarding_back">Back</string>
     <string name="onboarding_prepare_error">Leaf couldn’t prepare this action. Please try again.</string>
     <string name="onboarding_connection_error">Connection failed. Check your server details and try again.</string>
+    <string name="onboarding_open_library">Open library</string>
 </resources>

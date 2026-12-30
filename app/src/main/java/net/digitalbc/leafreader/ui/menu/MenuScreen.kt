@@ -141,7 +141,7 @@ fun MenuScreen(
     onboardingConnector: (suspend (String, Boolean, String, String) -> Result<net.digitalbc.leafreader.data.jellyfin.JellyfinAuth>)? = null,
     onboardingConnecting: Boolean? = null,
     onboardingFailure: Boolean = false,
-    onJellyfinConnected: () -> Unit = {},
+    onFinishJellyfinSetup: (() -> Unit)? = null,
     onShowSetup: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
@@ -177,6 +177,15 @@ fun MenuScreen(
     var jellyfinConnected by remember { mutableStateOf(settings.hasJellyfinConfig && repository?.getJellyfinAuth() != null) }
     var jellyfinStatusMessage by remember { mutableStateOf<StatusLine?>(null) }
     var showJellyfinHttpConfirmDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(onboardingConnecting) {
+        // Authentication survives the settings UI being recreated while a request is in flight.
+        if (onboardingConnecting == false && settings.hasJellyfinConfig &&
+            repository?.getJellyfinAuth() != null
+        ) {
+            jellyfinPassword = ""
+            jellyfinConnected = true
+        }
+    }
 
     var jellyfinJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun leaveMenu() {
@@ -205,7 +214,6 @@ fun MenuScreen(
                 jellyfinConnected = true
                 val auth = result.getOrNull()
                 jellyfinStatusMessage = StatusLine("Connected to ${auth?.serverName ?: "Jellyfin"}", StatusTone.Success)
-                onJellyfinConnected()
             } else {
                 val err = result?.exceptionOrNull()
                 jellyfinStatusMessage = StatusLine(err?.message ?: "Connection failed", StatusTone.Failure)
@@ -650,6 +658,15 @@ fun MenuScreen(
                                 ) {
                                     androidx.compose.material3.RadioButton(selected = onlyAdded == curated, onClick = null)
                                     Text(stringResource(label), modifier = Modifier.padding(start = 12.dp))
+                                }
+                            }
+                            if (onFinishJellyfinSetup != null) {
+                                androidx.compose.material3.Button(
+                                    onClick = onFinishJellyfinSetup,
+                                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                                    enabled = !connecting,
+                                ) {
+                                    Text(stringResource(R.string.onboarding_open_library))
                                 }
                             }
                             val refreshedAt = catalogueRefreshAt()

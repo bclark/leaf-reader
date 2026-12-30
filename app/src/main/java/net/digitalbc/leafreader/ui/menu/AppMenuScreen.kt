@@ -13,7 +13,7 @@ internal fun AppMenuScreen(
     onboardingConnector: (suspend (String, Boolean, String, String) -> Result<net.digitalbc.leafreader.data.jellyfin.JellyfinAuth>)? = null,
     onboardingConnecting: Boolean? = null,
     onboardingFailure: Boolean = false,
-    onJellyfinConnected: () -> Unit = {},
+    onFinishJellyfinSetup: (() -> Unit)? = null,
     onShowSetup: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
@@ -46,7 +46,7 @@ internal fun AppMenuScreen(
         onboardingConnector = onboardingConnector,
         onboardingConnecting = onboardingConnecting,
         onboardingFailure = onboardingFailure,
-        onJellyfinConnected = onJellyfinConnected,
+        onFinishJellyfinSetup = onFinishJellyfinSetup,
         onShowSetup = onShowSetup,
         onBack = onBack,
     )
