@@ -293,7 +293,7 @@ fun LibraryScreen(
             title = { Text(stringResource(R.string.jellyfin_remove_from_leaf)) },
             text = { Text(pluralStringResource(R.plurals.jellyfin_shelf_remove_notice, ids.size, label, ids.size)) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), onClick = {
                     if (settings != null && shelfScope != null && settings.onlyAddedJellyfin) {
                         settings.removeFromJellyfinShelf(shelfScope, ids)
                     }
@@ -301,7 +301,8 @@ fun LibraryScreen(
                 }) { Text(stringResource(R.string.jellyfin_remove_from_leaf)) }
             },
             dismissButton = {
-                TextButton(onClick = { shelfRemoval = null }) { Text(stringResource(R.string.compact_cancel)) }
+                TextButton(onClick = { shelfRemoval = null },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) { Text(stringResource(R.string.compact_cancel)) }
             },
         )
     }
@@ -348,11 +349,12 @@ fun LibraryScreen(
                     onClick = {
                         viewModel.removeRemoteSelection(selected, copyFailure)
                         pendingRemoteRemoval = null; remoteSelecting = false; remoteSelected = emptyMap()
-                    }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.compact_remove))
                 }
             }, dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingRemoteRemoval = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                androidx.compose.material3.TextButton(onClick = { pendingRemoteRemoval = null },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.compact_cancel))
                 }
             })
