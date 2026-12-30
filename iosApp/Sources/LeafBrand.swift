@@ -48,21 +48,38 @@ struct LeafMark: View {
     }
 }
 
-/// "Leaf" lockup (cream Schibsted Grotesk with Leaf icon).
+/// Approved Bracken artwork with one spoken name in either layout.
 struct LeafWordmark: View {
-    var color: Color = Leaf.cream
+    var color: Color = Color(hex: 0xF4F0E6)
+    var markOnly = false
+
     var body: some View {
-        HStack(spacing: 10) {
-            Image("LeafMark")
-                .resizable()
-                .frame(width: 36, height: 36)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-            Text(verbatim: "Leaf")
-                .font(.leafDisplay(28))
-                .foregroundColor(color)
+        Group {
+            if markOnly {
+                mark
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    Image("BrackenLockup")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 156, height: 32)
+                    mark
+                }
+            }
         }
+        .foregroundStyle(color)
+        .frame(height: 36)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "Leaf"))
+        .accessibilityLabel(Text(verbatim: "Bracken"))
+    }
+
+    private var mark: some View {
+        Image("LeafMark")
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 36, height: 36)
     }
 }
 

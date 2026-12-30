@@ -108,11 +108,11 @@ private struct ContextualTipPrompt: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Enjoying Leaf?")
+                Text("Enjoying Bracken?")
                     .font(.custom("SchibstedGrotesk-ExtraBold", size: 30, relativeTo: .title))
                     .foregroundStyle(Leaf.text).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("tipPrompt.title")
-                Text("Leave an optional tip to support Leaf’s development. All features remain free. Tips are one-time purchases and unlock nothing.")
+                Text("Leave an optional tip to support Bracken’s development. All features remain free. Tips are one-time purchases and unlock nothing.")
                     .font(.custom("SchibstedGrotesk-SemiBold", size: 17, relativeTo: .body))
                     .foregroundStyle(Leaf.secondaryText)
                 VStack(spacing: 10) {

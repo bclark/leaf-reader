@@ -329,8 +329,8 @@ struct JellyfinShelfToggle: View {
             guard let connection, browser.connection == connection else { return }
             if inShelf, let onRemove { onRemove() } else { settings.toggleJellyfinShelf(entry, connection: connection) }
         } label: {
-            if inShelf { Label("Remove from Leaf", systemImage: "minus.circle") }
-            else { Label("Add to Leaf", systemImage: "plus.circle") }
+            if inShelf { Label("Remove from Bracken", systemImage: "minus.circle") }
+            else { Label("Add to Bracken", systemImage: "plus.circle") }
         }
         .disabled(connection == nil || browser.connection != connection || !entry.book.supported)
         .accessibilityIdentifier("shelf.toggle." + entry.id)
@@ -913,7 +913,7 @@ struct BrowseJellyfinView: View {
         let added = group.books.filter { saved.contains($0.id) }.count
         return VStack(alignment: .leading, spacing: 4) {
             Text(group.name).font(.headline)
-            Text("\(added) of \(group.books.count) loaded issues in Leaf").font(.caption).foregroundStyle(Leaf.secondaryText)
+            Text("\(added) of \(group.books.count) loaded issues in Bracken").font(.caption).foregroundStyle(Leaf.secondaryText)
         }
     }
     private func browseRows(_ books: [JellyfinBook]) -> some View {
@@ -928,7 +928,7 @@ struct BrowseJellyfinView: View {
                         Text(LibraryReadingState.remote(book.userData).label)
                             .font(.caption).foregroundStyle(Leaf.secondaryText)
                         if settings.jellyfinShelf(browser.connection).contains(where: { $0.id == book.id }) {
-                            Text("In Leaf").font(.caption).foregroundStyle(Leaf.secondaryText)
+                            Text("In Bracken").font(.caption).foregroundStyle(Leaf.secondaryText)
                         }
                     }
                 }

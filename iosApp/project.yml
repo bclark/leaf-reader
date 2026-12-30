@@ -65,12 +65,12 @@ targets:
     info:
       path: Sources/Info.plist
       properties:
-        CFBundleDisplayName: Leaf
+        CFBundleDisplayName: Bracken
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         # SMB adds native cryptographic code. Leave export classification to the
         # App Store questionnaire until the dependency review is recorded.
-        NSLocalNetworkUsageDescription: "Leaf connects to your SMB drive or Jellyfin server to browse and download comics you choose."
+        NSLocalNetworkUsageDescription: "Bracken connects to your SMB drive or Jellyfin server to browse and download comics you choose."
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
           # iOS 17+ requires explicit IP exceptions. The client separately requires
