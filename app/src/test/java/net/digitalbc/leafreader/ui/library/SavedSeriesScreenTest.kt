@@ -196,6 +196,16 @@ class SavedSeriesScreenTest {
         assertEquals(false, activity!!.isFinishing)
     }
 
+    @Test fun playSaysSoWhenTheCopyOnThisDeviceIsDamaged() {
+        File(RuntimeEnvironment.getApplication().cacheDir, "saga2.cbz").writeText("")
+        series("1 of 3 read · 1 offline") {
+            compose.onNodeWithContentDescription("Download and read Saga #2").performClick()
+            waitForText(RuntimeEnvironment.getApplication().getString(net.digitalbc.leafreader.R.string.jellyfin_copy_unavailable))
+            assertNull(viewModel.jellyfinDetail.value)
+            assertEquals(emptyList<Long>(), opened)
+        }
+    }
+
     @Test fun offlineOnlyPlayUsesADownloadedCopyAndNeverTheServerOnlyComic() = seriesWithOnlyTheServerComicLeft {
         compose.onNodeWithContentDescription("Offline only").performClick()
         waitForText("Showing 2 offline")

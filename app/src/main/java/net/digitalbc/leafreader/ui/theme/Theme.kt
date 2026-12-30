@@ -30,6 +30,10 @@ private val LeafColorScheme = darkColorScheme(
     surface = DeepInk,
     onSurface = PaperWhite,
     surfaceVariant = DeepInkSurface,
+    // Menus, sheets and dialogs that name no colour.
+    surfaceContainer = DeepInkSurface,
+    surfaceContainerLow = DeepInkSurface,
+    surfaceContainerHigh = DeepInkSurface,
     onSurfaceVariant = PaperWhiteMuted,
     outline = LeafSecondary,
     error = ComicErrorDark,
@@ -44,6 +48,10 @@ private val LeafAmoledColorScheme = LeafColorScheme.copy(
     background = Color.Black,
     surface = Color.Black,
     surfaceVariant = Color(0xFF0D1113),
+    // Menus, sheets and dialogs that name no colour.
+    surfaceContainer = Color(0xFF0D1113),
+    surfaceContainerLow = Color(0xFF0D1113),
+    surfaceContainerHigh = Color(0xFF0D1113),
 )
 
 private val LeafLightColorScheme = lightColorScheme(
@@ -64,6 +72,10 @@ private val LeafLightColorScheme = lightColorScheme(
     surface = Color(0xFFFAFAF7),
     onSurface = DeepInk,
     surfaceVariant = Color(0xFFEAEDE5),
+    // Menus, sheets and dialogs that name no colour.
+    surfaceContainer = Color(0xFFEAEDE5),
+    surfaceContainerLow = Color(0xFFEAEDE5),
+    surfaceContainerHigh = Color(0xFFEAEDE5),
     onSurfaceVariant = Color(0xFF4A544C),
     outline = Color(0xFF718075),
     error = ComicErrorLight,

@@ -232,6 +232,8 @@ fun LibraryScreen(
     val requestedDownloads by viewModel.downloadedOnly.collectAsStateWithLifecycle()
     val launchFallback = catalogueState?.downloadedFallback == true
     var remoteSeries by rememberSaveable { mutableStateOf<String?>(null) }
+    // A series opened while browsing everything must not linger behind the "Only show what I add" library.
+    LaunchedEffect(onlyAdded) { if (onlyAdded) remoteSeries = null }
     var collectionRootQuery by rememberSaveable { mutableStateOf("") }
     fun closeRemoteCollection() {
         catalogue?.closeCollection()
@@ -335,8 +337,12 @@ fun LibraryScreen(
         val plan = planRemoteCopies(selected, downloadedCopies)
         androidx.compose.material3.AlertDialog(onDismissRequest = { pendingRemoteRemoval = null },
             title = { Text(androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.compact_remove_title)) },
-            text = { Text(androidx.compose.ui.res.pluralStringResource(net.digitalbc.leafreader.R.plurals.compact_remove_body,
-                plan.removals.size, plan.removals.size, selected.size - plan.removals.size)) },
+            text = {
+                val unchanged = selected.size - plan.removals.size
+                val body = androidx.compose.ui.res.pluralStringResource(R.plurals.compact_remove_body,
+                    plan.removals.size, plan.removals.size)
+                Text(if (unchanged == 0) body else "$body ${stringResource(R.string.compact_remove_unchanged, unchanged)}")
+            },
             confirmButton = {
                 androidx.compose.material3.TextButton(enabled = plan.removals.isNotEmpty() && !removingRemote && !importing,
                     onClick = {
@@ -488,6 +494,7 @@ fun LibraryScreen(
             candidate.remote?.item?.id !in missingContinueIds)
     }
     val continueFailureMessage = androidx.compose.ui.res.stringResource(net.digitalbc.leafreader.R.string.library_continue_failed)
+    val damagedCopyMessage = stringResource(R.string.jellyfin_copy_unavailable)
     val currentContinueIntent by rememberUpdatedState(continuingRemote)
     DisposableEffect(viewModel) {
         onDispose {
@@ -520,6 +527,7 @@ fun LibraryScreen(
                 detail == null -> continuingRemote = null
                 detail.localCopyFailure && !detail.checkingLocal -> {
                     continuingRemote = null; viewModel.closeJellyfinDetail()
+                    viewModel.showMessage(damagedCopyMessage)
                 }
             }
         }

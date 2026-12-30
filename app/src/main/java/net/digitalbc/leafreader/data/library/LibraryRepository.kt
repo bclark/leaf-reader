@@ -1327,6 +1327,12 @@ class LibraryRepository(
                 val comic = dao.getById(link.comicId)
                     ?: throw java.io.IOException("Downloaded comic record is unavailable")
                 val file = File(comic.filePath)
+                // Removing a download keeps its record for progress and lists. Only the app writes to its own
+                // comics folder, so a file missing there is simply not downloaded, not a damaged copy.
+                if (comic.source == "jellyfin" && !file.exists() &&
+                    file.canonicalFile.parentFile == File(context.filesDir, "comics").canonicalFile) {
+                    return@withContext Result.success(null)
+                }
                 if (!file.isFile || file.length() == 0L) {
                     throw java.io.IOException("Downloaded comic file is unavailable")
                 }

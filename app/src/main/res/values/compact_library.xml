@@ -3,7 +3,8 @@
     <string name="compact_confirm_removal">Confirm download removal</string>
     <string name="compact_confirm_removal_body">Ask before removing local Jellyfin copies. Source items and reading progress are kept.</string>
     <string name="compact_remove_title">Remove downloaded copies?</string>
-    <plurals name="compact_remove_body"><item quantity="one">Remove %1$d downloaded copy from this device. Jellyfin items, reading progress, lists and original files are kept. Other selected items unchanged: %2$d.</item><item quantity="other">Remove %1$d downloaded copies from this device. Jellyfin items, reading progress, lists and original files are kept. Other selected items unchanged: %2$d.</item></plurals>
+    <plurals name="compact_remove_body"><item quantity="one">Remove %1$d downloaded copy from this device. Jellyfin items, reading progress, lists and original files are kept.</item><item quantity="other">Remove %1$d downloaded copies from this device. Jellyfin items, reading progress, lists and original files are kept.</item></plurals>
+    <string name="compact_remove_unchanged">Other selected items unchanged: %1$d.</string>
     <string name="compact_copy_failed">Could not finish the copy action. Check the connection and selection, then try again.</string>
     <string name="compact_done">Done selecting</string>
     <string name="compact_select">Select comics</string>
