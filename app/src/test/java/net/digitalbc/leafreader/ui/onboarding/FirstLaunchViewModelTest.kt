@@ -162,11 +162,13 @@ class FirstLaunchViewModelTest {
         assertFalse(recovered.claimPicker()); recovered.filesSelected(emptyList())
         assertEquals(FirstLaunchPresentation.NONE, recovered.state.value.presentation)
     }
-    @Test fun processRecreationAfterConnectionUsesLocalAuthWithoutAnotherRequest() {
+    @Test fun processRecreationAfterConnectionStaysInSetupWithoutAnotherRequest() {
         val saved = SavedStateHandle(); val vm = model(saved); vm.optionalJellyfin(); vm.openSetup(); auth = true
         val recovered = model(SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
-        assertEquals(FirstLaunchState.COMPLETE, recovered.state.value.destination)
+        assertTrue(recovered.state.value.showSetup)
         assertEquals(0, calls)
+        recovered.closeSetup(recovered.state.value.setupId)
+        assertEquals(FirstLaunchState.COMPLETE, recovered.state.value.destination)
     }
     @Test fun importRecoveryDoesNotRequireAnActivitySavedStateSnapshot() {
         retained = setOf(3)
@@ -175,7 +177,10 @@ class FirstLaunchViewModelTest {
     }
     @Test fun setupRecoveryDoesNotRequireAnActivitySavedStateSnapshot() {
         val vm = model(); vm.optionalJellyfin(); vm.openSetup(); auth = true
-        assertEquals(FirstLaunchState.COMPLETE, model(SavedStateHandle()).state.value.destination)
+        val recovered = model(SavedStateHandle())
+        assertTrue(recovered.state.value.showSetup)
+        recovered.closeSetup(recovered.state.value.setupId)
+        assertEquals(FirstLaunchState.COMPLETE, recovered.state.value.destination)
     }
     @Test fun failedIntentWriteDoesNotStartImportOrSetup() {
         val vm = model(); vm.chooseFiles(); writesFail = true; vm.filesSelected(listOf(Uri.EMPTY))
@@ -197,6 +202,8 @@ class FirstLaunchViewModelTest {
             accessToken = "synthetic", userId = "fixture", serverId = "fixture", username = "fixture")))
         dispatcher.scheduler.runCurrent()
         assertFalse(vm.connecting.value); assertTrue(secondUi.isCompleted)
+        assertTrue(vm.state.value.showSetup)
+        vm.closeSetup(vm.state.value.setupId)
         assertEquals(FirstLaunchState.COMPLETE, vm.state.value.destination)
     }
     @Test fun backCancelsOwnedConnectionBeforeReturningAndFailureSurvivesUiReattachment() {

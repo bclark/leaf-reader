@@ -58,7 +58,7 @@ internal fun FirstLaunchHost(app: ComicReaderApp, library: @Composable (onShowSe
             BackHandler { model.closeSetup(setupId) }
             AppMenuScreen(app, openJellyfinSetup = true,
                 onboardingConnector = model::connect, onboardingConnecting = connecting, onboardingFailure = failed,
-                onJellyfinConnected = { model.closeSetup(setupId) },
+                onFinishJellyfinSetup = { model.closeSetup(setupId) },
                 onBack = { model.closeSetup(setupId) })
         }
         else -> {
