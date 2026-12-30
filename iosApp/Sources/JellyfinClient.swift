@@ -52,7 +52,7 @@ enum JellyfinError: Error, LocalizedError {
         case .server: return String(localized: "Jellyfin could not complete the request. Try again later.")
         case .network: return String(localized: "Could not reach Jellyfin. Check the address, connection, certificate, and local-network permission.")
         case .response: return String(localized: "Jellyfin returned an invalid response or redirect. Check the server URL.")
-        case .limit: return String(localized: "This download exceeds Leaf’s supported file or image limits.")
+        case .limit: return String(localized: "This download exceeds Bracken’s supported file or image limits.")
         case .storage: return String(localized: "There is not enough free space to safely import this comic.")
         case .credentials: return String(localized: "Could not access the saved Jellyfin sign-in. Unlock the device and try again.")
         }

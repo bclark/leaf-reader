@@ -10,7 +10,7 @@ struct TipJarView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Leave an optional tip to support Leaf’s development. All features remain free. Tips are one-time purchases and unlock nothing.")
+                    Text("Leave an optional tip to support Bracken’s development. All features remain free. Tips are one-time purchases and unlock nothing.")
                         .font(.custom("SchibstedGrotesk-SemiBold", size: 17, relativeTo: .body))
                         .foregroundStyle(Leaf.text)
 
@@ -38,7 +38,7 @@ struct TipJarView: View {
                     case .idle, .loading:
                         ProgressView("Loading tips…")
                     case .unavailable:
-                        Text("Tips are unavailable right now. You can keep using Leaf for free.")
+                        Text("Tips are unavailable right now. You can keep using Bracken for free.")
                             .foregroundStyle(Leaf.secondaryText)
                         Button("Retry") { Task { await tips.loadProducts() } }
                     case .ready:
@@ -73,7 +73,7 @@ struct TipJarView: View {
                 .padding(24)
             }
             .background(settings.ground)
-            .navigationTitle("Support Leaf")
+            .navigationTitle("Support Bracken")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -91,13 +91,13 @@ struct TipJarView: View {
     private func feedback(_ notice: TipStore.Notice) -> some View {
         switch notice {
         case .thankYou:
-            Text("Thank you for supporting Leaf!")
+            Text("Thank you for supporting Bracken!")
         case .pending:
-            Text("Your tip is waiting for Apple’s approval or payment completion. You can close this screen and keep using Leaf.")
+            Text("Your tip is waiting for Apple’s approval or payment completion. You can close this screen and keep using Bracken.")
         case .unconfirmed:
-            Text("Leaf couldn’t confirm the tip. Check your Apple purchase history before trying again. A payment may still complete.")
+            Text("Bracken couldn’t confirm the tip. Check your Apple purchase history before trying again. A payment may still complete.")
         case .restricted:
-            Text("Purchases aren’t available on this device right now. You can keep using Leaf for free.")
+            Text("Purchases aren’t available on this device right now. You can keep using Bracken for free.")
         }
     }
 }

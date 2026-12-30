@@ -385,66 +385,66 @@
         }
       }
     },
-    "Add to Leaf": {
+    "Add to Bracken": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agregar a Leaf"
+            "value": "Agregar a Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajouter à Leaf"
+            "value": "Ajouter à Bracken"
           }
         }
       }
     },
-    "Remove from Leaf": {
+    "Remove from Bracken": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitar de Leaf"
+            "value": "Quitar de Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retirer de Leaf"
+            "value": "Retirer de Bracken"
           }
         }
       }
     },
-    "In Leaf": {
+    "In Bracken": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "En Leaf"
+            "value": "En Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans Leaf"
+            "value": "Dans Bracken"
           }
         }
       }
     },
-    "In Leaf’s Library": {
+    "In Bracken’s Library": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "En la biblioteca de Leaf"
+            "value": "En la biblioteca de Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans la bibliothèque Leaf"
+            "value": "Dans la bibliothèque Bracken"
           }
         }
       }
@@ -465,34 +465,34 @@
         }
       }
     },
-    "Only comics added to Leaf": {
+    "Only comics added to Bracken": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo cómics agregados a Leaf"
+            "value": "Solo cómics agregados a Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uniquement les BD ajoutées à Leaf"
+            "value": "Uniquement les BD ajoutées à Bracken"
           }
         }
       }
     },
-    "Search your Leaf library": {
+    "Search your Bracken library": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar en tu biblioteca de Leaf"
+            "value": "Buscar en tu biblioteca de Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rechercher dans votre bibliothèque Leaf"
+            "value": "Rechercher dans votre bibliothèque Bracken"
           }
         }
       }
@@ -593,34 +593,34 @@
         }
       }
     },
-    "Remove series from Leaf": {
+    "Remove series from Bracken": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitar serie de Leaf"
+            "value": "Quitar serie de Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retirer la série de Leaf"
+            "value": "Retirer la série de Bracken"
           }
         }
       }
     },
-    "Remove series from Leaf?": {
+    "Remove series from Bracken?": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Quitar la serie de Leaf?"
+            "value": "¿Quitar la serie de Bracken?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retirer la série de Leaf ?"
+            "value": "Retirer la série de Bracken ?"
           }
         }
       }
@@ -705,18 +705,18 @@
         }
       }
     },
-    "%lld of %lld loaded issues in Leaf": {
+    "%lld of %lld loaded issues in Bracken": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld de %2$lld números cargados en Leaf"
+            "value": "%1$lld de %2$lld números cargados en Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld numéros dans Leaf sur %2$lld chargés"
+            "value": "%1$lld numéros dans Bracken sur %2$lld chargés"
           }
         }
       }
@@ -1013,18 +1013,18 @@
         }
       }
     },
-    "The original in Files stays untouched. Leaf removes this shelf entry and its reading progress.": {
+    "The original in Files stays untouched. Bracken removes this shelf entry and its reading progress.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "translated",
-            "value": "El archivo original en Archivos no cambia. Leaf quita el cómic de la biblioteca y borra su progreso de lectura."
+            "value": "El archivo original en Archivos no cambia. Bracken quita el cómic de la biblioteca y borra su progreso de lectura."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Le fichier d’origine dans Fichiers reste intact. Leaf supprime cette entrée de la bibliothèque et sa progression de lecture."
+            "value": "Le fichier d’origine dans Fichiers reste intact. Bracken supprime cette entrée de la bibliothèque et sa progression de lecture."
           }
         }
       }
@@ -3810,20 +3810,20 @@
         }
       }
     },
-    "Could not reach the SMB server. Check Wi-Fi, the server address, and Leaf’s Local Network access in Settings, then retry.": {
+    "Could not reach the SMB server. Check Wi-Fi, the server address, and Bracken’s Local Network access in Settings, then retry.": {
       "comment": "Error message when the SMB server is unreachable.",
       "isCommentAutoGenerated": true,
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "No se pudo conectar con el servidor SMB. Revisa el Wi-Fi, la dirección del servidor y el acceso de Leaf a la red local en Configuración. Luego, inténtalo de nuevo."
+            "value": "No se pudo conectar con el servidor SMB. Revisa el Wi-Fi, la dirección del servidor y el acceso de Bracken a la red local en Configuración. Luego, inténtalo de nuevo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Impossible de joindre le serveur SMB. Vérifiez le Wi-Fi, l’adresse du serveur et l’accès de Leaf au réseau local dans Réglages, puis réessayez."
+            "value": "Impossible de joindre le serveur SMB. Vérifiez le Wi-Fi, l’adresse du serveur et l’accès de Bracken au réseau local dans Réglages, puis réessayez."
           }
         }
       }
@@ -4662,18 +4662,18 @@
         }
       }
     },
-    "Enjoying Leaf? You can leave an optional tip to support development. All features remain free.": {
+    "Enjoying Bracken? You can leave an optional tip to support development. All features remain free.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "¿Te gusta Leaf? Puedes dejar una propina opcional para apoyar su desarrollo. Todas las funciones siguen siendo gratuitas."
+            "value": "¿Te gusta Bracken? Puedes dejar una propina opcional para apoyar su desarrollo. Todas las funciones siguen siendo gratuitas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Vous aimez Leaf ? Vous pouvez laisser un pourboire facultatif pour soutenir son développement. Toutes les fonctionnalités restent gratuites."
+            "value": "Vous aimez Bracken ? Vous pouvez laisser un pourboire facultatif pour soutenir son développement. Toutes les fonctionnalités restent gratuites."
           }
         }
       }
@@ -5761,50 +5761,50 @@
         }
       }
     },
-    "Leaf connects only when you test or browse. Imported comics stay available offline. Passwords are stored in this device’s Keychain.": {
+    "Bracken connects only when you test or browse. Imported comics stay available offline. Passwords are stored in this device’s Keychain.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf solo se conecta cuando pruebas la conexión o exploras archivos. Los cómics importados siguen disponibles sin conexión. Las contraseñas se guardan en el llavero de este dispositivo."
+            "value": "Bracken solo se conecta cuando pruebas la conexión o exploras archivos. Los cómics importados siguen disponibles sin conexión. Las contraseñas se guardan en el llavero de este dispositivo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf se connecte uniquement lors des tests ou de la navigation. Les BD importées restent disponibles hors ligne. Les mots de passe sont stockés dans le trousseau de cet appareil."
+            "value": "Bracken se connecte uniquement lors des tests ou de la navigation. Les BD importées restent disponibles hors ligne. Les mots de passe sont stockés dans le trousseau de cet appareil."
           }
         }
       }
     },
-    "Leaf couldn’t confirm the tip. Check your Apple purchase history before trying again. A payment may still complete.": {
+    "Bracken couldn’t confirm the tip. Check your Apple purchase history before trying again. A payment may still complete.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf no pudo confirmar la propina. Revisa tu historial de compras de Apple antes de volver a intentarlo. Es posible que el pago aún se complete."
+            "value": "Bracken no pudo confirmar la propina. Revisa tu historial de compras de Apple antes de volver a intentarlo. Es posible que el pago aún se complete."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf n’a pas pu confirmer le pourboire. Vérifiez votre historique d’achats Apple avant de réessayer. Un paiement peut encore aboutir."
+            "value": "Bracken n’a pas pu confirmer le pourboire. Vérifiez votre historique d’achats Apple avant de réessayer. Un paiement peut encore aboutir."
           }
         }
       }
     },
-    "Leaf is an offline comic reader with interactive page turns, reading lists, and support for CBZ, CBR, and PDF files.": {
+    "Bracken is an offline comic reader with interactive page turns, reading lists, and support for CBZ, CBR, and PDF files.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf es un lector de cómics sin conexión con cambios de página interactivos, listas de lectura y compatibilidad con archivos CBZ, CBR y PDF."
+            "value": "Bracken es un lector de cómics sin conexión con cambios de página interactivos, listas de lectura y compatibilidad con archivos CBZ, CBR y PDF."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf est un lecteur de BD hors ligne avec des pages interactives, des listes de lecture et la prise en charge des fichiers CBZ, CBR et PDF."
+            "value": "Bracken est un lecteur de BD hors ligne avec des pages interactives, des listes de lecture et la prise en charge des fichiers CBZ, CBR et PDF."
           }
         }
       }
@@ -5841,18 +5841,18 @@
         }
       }
     },
-    "Leave an optional tip to support Leaf’s development. All features remain free. Tips are one-time purchases and unlock nothing.": {
+    "Leave an optional tip to support Bracken’s development. All features remain free. Tips are one-time purchases and unlock nothing.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Deja una propina opcional para apoyar el desarrollo de Leaf. Todas las funciones siguen siendo gratuitas. Las propinas son compras de un solo pago y no desbloquean nada."
+            "value": "Deja una propina opcional para apoyar el desarrollo de Bracken. Todas las funciones siguen siendo gratuitas. Las propinas son compras de un solo pago y no desbloquean nada."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Laissez un pourboire facultatif pour soutenir le développement de Leaf. Toutes les fonctionnalités restent gratuites. Les pourboires sont des achats ponctuels et ne débloquent aucune fonctionnalité."
+            "value": "Laissez un pourboire facultatif pour soutenir le développement de Bracken. Toutes les fonctionnalités restent gratuites. Les pourboires sont des achats ponctuels et ne débloquent aucune fonctionnalité."
           }
         }
       }
@@ -6885,34 +6885,34 @@
         }
       }
     },
-    "Privacy policy (English) — Leaf collects no data.": {
+    "Privacy policy (English) — Bracken collects no data.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Política de privacidad (en inglés) — Leaf no recopila datos."
+            "value": "Política de privacidad (en inglés) — Bracken no recopila datos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Politique de confidentialité (en anglais) — Leaf ne collecte aucune donnée."
+            "value": "Politique de confidentialité (en anglais) — Bracken ne collecte aucune donnée."
           }
         }
       }
     },
-    "Purchases aren’t available on this device right now. You can keep using Leaf for free.": {
+    "Purchases aren’t available on this device right now. You can keep using Bracken for free.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Las compras no están disponibles en este dispositivo por ahora. Puedes seguir usando Leaf gratis."
+            "value": "Las compras no están disponibles en este dispositivo por ahora. Puedes seguir usando Bracken gratis."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Les achats ne sont pas disponibles sur cet appareil pour le moment. Vous pouvez continuer à utiliser Leaf gratuitement."
+            "value": "Les achats ne sont pas disponibles sur cet appareil pour le moment. Vous pouvez continuer à utiliser Bracken gratuitement."
           }
         }
       }
@@ -7572,19 +7572,19 @@
         }
       }
     },
-    "Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Leaf.": {
+    "Screenshot comics: Pepper&Carrot by David Revoy, licensed under CC BY 4.0. Comics are not included with Bracken.": {
       "comment": "Screenshot comic attribution. Spanish copy awaits human review.",
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Cómics de las capturas: Pepper&Carrot de David Revoy, con licencia CC BY 4.0. Los cómics no se incluyen con Leaf."
+            "value": "Cómics de las capturas: Pepper&Carrot de David Revoy, con licencia CC BY 4.0. Los cómics no se incluyen con Bracken."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "BD des captures d’écran : Pepper&Carrot de David Revoy, sous licence CC BY 4.0. Les BD ne sont pas incluses dans Leaf."
+            "value": "BD des captures d’écran : Pepper&Carrot de David Revoy, sous licence CC BY 4.0. Les BD ne sont pas incluses dans Bracken."
           }
         }
       }
@@ -8070,36 +8070,36 @@
         }
       }
     },
-    "Support Leaf": {
-      "comment": "A title for a screen that lets users support the development of Leaf.",
+    "Support Bracken": {
+      "comment": "A title for a screen that lets users support the development of Bracken.",
       "isCommentAutoGenerated": true,
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Apoyar a Leaf"
+            "value": "Apoyar a Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Soutenir Leaf"
+            "value": "Soutenir Bracken"
           }
         }
       }
     },
-    "SUPPORT LEAF": {
+    "SUPPORT BRACKEN": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "APOYAR A LEAF"
+            "value": "APOYAR A BRACKEN"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "SOUTENIR LEAF"
+            "value": "SOUTENIR BRACKEN"
           }
         }
       }
@@ -8278,18 +8278,18 @@
         }
       }
     },
-    "Thank you for supporting Leaf!": {
+    "Thank you for supporting Bracken!": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "¡Gracias por apoyar a Leaf!"
+            "value": "¡Gracias por apoyar a Bracken!"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Merci de soutenir Leaf !"
+            "value": "Merci de soutenir Bracken !"
           }
         }
       }
@@ -8576,20 +8576,20 @@
         }
       }
     },
-    "This download exceeds Leaf’s supported file or image limits.": {
-      "comment": "Error message displayed when a download exceeds the maximum file or image size supported by Leaf.",
+    "This download exceeds Bracken’s supported file or image limits.": {
+      "comment": "Error message displayed when a download exceeds the maximum file or image size supported by Bracken.",
       "isCommentAutoGenerated": true,
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Esta descarga supera los límites de archivos o imágenes que admite Leaf."
+            "value": "Esta descarga supera los límites de archivos o imágenes que admite Bracken."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Ce téléchargement dépasse les limites de taille de fichier ou d’image prises en charge par Leaf."
+            "value": "Ce téléchargement dépasse les limites de taille de fichier ou d’image prises en charge par Bracken."
           }
         }
       }
@@ -8660,18 +8660,18 @@
         }
       }
     },
-    "Tips are unavailable right now. You can keep using Leaf for free.": {
+    "Tips are unavailable right now. You can keep using Bracken for free.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Las propinas no están disponibles por ahora. Puedes seguir usando Leaf gratis."
+            "value": "Las propinas no están disponibles por ahora. Puedes seguir usando Bracken gratis."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Les pourboires ne sont pas disponibles pour le moment. Vous pouvez continuer à utiliser Leaf gratuitement."
+            "value": "Les pourboires ne sont pas disponibles pour le moment. Vous pouvez continuer à utiliser Bracken gratuitement."
           }
         }
       }
@@ -9082,18 +9082,18 @@
         }
       }
     },
-    "Your tip is waiting for Apple’s approval or payment completion. You can close this screen and keep using Leaf.": {
+    "Your tip is waiting for Apple’s approval or payment completion. You can close this screen and keep using Bracken.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Tu propina está en espera de la aprobación de Apple o de que se complete el pago. Puedes cerrar esta pantalla y seguir usando Leaf."
+            "value": "Tu propina está en espera de la aprobación de Apple o de que se complete el pago. Puedes cerrar esta pantalla y seguir usando Bracken."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Votre pourboire attend l’approbation d’Apple ou la fin du paiement. Vous pouvez fermer cet écran et continuer à utiliser Leaf."
+            "value": "Votre pourboire attend l’approbation d’Apple ou la fin du paiement. Vous pouvez fermer cet écran et continuer à utiliser Bracken."
           }
         }
       }
@@ -9466,18 +9466,18 @@
         }
       }
     },
-    "Connect your server to browse your collection in Leaf. Download comics to read them offline.": {
+    "Connect your server to browse your collection in Bracken. Download comics to read them offline.": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Conecta tu servidor para explorar tu colección en Leaf. Descarga cómics para leerlos sin conexión."
+            "value": "Conecta tu servidor para explorar tu colección en Bracken. Descarga cómics para leerlos sin conexión."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Connectez votre serveur pour parcourir votre collection dans Leaf. Téléchargez des BD pour les lire hors ligne."
+            "value": "Connectez votre serveur pour parcourir votre collection dans Bracken. Téléchargez des BD pour les lire hors ligne."
           }
         }
       }
@@ -9498,18 +9498,18 @@
         }
       }
     },
-    "Enjoying Leaf?": {
+    "Enjoying Bracken?": {
       "localizations": {
         "es-MX": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "¿Disfrutas Leaf?"
+            "value": "¿Disfrutas Bracken?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Vous aimez Leaf ?"
+            "value": "Vous aimez Bracken ?"
           }
         }
       }

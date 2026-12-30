@@ -14,9 +14,7 @@ private struct OpenReadingList: Identifiable {
     var showAddComics: Bool = false
 }
 
-/// The Leaf library — pulp-comic identity matching Android: ink ground with a halftone wash,
-/// brand mark, Ochre badges, filter pills, interactive series neat stacks, reading lists,
-/// and configurable grid columns.
+/// Tracks the library primary action height so scroll content can clear it.
 private struct LibraryPrimaryActionHeight: PreferenceKey {
     static var defaultValue: CGFloat { 0 }
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
@@ -296,14 +294,6 @@ struct LibraryView: View {
             GeometryReader { window in
             ZStack(alignment: .bottom) {
                 settings.ground.ignoresSafeArea()
-                Halftone(color: Leaf.crimson, alpha: 0.05).ignoresSafeArea()
-
-                StarburstShape().fill(Leaf.crimson.opacity(0.14))
-                    .frame(width: 180, height: 180)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, 10)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
 
                 VStack(spacing: 0) {
                     appBar(width: window.size.width, wide: window.size.width >= 840 && dynamicTypeSize < .xxxLarge)
@@ -400,7 +390,7 @@ struct LibraryView: View {
                     pendingUnlink = nil
                 }
             } message: {
-                Text("The original in Files stays untouched. Leaf removes this shelf entry and its reading progress.")
+                Text("The original in Files stays untouched. Bracken removes this shelf entry and its reading progress.")
             }
             .navigationDestination(isPresented: $showRemoteDetail) {
                 if let remoteBook {
@@ -509,7 +499,7 @@ struct LibraryView: View {
     private func appBar(width: CGFloat, wide: Bool) -> some View {
         VStack(spacing: 10) {
             HStack(alignment: .center) {
-                LeafWordmark()
+                LeafWordmark(markOnly: dynamicTypeSize.isAccessibilitySize)
                 Spacer(minLength: 12)
                 if wide && !isEditMode { viewSelector(onBrand: true).frame(maxWidth: 440) }
                 Spacer(minLength: wide ? 12 : 0)
@@ -594,6 +584,7 @@ struct LibraryView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("MENU"))
                 }
+                .fixedSize(horizontal: true, vertical: false)
             }
 
             if isSearchOpen {
@@ -602,11 +593,11 @@ struct LibraryView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(searchQuery.isEmpty ? Leaf.secondaryText : Leaf.ochre)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(onlyAddedJellyfin || jellyfin.connection == nil ? "Search your Leaf library" : "Search your library and Jellyfin")
+                        Text(onlyAddedJellyfin || jellyfin.connection == nil ? "Search your Bracken library" : "Search your library and Jellyfin")
                             .font(.caption).foregroundStyle(Leaf.secondaryText).accessibilityHidden(true)
                         TextField("Search titles…", text: $searchQuery)
                         .accessibilityLabel(onlyAddedJellyfin || jellyfin.connection == nil
-                            ? Text("Search your Leaf library") : Text("Search your library and Jellyfin"))
+                            ? Text("Search your Bracken library") : Text("Search your library and Jellyfin"))
                         .font(.leafText(searchTextSize, weight: 600))
                         .foregroundColor(Leaf.text)
                         .tint(Leaf.ochre)

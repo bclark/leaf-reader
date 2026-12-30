@@ -185,7 +185,7 @@ final class JellyfinShelfPortUITests: XCTestCase {
         let shelfMenu = app.buttons["Shelf actions for QA Shelf Series (2024) #1"].firstMatch
         XCTAssertTrue(shelfMenu.waitForExistence(timeout: 10))
         shelfMenu.tap()
-        XCTAssertTrue(app.buttons["Remove from Leaf"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Remove from Bracken"].waitForExistence(timeout: 5))
         capture(app, "shelf-visible-menu")
         app.navigationBars.staticTexts["QA Shelf Series (2024)"].tap() // Dismiss without changing membership.
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -200,11 +200,11 @@ final class JellyfinShelfPortUITests: XCTestCase {
         issue.tap()
         let toggle = app.buttons["shelf.toggle.one"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-        XCTAssertTrue(toggle.label.contains("Remove from Leaf"))
+        XCTAssertTrue(toggle.label.contains("Remove from Bracken"))
         toggle.tap()
-        XCTAssertTrue(toggle.label.contains("Add to Leaf"))
+        XCTAssertTrue(toggle.label.contains("Add to Bracken"))
         toggle.tap()
-        XCTAssertTrue(toggle.label.contains("Remove from Leaf"))
+        XCTAssertTrue(toggle.label.contains("Remove from Bracken"))
         Thread.sleep(forTimeInterval: 0.35) // Let the native label transition settle before capturing.
         capture(app, "shelf-detail-readded")
         let manage = app.buttons.matching(NSPredicate(format: "label == %@", "Manage comic")).firstMatch
@@ -249,7 +249,7 @@ final class JellyfinShelfPortUITests: XCTestCase {
         let openSearch = app.buttons["SEARCH COMICS, SERIES OR LISTS…"]
         openSearch.tap()
         XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.textFields["Search your Leaf library"].exists)
+        XCTAssertTrue(app.textFields["Search your Bracken library"].exists)
         XCTAssertTrue(app.buttons["shelf.issue.one"].waitForExistence(timeout: 5))
         XCTAssertFalse(browse.exists)
         capture(app, "shelf-library-search")
@@ -482,7 +482,7 @@ final class SavedSeriesAuditUITests: XCTestCase {
     func testAReadSummaryFilterRecoveryAndColumnPreference() throws {
         let app = try openSeries()
         XCTAssertTrue(app.buttons["series.continue"].isHittable)
-        XCTAssertFalse(app.buttons["Remove series from Leaf"].exists)
+        XCTAssertFalse(app.buttons["Remove series from Bracken"].exists)
         XCTAssertTrue(app.buttons["series.issue.one"].exists)
         capture(app, "saved-series-ipad-main")
         app.switches["Unread only"].tap()
@@ -494,7 +494,7 @@ final class SavedSeriesAuditUITests: XCTestCase {
         app.buttons["series.columns"].tap(); app.buttons["2 columns"].tap()
         XCTAssertEqual(app.buttons["series.columns"].value as? String, "2")
         app.buttons["series.options"].tap()
-        XCTAssertTrue(app.buttons["Remove series from Leaf"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Remove series from Bracken"].waitForExistence(timeout: 5))
         capture(app, "saved-series-ipad-options")
         app.terminate()
     }
@@ -503,10 +503,10 @@ final class SavedSeriesAuditUITests: XCTestCase {
         XCTAssertTrue(app.buttons["series.options"].isHittable)
         capture(app, "saved-series-ipad-large")
         app.buttons["series.options"].tap()
-        app.buttons["Remove series from Leaf"].tap()
-        let alert = app.alerts["Remove series from Leaf?"]
+        app.buttons["Remove series from Bracken"].tap()
+        let alert = app.alerts["Remove series from Bracken?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["Remove from Leaf"].tap()
+        alert.buttons["Remove from Bracken"].tap()
         let back = app.buttons["Back to library"]
         XCTAssertTrue(back.waitForExistence(timeout: 8))
         capture(app, "saved-series-ipad-removed-empty")

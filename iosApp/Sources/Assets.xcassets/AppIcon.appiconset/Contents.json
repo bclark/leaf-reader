@@ -1,13 +1,13 @@
 {
   "images": [
     {
-      "filename": "leaf-reader-light-1024.png",
+      "filename": "AppIcon-1024.png",
       "idiom": "universal",
       "platform": "ios",
       "size": "1024x1024"
     },
     {
-      "filename": "leaf-reader-dark-1024.png",
+      "filename": "AppIconDark-1024.png",
       "idiom": "universal",
       "platform": "ios",
       "size": "1024x1024",
@@ -15,6 +15,18 @@
         {
           "appearance": "luminosity",
           "value": "dark"
+        }
+      ]
+    },
+    {
+      "filename": "AppIconTinted-1024.png",
+      "idiom": "universal",
+      "platform": "ios",
+      "size": "1024x1024",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "tinted"
         }
       ]
     }

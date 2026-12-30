@@ -65,7 +65,7 @@ struct FirstLaunchOnboardingView: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier(jellyfin ? "onboarding.jellyfinTitle" : "onboarding.welcomeTitle")
                     Text(LocalizedStringKey(jellyfin
-                         ? "Connect your server to browse your collection in Leaf. Download comics to read them offline."
+                         ? "Connect your server to browse your collection in Bracken. Download comics to read them offline."
                          : "Choose a CBZ, CBR, or PDF from your device. Once imported, it’s ready to read offline."))
                         .leafControlFont(16, weight: 500)
                         .foregroundStyle(Leaf.secondaryText)

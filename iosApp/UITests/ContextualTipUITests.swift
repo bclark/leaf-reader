@@ -68,7 +68,7 @@ final class ContextualTipUITests: XCTestCase {
         app.buttons[spanish ? "Ajustes y más" : "Settings and more"].tap()
         let support = app.buttons[spanish ? "Dejar propina" : "Leave a tip"]
         reveal(support, app); support.tap()
-        XCTAssertTrue(app.navigationBars[spanish ? "Apoyar a Leaf" : "Support Leaf"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars[spanish ? "Apoyar a Bracken" : "Support Bracken"].waitForExistence(timeout: 5))
         capture("voluntary-support-after-opt-out", app)
         app.buttons[spanish ? "Cerrar" : "Close"].tap()
     }
@@ -111,7 +111,7 @@ final class ContextualTipUITests: XCTestCase {
         let app = launch()
         finishThree(app)
         app.buttons["tipPrompt.tip"].tap()
-        XCTAssertTrue(app.navigationBars["Support Leaf"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Support Bracken"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["tipPrompt.title"].exists)
         capture("contextual-tip-opens-existing-jar", app)
         app.buttons["Close"].tap()
