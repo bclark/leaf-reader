@@ -189,6 +189,17 @@ public enum ReadingListStore {
         lock.unlock()
     }
 
+    /// Applies an edited order without dropping comics that joined the list while it was being edited.
+    /// A download finishing mid-edit can swap a filename for its remote key, so compare durable keys.
+    static func applyEdit(to listId: String, original: [String], edited: [String]) {
+        let known = Set(original.map(memberKey(for:)))
+        let kept = edited.map(memberKey(for:))
+        guard let current = get(id: listId)?.itemFilenames else { return }
+        let stored = Dictionary(current.map { (memberKey(for: $0), $0) }, uniquingKeysWith: { first, _ in first })
+        reorderComics(in: listId, filenames: kept.compactMap { stored[$0] }
+            + current.filter { !known.contains(memberKey(for: $0)) })
+    }
+
     public static func reorderComics(in listId: String, filenames: [String]) {
         lock.lock()
         var lists = inMemoryLists ?? loadLocked()

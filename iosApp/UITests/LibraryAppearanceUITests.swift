@@ -27,9 +27,7 @@ final class LibraryAppearanceUITests: XCTestCase {
         let image = XCTAttachment(screenshot: app.screenshot()); image.name = name; image.lifetime = .keepAlways; add(image)
     }
     private func choose(_ app: XCUIApplication, _ view: String) {
-        let selector = app.segmentedControls["library.views"]
-        if selector.exists { selector.buttons[view].tap() }
-        else { app.buttons["library.views"].tap(); app.buttons[view].tap() }
+        app.libraryViews.buttons[view].tap()
     }
     func testEightCombinationsAndRelaunch() {
         let app = launch()
@@ -95,6 +93,7 @@ final class LibraryAppearanceUITests: XCTestCase {
         capture(app, "appearance-dark-large")
         app.buttons["Done"].tap()
         app.buttons["MENU"].tap(); app.buttons["Settings and more"].tap()
+        app.expandLibraryDisplay()
         let titles = app.switches["library.appearance.titles"]
         for _ in 0..<8 where !titles.isHittable { app.swipeUp() }
         XCTAssertTrue(titles.exists && titles.isHittable)
@@ -182,13 +181,16 @@ final class JellyfinShelfPortUITests: XCTestCase {
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         capture(app, "shelf-main-light")
         stack.tap()
-        let shelfMenu = app.buttons["Shelf actions for QA Shelf Series (2024) #1"].firstMatch
-        XCTAssertTrue(shelfMenu.waitForExistence(timeout: 10))
-        shelfMenu.tap()
-        XCTAssertTrue(app.buttons["Remove from Leaf"].waitForExistence(timeout: 5))
-        capture(app, "shelf-visible-menu")
-        app.navigationBars.staticTexts["QA Shelf Series (2024)"].tap() // Dismiss without changing membership.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let savedIssue = app.buttons["series.issue.one"]
+        XCTAssertTrue(savedIssue.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Shelf actions for QA Shelf Series (2024) #1"].exists)
+        savedIssue.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Remove from Bracken"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Comic details"].exists)
+        capture(app, "shelf-hold-menu")
+        app.dismissMenu() // Dismiss without changing membership.
+        XCTAssertTrue(app.buttons["Remove from Bracken"].waitForNonExistence(timeout: 5))
+        app.goBack()
         XCTAssertTrue(browse.waitForExistence(timeout: 10))
         browse.tap()
         let search = app.searchFields.firstMatch
@@ -198,32 +200,31 @@ final class JellyfinShelfPortUITests: XCTestCase {
         XCTAssertTrue(issue.waitForExistence(timeout: 10))
         capture(app, "shelf-browse-search")
         issue.tap()
+        let manage = app.buttons["detail.manage"]
+        XCTAssertTrue(manage.waitForExistence(timeout: 10) && manage.isHittable)
+        // Removing lives in the menu; adding back is a button on the page.
         let toggle = app.buttons["shelf.toggle.one"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-        XCTAssertTrue(toggle.label.contains("Remove from Leaf"))
-        toggle.tap()
-        XCTAssertTrue(toggle.label.contains("Add to Leaf"))
-        toggle.tap()
-        XCTAssertTrue(toggle.label.contains("Remove from Leaf"))
-        Thread.sleep(forTimeInterval: 0.35) // Let the native label transition settle before capturing.
-        capture(app, "shelf-detail-readded")
-        let manage = app.buttons.matching(NSPredicate(format: "label == %@", "Manage comic")).firstMatch
-        // Keep reading/shelf actions visible; disclose secondary actions on demand.
-        if !manage.isHittable { app.swipeUp() }
-        XCTAssertTrue(manage.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Add to Reading List"].isHittable)
+        XCTAssertFalse(toggle.exists)
         manage.tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(toggle.label.contains("Remove from Bracken"))
+        toggle.tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(toggle.label.contains("Add to Bracken"))
+        capture(app, "shelf-detail-removed")
+        toggle.tap()
+        XCTAssertTrue(toggle.waitForNonExistence(timeout: 5))
+        capture(app, "shelf-detail-readded")
         let lists = app.buttons["Add to Reading List"]
-        if !lists.isHittable { app.swipeUp() }
+        XCTAssertFalse(lists.exists)
+        manage.tap()
         XCTAssertTrue(lists.waitForExistence(timeout: 5) && lists.isHittable)
         XCTAssertTrue(app.buttons["Download"].exists)
         lists.tap()
         XCTAssertTrue(app.buttons["Create Reading List"].waitForExistence(timeout: 5))
         capture(app, "detail-reading-list-menu")
         app.buttons["Create Reading List"].tap()
-        manage.tap()
-        XCTAssertFalse(lists.isHittable)
-        capture(app, "detail-management-collapsed")
+        XCTAssertTrue(lists.waitForNonExistence(timeout: 5))
         let covers = app.buttons.matching(NSPredicate(format: "label == %@", "Cover artists (23)")).firstMatch
         for _ in 0..<4 where !covers.isHittable { app.swipeUp() }
         XCTAssertTrue(covers.waitForExistence(timeout: 5) && covers.isHittable)
@@ -249,7 +250,7 @@ final class JellyfinShelfPortUITests: XCTestCase {
         let openSearch = app.buttons["SEARCH COMICS, SERIES OR LISTS…"]
         openSearch.tap()
         XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.textFields["Search your Leaf library"].exists)
+        XCTAssertTrue(app.textFields["Search your Bracken library"].exists)
         XCTAssertTrue(app.buttons["shelf.issue.one"].waitForExistence(timeout: 5))
         XCTAssertFalse(browse.exists)
         capture(app, "shelf-library-search")
@@ -317,19 +318,25 @@ final class SettingsDisclosureUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Leave a tip"].isHittable)
         capture(app, "tip-visible-in-settings")
         app.buttons["Back"].tap()
-        let columns = app.buttons["library.columns"]
-        XCTAssertTrue(columns.waitForExistence(timeout: 5))
-        columns.tap()
+        // Wide screens only: Grid Columns is a submenu of the library menu.
+        func openColumns() {
+            XCTAssertTrue(app.buttons["MENU"].waitForExistence(timeout: 10))
+            app.buttons["MENU"].tap()
+            let columns = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Grid Columns")).firstMatch
+            XCTAssertTrue(columns.waitForExistence(timeout: 5))
+            columns.tap()
+            XCTAssertTrue(app.buttons["6 columns"].waitForExistence(timeout: 5))
+        }
+        openColumns()
         app.buttons["6 columns"].tap()
-        XCTAssertEqual(columns.value as? String, "6")
-        capture(app, "library-six-column-bar")
+        capture(app, "library-six-columns")
         app.terminate()
         app.launch()
-        XCTAssertTrue(columns.waitForExistence(timeout: 10))
-        XCTAssertEqual(columns.value as? String, "6")
-        columns.tap()
+        openColumns()
+        XCTAssertTrue(app.buttons["6 columns"].isSelected)
         app.buttons["3 columns"].tap()
-        XCTAssertEqual(columns.value as? String, "3")
+        openColumns()
+        XCTAssertTrue(app.buttons["3 columns"].isSelected)
     }
 
     func testSettingsDisclosuresRetainPreferencesAndDestinations() throws {
@@ -473,44 +480,59 @@ final class SavedSeriesAuditUITests: XCTestCase {
         app.launch()
         let stack = app.buttons["shelf.series.QA Shelf Series (2024)"]
         XCTAssertTrue(stack.waitForExistence(timeout: 25)); stack.tap()
-        XCTAssertTrue(app.staticTexts["series.summary"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["collection.summary"].waitForExistence(timeout: 10))
         return app
     }
     private func capture(_ app: XCUIApplication, _ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
-    func testAReadSummaryFilterRecoveryAndColumnPreference() throws {
+    func testAPillBarFiltersAndRecovers() throws {
         let app = try openSeries()
-        XCTAssertTrue(app.buttons["series.continue"].isHittable)
-        XCTAssertFalse(app.buttons["Remove series from Leaf"].exists)
+        for id in ["collection.unread", "collection.offline", "collection.primary", "collection.add", "collection.remove"] {
+            XCTAssertTrue(app.buttons[id].isHittable, id)
+        }
+        XCTAssertTrue(app.staticTexts["QA Shelf Series (2024)"].exists)
         XCTAssertTrue(app.buttons["series.issue.one"].exists)
+        XCTAssertFalse(app.buttons["Shelf actions for QA Shelf Series (2024) #1"].exists)
         capture(app, "saved-series-ipad-main")
-        app.switches["Unread only"].tap()
-        XCTAssertTrue(app.buttons["series.clearFilter"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.navigationBars.staticTexts["QA Shelf Series (2024)"].exists)
-        capture(app, "saved-series-ipad-filter-empty")
-        app.buttons["series.clearFilter"].tap()
-        XCTAssertTrue(app.buttons["series.issue.one"].waitForExistence(timeout: 5))
-        app.buttons["series.columns"].tap(); app.buttons["2 columns"].tap()
-        XCTAssertEqual(app.buttons["series.columns"].value as? String, "2")
-        app.buttons["series.options"].tap()
-        XCTAssertTrue(app.buttons["Remove series from Leaf"].waitForExistence(timeout: 5))
-        capture(app, "saved-series-ipad-options")
+        let showAll = app.buttons["collection.showAll"]
+        for id in ["collection.unread", "collection.offline"] {
+            XCTAssertFalse(showAll.exists)
+            app.buttons[id].tap()
+            XCTAssertTrue(app.buttons[id].isSelected)
+            XCTAssertTrue(showAll.waitForExistence(timeout: 5))
+            capture(app, "saved-series-ipad-filter-" + id)
+            showAll.tap()
+            XCTAssertTrue(app.buttons["series.issue.one"].waitForExistence(timeout: 5))
+        }
+        app.buttons["series.issue.one"].tap()
+        XCTAssertTrue(app.buttons["detail.manage"].waitForExistence(timeout: 5))
+        capture(app, "saved-series-ipad-details")
+        app.goBack()
+        XCTAssertTrue(app.buttons["collection.primary"].waitForExistence(timeout: 5))
         app.terminate()
     }
-    func testBLargeTextAndRemovingLastSavedSeries() throws {
+    func testBRemovingEveryComicCanBeUndone() throws {
         let app = try openSeries(large: true)
-        XCTAssertTrue(app.buttons["series.options"].isHittable)
+        XCTAssertTrue(app.buttons["collection.remove"].isHittable)
         capture(app, "saved-series-ipad-large")
-        app.buttons["series.options"].tap()
-        app.buttons["Remove series from Leaf"].tap()
-        let alert = app.alerts["Remove series from Leaf?"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["Remove from Leaf"].tap()
-        let back = app.buttons["Back to library"]
-        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        app.buttons["collection.remove"].tap()
+        XCTAssertTrue(app.buttons["Select all"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Remove (0)"].isEnabled)
+        app.buttons["Select all"].tap()
+        XCTAssertTrue(app.buttons["Clear all"].waitForExistence(timeout: 5))
+        capture(app, "saved-series-ipad-remove")
+        app.buttons["Remove (3)"].tap()
+        XCTAssertTrue(app.staticTexts["No saved comics in this series"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["collection.add"].exists)
+        XCTAssertFalse(app.buttons["collection.primary"].exists)
         capture(app, "saved-series-ipad-removed-empty")
-        back.tap()
+        app.buttons["collection.undo"].tap()
+        XCTAssertTrue(app.buttons["collection.primary"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["collection.summary"].label.contains("of 3 read"))
+        XCTAssertFalse(app.staticTexts["No saved comics in this series"].exists)
+        capture(app, "saved-series-ipad-restored")
+        app.goBack()
         XCTAssertTrue(app.buttons["shelf.browse"].waitForExistence(timeout: 5))
     }
 }

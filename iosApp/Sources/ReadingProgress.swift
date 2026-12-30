@@ -252,6 +252,21 @@ enum ReadingProgress {
         lock.unlock()
     }
 
+    static func snapshot(_ urls: [URL]) -> [URL: Progress] {
+        let all = load()
+        return urls.reduce(into: [:]) { $0[$1] = all[$1.lastPathComponent] }
+    }
+
+    /// Puts back a snapshot exactly, sync revision included, so undoing a bulk change never looks
+    /// like a new edit to Jellyfin. A comic missing from the snapshot returns to never opened.
+    static func restore(_ saved: [URL: Progress], for urls: [URL]) {
+        lock.lock()
+        if inMemoryProgress == nil { _ = inMemoryProgressLocked() }
+        for url in urls { inMemoryProgress?[url.lastPathComponent] = saved[url] }
+        lock.unlock()
+        flushSync()
+    }
+
     static func clear(_ url: URL) {
         lock.lock()
         if inMemoryProgress == nil { _ = inMemoryProgressLocked() }

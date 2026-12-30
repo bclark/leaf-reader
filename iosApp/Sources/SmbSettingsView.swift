@@ -37,7 +37,7 @@ struct SmbSettingsView: View {
                     Button("Save Connection") { save() }.disabled(busy)
                     Button("Forget Connection", role: .destructive) { forget() }.disabled(busy)
                 } footer: {
-                    Text("Leaf connects only when you test or browse. Imported comics stay available offline. Passwords are stored in this device’s Keychain.")
+                    Text("Bracken connects only when you test or browse. Imported comics stay available offline. Passwords are stored in this device’s Keychain.")
                 }
                 if busy { ProgressView("Checking connection…") }
                 if let message {

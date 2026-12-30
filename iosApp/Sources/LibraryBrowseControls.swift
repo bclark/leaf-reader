@@ -13,13 +13,12 @@ struct LibraryBrowseState {
             case .offline: return "Offline"
             }
         }
-        /// Plain string for UIKit segment titles; same catalog keys as `title`.
-        var label: String {
+        var icon: String {
             switch self {
-            case .all: return String(localized: "All")
-            case .series: return String(localized: "Series")
-            case .lists: return String(localized: "Lists")
-            case .offline: return String(localized: "Offline")
+            case .all: return "book"
+            case .series: return "square.stack"
+            case .lists: return "list.bullet"
+            case .offline: return "square.and.arrow.down"
             }
         }
         var filter: LibraryFilter {
@@ -86,113 +85,18 @@ struct LibraryBrowseState {
     }
 }
 
-struct LibraryViewSelector: View {
-    @Binding var selection: LibraryBrowseState.ViewMode
-    var onBrand = false
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        Group {
-            if typeSize >= .xxxLarge {
-                Picker("Library view", selection: $selection) { choices }
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("library.views")
-            } else {
-                LibrarySegmentedControl(selection: $selection, typeSize: typeSize, onBrand: onBrand)
-            }
-        }
-        .tint(Leaf.goldText)
-        .frame(minHeight: 44)
-    }
-
-    private var choices: some View {
-        ForEach(LibraryBrowseState.ViewMode.allCases) { view in
-            Text(view.title).tag(view)
-        }
-    }
-}
-
-/// The system segmented control, kept for its native semantics, with the approved green
-/// selection on a raised track. Styled per instance so other segmented pickers are untouched.
-private struct LibrarySegmentedControl: UIViewRepresentable {
-    @Binding var selection: LibraryBrowseState.ViewMode
-    /// Read so a text-size change re-runs `updateUIView` and rescales the titles.
-    let typeSize: DynamicTypeSize
-    let onBrand: Bool
-
-    private static let height: CGFloat = 48
-    private static let modes = LibraryBrowseState.ViewMode.allCases
-
-    final class Coordinator: NSObject {
-        var selection: Binding<LibraryBrowseState.ViewMode>
-        init(selection: Binding<LibraryBrowseState.ViewMode>) { self.selection = selection }
-        @objc func changed(_ control: UISegmentedControl) {
-            let index = control.selectedSegmentIndex
-            guard LibrarySegmentedControl.modes.indices.contains(index) else { return }
-            selection.wrappedValue = LibrarySegmentedControl.modes[index]
-        }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
-
-    func makeUIView(context: Context) -> UISegmentedControl {
-        let control = UISegmentedControl(items: Self.modes.map(\.label))
-        control.accessibilityIdentifier = "library.views"
-        control.selectedSegmentTintColor = UIColor { traits in
-            // Forest on the light track, sage on the dark one; paper text passes 4.5:1 on both.
-            UIColor(Self.hex(traits.userInterfaceStyle == .dark ? 0x4A7C59 : 0x1C3A27))
-        }
-        control.backgroundColor = UIColor(Leaf.raisedSurface)
-        control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
-        return control
-    }
-
-    func updateUIView(_ control: UISegmentedControl, context: Context) {
-        context.coordinator.selection = $selection
-        control.backgroundColor = onBrand ? UIColor(Color(hex: 0x122519)) : UIColor(Leaf.raisedSurface)
-        control.selectedSegmentTintColor = onBrand ? UIColor(Color(hex: 0x4A7C59)) : UIColor { traits in
-            UIColor(Self.hex(traits.userInterfaceStyle == .dark ? 0x4A7C59 : 0x1C3A27))
-        }
-        let index = Self.modes.firstIndex(of: selection) ?? 0
-        if control.selectedSegmentIndex != index { control.selectedSegmentIndex = index }
-        control.setTitleTextAttributes([
-            .foregroundColor: UIColor(onBrand ? Leaf.paperWhite : Leaf.text), .font: Self.font(weight: 500),
-        ], for: .normal)
-        control.setTitleTextAttributes([
-            .foregroundColor: UIColor(Leaf.paperWhite), .font: Self.font(weight: 700),
-        ], for: .selected)
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? uiView.intrinsicContentSize.width, height: Self.height)
-    }
-
-    private static func hex(_ value: UInt32) -> Color { Color(hex: value) }
-
-    private static func font(weight: CGFloat) -> UIFont {
-        let wghtAxis = UInt32(0x77676874) // 'wght'
-        let descriptor = UIFontDescriptor(fontAttributes: [
-            .name: "SchibstedGrotesk-SemiBold",
-            UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wghtAxis: weight],
-        ])
-        return UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: UIFont(descriptor: descriptor, size: 15))
-    }
-}
-
 struct UnreadFilterButton: View {
     @Binding var isOn: Bool
-    var onBrand = false
 
     var body: some View {
         Button { isOn.toggle() } label: {
             Image(systemName: "book.closed")
                 .overlay(alignment: .topTrailing) {
-                    Circle().fill(isOn ? Leaf.ink : (onBrand ? Leaf.paperWhite : Leaf.text))
+                    Circle().fill(isOn ? Leaf.ink : Leaf.text)
                         .frame(width: 6, height: 6).offset(x: 4, y: -3)
                 }
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundColor(isOn ? Leaf.ink : (onBrand ? Leaf.paperWhite : Leaf.text))
+                .foregroundColor(isOn ? Leaf.ink : Leaf.text)
                 .frame(minWidth: 44, minHeight: 44)
                 .background(isOn ? Leaf.ochre : Color.clear, in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
@@ -202,35 +106,6 @@ struct UnreadFilterButton: View {
         .accessibilityValue(isOn ? Text("On") : Text("Off"))
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier("library.unread")
-    }
-}
-
-struct UnreadFilterChip: View {
-    @Binding var isOn: Bool
-    var onClear: () -> Void = {}
-
-    var body: some View {
-        if isOn {
-            HStack {
-                Spacer(minLength: 0)
-                Button {
-                    isOn = false
-                    onClear()
-                } label: {
-                    HStack(spacing: 8) {
-                        Text("Unread only").font(.subheadline)
-                        Image(systemName: "xmark").font(.caption.weight(.semibold))
-                    }
-                    .foregroundStyle(Leaf.ink)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(Leaf.ochre, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear Unread only")
-                .accessibilityIdentifier("library.clearUnread")
-            }
-        }
     }
 }
 
@@ -262,7 +137,9 @@ struct EmptyLibraryView: View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 10) {
                 Image("LeafMark")
+                    .renderingMode(.template)
                     .resizable()
+                    .foregroundStyle(Color(hex: colorScheme == .dark ? 0xF4F0E6 : 0x193B2C))
                     .frame(width: 72, height: 72)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .accessibilityHidden(true)

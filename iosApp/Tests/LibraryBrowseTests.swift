@@ -309,13 +309,14 @@ struct LibraryBrowseTests {
                     HStack {
                         Text("Leaf").font(.headline)
                         Spacer()
-                        UnreadFilterButton(isOn: .constant(true), onBrand: true)
+                        UnreadFilterButton(isOn: .constant(true))
                     }.padding(.horizontal).background(Leaf.leafPrimary)
-                    LibraryViewSelector(selection: .constant(.offline)).padding(.horizontal)
-                    UnreadFilterChip(isOn: .constant(true)).padding(.horizontal)
+                    CollectionFilterRow(text: "Showing unread only") {}.padding(.horizontal)
                     Text("Readable local copies").font(.body)
                     Spacer()
                 }
+                .floatingBar { LibraryTabBar(selection: .constant(.offline)) }
+                .environmentObject(LeafSettings())
                 .environment(\.dynamicTypeSize, large ? .accessibility3 : .large)
                 .environment(\.colorScheme, dark ? .dark : .light)
                 .background(dark ? Leaf.ink : Leaf.paperWhite)

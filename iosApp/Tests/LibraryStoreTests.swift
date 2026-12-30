@@ -361,8 +361,7 @@ final class LibraryStoreTests: XCTestCase {
             library: store,
             onDismiss: {}, unreadOnly: .constant(false)
         )
-        XCTAssertTrue(viewFresh.heroButtonText.hasPrefix("START:"), "Expected START: prefix when fresh, got \(viewFresh.heroButtonText)")
-        XCTAssertEqual(viewFresh.shortActionLabel, "START")
+        XCTAssertTrue(viewFresh.heroButtonText.hasPrefix("Start "), "Expected Start prefix when fresh, got \(viewFresh.heroButtonText)")
 
         // Partial progress on issue 1
         ReadingProgress.set(issue1, page: 3, step: -1, total: 8, rtl: false)
@@ -373,8 +372,7 @@ final class LibraryStoreTests: XCTestCase {
             library: store,
             onDismiss: {}, unreadOnly: .constant(false)
         )
-        XCTAssertTrue(viewContinue.heroButtonText.hasPrefix("CONTINUE:"), "Expected CONTINUE: prefix when in progress, got \(viewContinue.heroButtonText)")
-        XCTAssertEqual(viewContinue.shortActionLabel, "CONTINUE")
+        XCTAssertTrue(viewContinue.heroButtonText.hasPrefix("Continue "), "Expected Continue prefix when in progress, got \(viewContinue.heroButtonText)")
 
         // Mark all read
         store.markSeriesRead(seriesName: "Invincible", volume: nil, read: true)
@@ -384,8 +382,7 @@ final class LibraryStoreTests: XCTestCase {
             library: store,
             onDismiss: {}, unreadOnly: .constant(false)
         )
-        XCTAssertTrue(viewAllRead.heroButtonText.hasPrefix("READ FROM START:"), "Expected READ FROM START: when all completed, got \(viewAllRead.heroButtonText)")
-        XCTAssertEqual(viewAllRead.shortActionLabel, "RESTART")
+        XCTAssertTrue(viewAllRead.heroButtonText.hasSuffix(" again"), "Expected Read again when all completed, got \(viewAllRead.heroButtonText)")
 
         for u in [issue1, issue2] {
             ReadingProgress.clear(u)
@@ -415,13 +412,13 @@ final class LibraryStoreTests: XCTestCase {
             XCTFail("Expected .readingListItem")
         }
 
-        // Verify hero button starts as START: Event Part 1
+        // Verify hero button starts as Start Event Part 1
         let detailFresh = ReadingListDetailView(
             listId: created.id,
             library: store,
             onDismiss: {}, jellyfin: listBrowser, catalogue: listCatalogue, unreadOnly: .constant(false)
         )
-        XCTAssertEqual(detailFresh.heroButtonText, "START: Event Part 1")
+        XCTAssertEqual(detailFresh.heroButtonText, "Start Event Part 1")
 
         // Move Event Part 2 UP (-1) so order becomes [c2, c1, c3]
         store.moveComicInReadingList(listId: created.id, url: c2, direction: -1)
@@ -434,33 +431,80 @@ final class LibraryStoreTests: XCTestCase {
             library: store,
             onDismiss: {}, jellyfin: listBrowser, catalogue: listCatalogue, unreadOnly: .constant(false)
         )
-        XCTAssertEqual(detailAfterReorder.heroButtonText, "START: Event Part 2")
-        XCTAssertEqual(detailAfterReorder.shortActionLabel, "START")
+        XCTAssertEqual(detailAfterReorder.heroButtonText, "Start Event Part 2")
 
-        // Start reading Event Part 2 (page 2 of 6) -> CONTINUE: Event Part 2
+        // Start reading Event Part 2 (page 2 of 6) -> Continue Event Part 2
         ReadingProgress.set(c2, page: 2, step: -1, total: 6, rtl: false)
         store.refresh()
-        XCTAssertEqual(detailAfterReorder.heroButtonText, "CONTINUE: Event Part 2")
-        XCTAssertEqual(detailAfterReorder.shortActionLabel, "CONTINUE")
+        XCTAssertEqual(detailAfterReorder.heroButtonText, "Continue Event Part 2")
 
-        // Mark entire reading list read -> READ FROM START: Event Part 2
+        // Mark entire reading list read -> Read Event Part 2 again
         store.markReadingListRead(listId: created.id, read: true)
         XCTAssertTrue(ReadingProgress.isCompleted(c1))
         XCTAssertTrue(ReadingProgress.isCompleted(c2))
         XCTAssertTrue(ReadingProgress.isCompleted(c3))
-        XCTAssertEqual(detailAfterReorder.heroButtonText, "READ FROM START: Event Part 2")
-        XCTAssertEqual(detailAfterReorder.shortActionLabel, "RESTART")
+        XCTAssertEqual(detailAfterReorder.heroButtonText, "Read Event Part 2 again")
 
-        // Mark entire reading list unread -> back to START: Event Part 2
+        // Mark entire reading list unread -> back to Start Event Part 2
         store.markReadingListRead(listId: created.id, read: false)
         XCTAssertFalse(ReadingProgress.isCompleted(c1))
-        XCTAssertEqual(detailAfterReorder.heroButtonText, "START: Event Part 2")
-        XCTAssertEqual(detailAfterReorder.shortActionLabel, "START")
+        XCTAssertEqual(detailAfterReorder.heroButtonText, "Start Event Part 2")
 
         for u in [c1, c2, c3] {
             ReadingProgress.clear(u)
             ComicMetadataStore.clear(u)
         }
+    }
+
+    func testMarkAllUndoRestoresExactProgressAndUnopenedComics() throws {
+        let urls = ["undo-partial.cbz", "undo-finished.cbz", "undo-unopened.cbz"].map { tempDir.appendingPathComponent($0) }
+        defer { urls.forEach(ReadingProgress.clear) }
+        ReadingProgress.set(urls[0], page: 3, step: 1, total: 8, rtl: true)
+        ReadingProgress.set(urls[1], page: 7, step: -1, total: 8, rtl: false)
+        let before = ReadingProgress.snapshot(urls)
+        XCTAssertEqual(before.count, 2, "An unopened comic has nothing saved")
+
+        for read in [true, false] {
+            let undo = MarkAllUndo(urls: urls, read: read)
+            LibraryStore(directory: tempDir).markComicsRead(urls: urls, read: read)
+            XCTAssertTrue(urls.allSatisfy { ReadingProgress.isCompleted($0) == read })
+            undo.restore()
+            XCTAssertEqual(ReadingProgress.get(urls[0])?.page, 3)
+            XCTAssertEqual(ReadingProgress.get(urls[0])?.rtl, true)
+            XCTAssertFalse(ReadingProgress.isCompleted(urls[0]))
+            XCTAssertEqual(ReadingProgress.isCompleted(urls[1]), before[urls[1]]?.isCompleted)
+            XCTAssertNil(ReadingProgress.get(urls[2]))
+        }
+    }
+
+    func testUndoRunsTheGivenRestore() {
+        var restored = 0
+        let undo = MarkAllUndo(message: "Removed") { restored += 1 }
+        XCTAssertEqual(undo.message, "Removed")
+        XCTAssertEqual(restored, 0)
+        undo.restore()
+        XCTAssertEqual(restored, 1)
+    }
+
+    func testEditOrderReordersRemovesAndKeepsComicsAddedMeanwhile() {
+        let list = ReadingListStore.createList(name: "Edit order", itemFilenames: ["edit-a.cbz", "edit-b.cbz", "edit-c.cbz"])
+        defer { ReadingListStore.deleteList(id: list.id) }
+        let original = list.itemFilenames
+        ReadingListStore.addComics(to: list.id, filenames: ["edit-d.cbz"])
+
+        ReadingListStore.applyEdit(to: list.id, original: original, edited: ["edit-c.cbz", "edit-a.cbz"])
+
+        XCTAssertEqual(ReadingListStore.get(id: list.id)?.itemFilenames, ["edit-c.cbz", "edit-a.cbz", "edit-d.cbz"])
+    }
+
+    func testEditOrderDoesNotRestoreAComicDeletedMeanwhile() {
+        let list = ReadingListStore.createList(name: "Edit order", itemFilenames: ["edit-a.cbz", "edit-b.cbz"])
+        defer { ReadingListStore.deleteList(id: list.id) }
+        ReadingListStore.removeComic(from: list.id, filename: "edit-a.cbz")
+
+        ReadingListStore.applyEdit(to: list.id, original: ["edit-a.cbz", "edit-b.cbz"], edited: ["edit-b.cbz", "edit-a.cbz"])
+
+        XCTAssertEqual(ReadingListStore.get(id: list.id)?.itemFilenames, ["edit-b.cbz"])
     }
 
     // MARK: - 6. Live Device UI Rendering Verification

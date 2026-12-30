@@ -8,19 +8,19 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Leaf"
+            "value": "Bracken"
           }
         },
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf"
+            "value": "Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf"
+            "value": "Bracken"
           }
         }
       }
@@ -32,19 +32,19 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Leaf"
+            "value": "Bracken"
           }
         },
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf"
+            "value": "Bracken"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf"
+            "value": "Bracken"
           }
         }
       }
@@ -88,19 +88,19 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Leaf connects to your SMB drive or Jellyfin server to browse and download comics you choose."
+            "value": "Bracken connects to your SMB drive or Jellyfin server to browse and download comics you choose."
           }
         },
         "es-MX": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf se conecta a tu unidad SMB o servidor Jellyfin para explorar y descargar los cómics que elijas."
+            "value": "Bracken se conecta a tu unidad SMB o servidor Jellyfin para explorar y descargar los cómics que elijas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "machine_translated",
-            "value": "Leaf se connecte à votre serveur SMB ou Jellyfin pour parcourir et télécharger les BD que vous choisissez."
+            "value": "Bracken se connecte à votre serveur SMB ou Jellyfin pour parcourir et télécharger les BD que vous choisissez."
           }
         }
       }
