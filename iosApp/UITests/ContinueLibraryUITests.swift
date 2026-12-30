@@ -19,9 +19,8 @@ final class ContinueLibraryUITests: XCTestCase {
     private func capture(_ name: String, _ app: XCUIApplication) {
         let image = XCTAttachment(screenshot: app.screenshot()); image.name = name; image.lifetime = .keepAlways; add(image)
     }
-    private func select(_ title: String, _ app: XCUIApplication, large: Bool = false) {
-        if large { app.buttons["library.views"].tap(); app.buttons[title].tap() }
-        else { app.segmentedControls["library.views"].buttons[title].tap() }
+    private func select(_ title: String, _ app: XCUIApplication) {
+        app.libraryViews.buttons[title].tap()
     }
 
     func testContinueAcrossAllViewsUnreadAndEmptySearchHidesUntilClosed() {
@@ -32,7 +31,7 @@ final class ContinueLibraryUITests: XCTestCase {
             XCTAssertTrue(card.waitForExistence(timeout: 10))
             XCTAssertTrue(card.label.contains("QA Continue 01"))
         }
-        app.buttons["library.unread"].tap()
+        app.toggleUnreadOnly()
         XCTAssertTrue(card.exists && app.buttons["library.clearUnread"].exists)
         app.buttons["SEARCH COMICS, SERIES OR LISTS…"].tap()
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5))
@@ -65,12 +64,12 @@ final class ContinueLibraryUITests: XCTestCase {
         capture("continue-reader-saved-page", app)
         app.buttons["BackButton"].tap()
         XCTAssertTrue(app.buttons["library.continue"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.segmentedControls["library.views"].buttons["Series"].isSelected)
+        XCTAssertTrue(app.libraryViews.buttons["Series"].isSelected)
     }
 
     func testPhoneSingleAndTabletFiveCardRowWithAdaptiveHeader() {
         let app = launch()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         let cards = app.buttons.matching(identifier: "library.continue")
         let tablet = UIDevice.current.userInterfaceIdiom == .pad
         XCTAssertEqual(cards.count, tablet ? 5 : 1)
@@ -83,12 +82,13 @@ final class ContinueLibraryUITests: XCTestCase {
             XCTAssertTrue(cards.element(boundBy: 4).isHittable)
             XCTAssertTrue(cards.element(boundBy: 4).label.contains("QA Continue 05"))
             row?.swipeRight()
-            XCTAssertEqual(views.frame.midY, app.buttons["MENU"].frame.midY, accuracy: 8)
         }
-        let add = app.buttons["Add comics"]
+        XCTAssertEqual(views.frame.midX, app.frame.midX, accuracy: 2)
+        XCTAssertLessThanOrEqual(views.frame.width, 460 + 1)
+        let add = app.buttons["library.add"]
         XCTAssertGreaterThanOrEqual(add.frame.height, 44)
-        let vertical = app.scrollViews.firstMatch
-        XCTAssertGreaterThanOrEqual(add.frame.minY, vertical.frame.maxY - 1)
+        XCTAssertEqual(add.frame.midY, app.buttons["MENU"].frame.midY, accuracy: 2)
+        XCTAssertLessThanOrEqual(add.frame.maxY, app.scrollViews.firstMatch.frame.minY + 1)
         capture(tablet ? "continue-tablet-light-row" : "continue-phone-light-single", app)
     }
 
@@ -98,10 +98,10 @@ final class ContinueLibraryUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(card.frame.height, 44)
         XCTAssertLessThanOrEqual(card.frame.maxX, app.frame.maxX + 1)
         XCTAssertTrue(card.isHittable)
-        select("All", app, large: true)
+        select("All", app)
         capture("continue-dark-accessibility3", app)
         let spanish = launch(theme: "dark", spanish: true)
-        XCTAssertTrue(spanish.buttons["Agregar cómics"].exists)
+        XCTAssertTrue(spanish.buttons["library.add"].label == "Agregar cómics")
         spanish.buttons["MENÚ"].tap()
         XCTAssertTrue(spanish.buttons["Seleccionar cómics"].waitForExistence(timeout: 5))
         XCTAssertTrue(spanish.buttons["Ajustes y más"].exists)

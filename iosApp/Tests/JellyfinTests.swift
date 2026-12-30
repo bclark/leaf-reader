@@ -793,7 +793,7 @@ struct JellyfinTests {
     }
 
 
-    @Test func cinematicHeroAdaptsToPhoneTabletAndAccessibility() throws {
+    @Test func detailSummaryAdaptsToPhoneTabletAndAccessibility() throws {
         let suite = "leaf.cinematic." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -814,14 +814,12 @@ struct JellyfinTests {
             let width: CGFloat = index == 1 ? 768 : 320
             let accessibility = index == 2
             settings.amoled = index == 3
-            let content = JellyfinCinematicHero(item: wire.book, details: details, cover: index == 4 ? nil : cover) {
-                Text("Writer · Story").leafControlFont(12)
-                Text("Alexandra María de la Cruz").underline().leafControlFont(17, weight: 700)
-                    .fixedSize(horizontal: false, vertical: true)
+            let content = JellyfinDetailSummary(item: wire.book, details: details, cover: index == 4 ? nil : cover) {
+                Text("Page \(12) of \(188)").leafControlFont(13)
+            } actions: {
                 Button {} label: { Label("Read", systemImage: "book").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(JellyfinDetailReadStyle())
-                Text("Read offline").leafControlFont(13)
-                Text("Page \(12) of \(188)").leafControlFont(14)
+                Text("Saved on this device.").leafControlFont(13)
             }
             .environmentObject(settings)
             .environment(\.dynamicTypeSize, accessibility ? .accessibility3 : .large)
@@ -831,9 +829,20 @@ struct JellyfinTests {
             let renderer = ImageRenderer(content: content)
             let image = try #require(renderer.uiImage)
             #expect(image.size.width == width)
-            #expect(image.size.height > 300)
+            // The 2:3 fixture cover sets the height on tablet. On a compact phone
+            // the actions sit below the cover, and at AX sizes everything stacks.
+            let wideHeight = JellyfinDetailSummaryLayout.wideCover * 1.5
+            if accessibility {
+                #expect(image.size.height > wideHeight + 44 + 4 * 16)
+            } else if width == 768 {
+                #expect(image.size.height == wideHeight)
+            } else {
+                let coverHeight = JellyfinDetailSummaryLayout.compactCover * (index == 4 ? 1 / 0.7 : 1.5)
+                #expect(image.size.height >= coverHeight + 16 + 44 + 16)
+                #expect(image.size.height < wideHeight + 16 + 44)
+            }
             if #available(iOS 26.0, *) {
-                Attachment.record(image, named: "cinematic-\(index).png", as: .png)
+                Attachment.record(image, named: "detail-summary-\(index).png", as: .png)
             }
         }
     }

@@ -23,6 +23,27 @@ struct JellyfinSyncTests {
         #expect(transport.writes == 1)
     }
 
+    @Test(arguments: [true, false])
+    func readAllUndoPreservesPageThroughSync(pending: Bool) async throws {
+        let context = try Context()
+        defer { context.clean() }
+        _ = try await seed(context, pending: pending)
+        let original = JellyfinProgressStore.Remote(positionTicks: 20_000, played: false)
+        let transport = SyncTransport(remote: pending ? baseline : original)
+        let undo = MarkAllUndo(urls: [context.url], read: true)
+        LibraryStore(directory: context.root).markComicsRead(urls: [context.url], read: true)
+        #expect(ReadingProgress.isCompleted(context.url))
+        undo.restore()
+        #expect(ReadingProgress.get(context.url)?.page == 2)
+
+        try await context.store.recoverLocalEdits(imports: [context.imported])
+        #expect(isSynced(try await sync(context, transport)))
+        #expect(ReadingProgress.get(context.url)?.page == 2)
+        #expect(!ReadingProgress.isCompleted(context.url))
+        #expect(transport.remote == original)
+        #expect(transport.writes == (pending ? 1 : 0))
+    }
+
     @Test func remoteResetUpdatesExistingDownloadWithoutEchoingAnEdit() async throws {
         let context = try Context()
         defer { context.clean() }

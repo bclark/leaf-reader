@@ -20,6 +20,7 @@ This document details all third-party software libraries, native binaries, fonts
 | **ZIPFoundation** (`0.9.19`) | MIT | iOS ONLY | Yes (compiled) | Retain MIT copyright notice. © Thomas Weichselbaumer |
 | **libarchive** (`libarchive-for-swift:1.0.0`) | BSD 2-Clause / 3-Clause / Public Domain | iOS ONLY | Yes (compiled) | Retain BSD license notice. © Tim Kientzle et al. |
 | **Schibsted Grotesk Font** (`SchibstedGrotesk-Variable.ttf`, `SchibstedGrotesk-ExtraBold.ttf` / `schibsted_grotesk_variable.ttf`) | OFL-1.1 | Android / iOS | Yes (asset) | Retain SIL OFL text; do not sell font standalone. © The Schibsted-Grotesk Project Authors |
+| **Pepper&Carrot artwork** (`OnboardingCoverLeft`, `OnboardingCoverCenter`, `OnboardingCoverRight`) | CC BY 4.0 | iOS | Yes (asset) | Credit David Revoy, link the license, note changes. Credited in the app under Settings and more. |
 | **Panel Detection Model** (`manga_panel_detector_int8.tflite`) | **AGPL-3.0** (Derived from Ultralytics YOLO) | Repository / training only | No (excluded from Android & iOS release builds) | Trained on Manga109-s + COMICS. Excluded from packaged app binaries. See Model section below. |
 
 MPL-2.0 (Leaf) is compatible with combining larger works governed by the above licenses (MPL-2.0 §3.3).
@@ -55,6 +56,11 @@ Full text: [`THIRD_PARTY_LICENSES/OFL-1.1-SchibstedGrotesk.txt`](THIRD_PARTY_LIC
 
 - **Schibsted Grotesk** (Display and UI Font) — © 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk). Bundled as instances of the upstream variable font (variable with a SemiBold default, plus a static ExtraBold for iOS display text); no Reserved Font Name is declared.
 - *Obligation:* Fonts are bundled as application assets. Copyright and OFL license texts are retained. Fonts are not sold on a standalone basis.
+
+### Creative Commons Attribution 4.0 (CC BY 4.0)
+License: https://creativecommons.org/licenses/by/4.0/
+
+- **Pepper&Carrot** — © David Revoy (https://www.peppercarrot.com/). The three covers on the iOS welcome screen are cropped and resized from Pepper&Carrot comic pages.
 
 ---
 

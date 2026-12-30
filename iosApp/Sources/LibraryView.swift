@@ -14,12 +14,8 @@ private struct OpenReadingList: Identifiable {
     var showAddComics: Bool = false
 }
 
-/// Tracks the library primary action height so scroll content can clear it.
-private struct LibraryPrimaryActionHeight: PreferenceKey {
-    static var defaultValue: CGFloat { 0 }
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
+/// The library: brand header, covers in interactive series stacks and reading lists,
+/// configurable grid columns, and a floating tab bar.
 struct LibraryView: View {
     @EnvironmentObject private var settings: LeafSettings
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -31,14 +27,13 @@ struct LibraryView: View {
     @State private var onboardingFocusRequest = 0
     @State private var browse = LibraryBrowseState()
     @State private var offlineComics: Set<URL> = []
-    @State private var primaryActionHeight: CGFloat = 0
     @State private var offlineRevisions: Set<CoverLoader.Revision> = []
     @State private var checkingOffline = false
     private typealias ScrollTarget = (id: String, anchor: UnitPoint)
     @State private var scrollPositions: [LibraryBrowseState.ViewMode: ScrollTarget] = [:]
     @State private var pendingScrollTarget: ScrollTarget?
     @State private var restoringView: LibraryBrowseState.ViewMode?
-    @AccessibilityFocusState private var unreadButtonFocused: Bool
+    @AccessibilityFocusState private var menuFocused: Bool
     @ObservedObject private var covers = CoverLoader.shared
     private var downloadedOnly: Bool { browse.view == .offline }
     @State private var remoteBook: JellyfinBook?
@@ -99,7 +94,6 @@ struct LibraryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var searchQuery = ""
     @ScaledMetric(relativeTo: .subheadline) private var searchTextSize = 13.0
-    @ScaledMetric(relativeTo: .headline) private var primaryActionTextSize = 16.0
     @FocusState private var searchFieldFocused: Bool
     @AccessibilityFocusState private var searchButtonFocused: Bool
     @AccessibilityFocusState private var searchFieldAccessibilityFocused: Bool
@@ -296,26 +290,17 @@ struct LibraryView: View {
                 settings.ground.ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    appBar(width: window.size.width, wide: window.size.width >= 840 && dynamicTypeSize < .xxxLarge)
-                    if !isEditMode {
-                        if window.size.width < 840 || dynamicTypeSize >= .xxxLarge { filterBar }
-                        HStack(spacing: 8) {
-                            UnreadFilterChip(isOn: $browse.unreadOnly) { unreadButtonFocused = true }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.horizontal, 18)
-                    }
+                    appBar(width: window.size.width)
                     GeometryReader { geo in
                         content(for: geo.size)
                     }
                 }
-                .overlay(alignment: .bottomTrailing) { libraryPrimaryAction }
-                .onPreferenceChange(LibraryPrimaryActionHeight.self) { primaryActionHeight = $0 }
 
                 if isEditMode {
                     editActionBar
                 }
             }
+            .floatingBar(isPresented: !isEditMode) { LibraryTabBar(selection: selectedView) }
             }
             .navigationBarHidden(true)
             .comicReaderPresentation(item: $openComic, namespace: coverTransition) {
@@ -366,15 +351,6 @@ struct LibraryView: View {
                     .environmentObject(settings)
                     .environmentObject(library)
             }
-            .confirmationDialog("Add Comics", isPresented: $showImportSource, titleVisibility: .visible) {
-                Button("Copy from Files") { openFiles(.copy) }
-                Button("Link from Files") { openFiles(.link) }.disabled(linkingFile)
-                Button("From SMB Drive") { showSmbBrowser = true }
-                Button("From Jellyfin") {
-                    if jellyfin.connection == nil { showJellyfinBrowser = true }
-                    else { serverSearchQuery = ""; showShelfBrowser = true }
-                }
-            }
             .linkedReaderPresentation(item: $openedLinkedFile, store: linkedFiles) {
                 library.refresh(backfill: false)
             }
@@ -396,7 +372,7 @@ struct LibraryView: View {
                 if let remoteBook {
                     JellyfinDetailView(item: remoteBook, model: jellyfin,
                         creatorLibraryID: catalogue.libraryID, creatorCachedBooks: catalogue.books,
-                        shelfEntry: catalogue.shelfEntry(remoteBook))
+                        shelfEntry: catalogue.shelfEntry(remoteBook), brandHeader: true)
                         .environmentObject(library)
                 }
             }
@@ -496,45 +472,13 @@ struct LibraryView: View {
     }
 
     // Top App Bar
-    private func appBar(width: CGFloat, wide: Bool) -> some View {
+    private func appBar(width: CGFloat) -> some View {
         VStack(spacing: 10) {
             HStack(alignment: .center) {
                 LeafWordmark(markOnly: dynamicTypeSize.isAccessibilitySize)
                 Spacer(minLength: 12)
-                if wide && !isEditMode { viewSelector(onBrand: true).frame(maxWidth: 440) }
-                Spacer(minLength: wide ? 12 : 0)
-                HStack(spacing: 4) {
-                    if width >= 600 && !isEditMode {
-                        Menu {
-                            ForEach(availableColumns(for: width), id: \.self) { count in
-                                Button {
-                                    settings.libraryColumns = count
-                                } label: {
-                                    if actualColumns(for: width) == count {
-                                        Label("\(count) columns", systemImage: "checkmark")
-                                    } else {
-                                        Text("\(count) columns")
-                                    }
-                                }
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "rectangle.split.3x1")
-                                Text(actualColumns(for: width).formatted())
-                                    .monospacedDigit()
-                            }
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(Leaf.paperWhite)
-                            .frame(minWidth: 52, minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .disabled(dynamicTypeSize.isAccessibilitySize)
-                        .accessibilityLabel(Text("Grid Columns"))
-                        .accessibilityValue(Text(actualColumns(for: width).formatted()))
-                        .accessibilityIdentifier("library.columns")
-                    }
-                    UnreadFilterButton(isOn: $browse.unreadOnly, onBrand: true)
-                        .accessibilityFocused($unreadButtonFocused)
+                HStack(spacing: 0) {
+                    if !isEditMode { addButton }
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) {
                             isSearchOpen.toggle()
@@ -559,6 +503,10 @@ struct LibraryView: View {
                     .accessibilityFocused($searchButtonFocused)
 
                     Menu {
+                        if !isEditMode {
+                            Toggle(isOn: $browse.unreadOnly) { Label("Unread only", systemImage: "book.closed") }
+                                .accessibilityIdentifier("library.unread")
+                        }
                         Button("Select comics") { isEditMode = true; selectedComics = [] }
                             .disabled(library.comics.isEmpty || showsRemote || isEditMode)
                         if !isEditMode {
@@ -569,6 +517,7 @@ struct LibraryView: View {
                             }
                         }
                         Divider()
+                        if width >= 600 && !isEditMode && !dynamicTypeSize.isAccessibilitySize { columnsPicker(for: width) }
                         Button("Library appearance") { showLibraryAppearance = true }
                         Button("Settings and more") { showMenu = true }
                     } label: {
@@ -583,6 +532,7 @@ struct LibraryView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("MENU"))
+                    .accessibilityFocused($menuFocused)
                 }
                 .fixedSize(horizontal: true, vertical: false)
             }
@@ -638,26 +588,85 @@ struct LibraryView: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
+        .padding(.leading, CollectionLayout.margin)
+        .padding(.trailing, 10)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
         .background(Leaf.leafPrimary.ignoresSafeArea(edges: .top))
     }
 
-    private var filterBar: some View {
-        viewSelector(onBrand: false)
-            .padding(.horizontal, 18)
-            .padding(.top, 4)
+    private var addsList: Bool { selectedFilter == .readingLists }
+
+    /// Adds a comic, or a reading list while Lists is showing.
+    private var addButton: some View {
+        Button {
+            if addsList {
+                newListNameInput = ""
+                showCreateListSheet = true
+            } else { showImportSource = true }
+        } label: {
+            Group {
+                if library.importing && !addsList {
+                    ProgressView().tint(Leaf.paperWhite)
+                } else {
+                    Image(systemName: "plus").font(.system(size: 18, weight: .bold))
+                }
+            }
+            .foregroundColor(Leaf.paperWhite)
+            .frame(width: 36, height: 36)
+            .background(Leaf.paperWhite.opacity(0.14))
+            .clipShape(Circle())
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(library.importing && !addsList)
+        .accessibilityLabel(addsList ? Text("Create Reading List") : Text("Add comics"))
+        .accessibilityIdentifier("library.add")
+        // Attached here so wide screens open the choices from the button.
+        .confirmationDialog("Add Comics", isPresented: $showImportSource, titleVisibility: .visible) {
+            Button("Copy from Files") { openFiles(.copy) }
+            Button("Link from Files") { openFiles(.link) }.disabled(linkingFile)
+            Button("From SMB Drive") { showSmbBrowser = true }
+            Button("From Jellyfin") {
+                if jellyfin.connection == nil { showJellyfinBrowser = true }
+                else { serverSearchQuery = ""; showShelfBrowser = true }
+            }
+        }
     }
 
-    private func viewSelector(onBrand: Bool) -> some View {
-        LibraryViewSelector(selection: Binding(get: { browse.view }, set: { view in
-            guard view != browse.view else { return }
+    private func columnsPicker(for width: CGFloat) -> some View {
+        Picker(selection: Binding(get: { actualColumns(for: width) }, set: { settings.libraryColumns = $0 })) {
+            ForEach(availableColumns(for: width), id: \.self) { count in
+                Text("\(count) columns").tag(count)
+            }
+        } label: {
+            Label("Grid Columns", systemImage: "rectangle.split.3x1")
+        }
+        .pickerStyle(.menu)
+    }
+
+    private var unreadFilterRow: some View {
+        CollectionFilterRow(text: String(localized: "Showing unread only"), identifier: "library.clearUnread") {
+            browse.unreadOnly = false
+            menuFocused = true
+        }
+        .padding(.horizontal, CollectionLayout.margin)
+        .padding(.top, 4)
+    }
+
+    private var selectedView: Binding<LibraryBrowseState.ViewMode> {
+        Binding(get: { browse.view }, set: { view in
+            guard view != browse.view else {
+                // Recently Added borrows the All tab, so tapping All leaves it.
+                if browse.recentlyAdded { browse.select(view) }
+                return
+            }
             pendingScrollTarget = scrollPositions[view] ?? (view.rawValue + ":top", .top)
             restoringView = view
             browse.select(view)
-        }), onBrand: onBrand)
+        })
     }
 
     // Android leads the visual hierarchy; reflow preserves iOS accessibility.
@@ -673,7 +682,7 @@ struct LibraryView: View {
                 libraryActions(for: width)
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, CollectionLayout.margin)
         .padding(.top, 10)
         .padding(.bottom, 6)
     }
@@ -752,7 +761,9 @@ struct LibraryView: View {
     private func content(for size: CGSize) -> some View {
         let width = size.width
         let cols = actualColumns(for: width)
-        let spacing: CGFloat = cols >= 4 ? 12 : 16
+        // Four columns on a phone need the tighter gaps; wide screens keep the regular ones.
+        let compact = cols >= 4 && width < 600
+        let spacing: CGFloat = compact ? 12 : 16
         let gridColumns = Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: cols)
         let items = currentItems
 
@@ -761,13 +772,15 @@ struct LibraryView: View {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: 1).id(browse.view.rawValue + ":top")
                     if isEditMode { subheader(for: width) }
+                    if browse.unreadOnly && !isEditMode { unreadFilterRow }
                     if downloadedOnly && checkingOffline { ProgressView("Checking local comics…").padding() }
 
                     if showsEmptyLibrary {
                         EmptyLibraryView(importing: library.importing, add: { showImportSource = true },
                             connect: { showJellyfinBrowser = true })
+                            .frame(maxWidth: width >= 600 ? 440 : .infinity)
                     }
-                    if !isEditMode && !isSearchOpen { continueSection(wide: UIDevice.current.userInterfaceIdiom == .pad && width >= 600) }
+                    if !isEditMode && !isSearchOpen { continueSection(wide: width >= 600) }
                     if linkingFile { ProgressView("Linking comic from Files…").padding() }
                     if browse.recentlyAdded && !isEditMode {
                         Button {
@@ -776,7 +789,7 @@ struct LibraryView: View {
                             Label("Recently Added (local comics)", systemImage: "xmark.circle")
                                 .frame(minHeight: 44)
                         }
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, CollectionLayout.margin)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityHint("Show default order")
                         .accessibilityIdentifier("library.recentlyAdded")
@@ -788,7 +801,7 @@ struct LibraryView: View {
                     if onlyAddedJellyfin && isSearchOpen {
                         Button("Search Jellyfin instead") {
                             serverSearchQuery = searchQuery; showShelfBrowser = true
-                        }.foregroundStyle(Leaf.goldText).frame(minHeight: 44).padding(.horizontal, 18)
+                        }.foregroundStyle(Leaf.goldText).frame(minHeight: 44).padding(.horizontal, CollectionLayout.margin)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if onlyAddedJellyfin && !downloadedOnly && !browse.recentlyAdded && !isEditMode && selectedFilter != .readingLists {
@@ -834,12 +847,12 @@ struct LibraryView: View {
                             .leafControlFont(13)
                             .foregroundColor(Leaf.secondaryText)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, CollectionLayout.margin)
                             .padding(.vertical, 14)
                     }
 
                     if browse.unreadOnly && items.isEmpty && !checkingOffline && (!downloadedOnly || !readableOfflineComics.isEmpty) {
-                        Button("Clear Unread only") { browse.unreadOnly = false; unreadButtonFocused = true }
+                        Button("Clear Unread only") { browse.unreadOnly = false; menuFocused = true }
                             .frame(minHeight: 44)
                     }
                     if showsEmptyLists {
@@ -850,18 +863,19 @@ struct LibraryView: View {
                             Label("Create Reading List", systemImage: "plus")
                                 .leafControlFont(15, weight: 700)
                                 .foregroundStyle(Leaf.ink)
-                                .padding(.horizontal, 18)
+                                .padding(.horizontal, CollectionLayout.margin)
                                 .padding(.vertical, 12)
                                 .frame(minHeight: 44)
                                 .background(Leaf.ochre, in: RoundedRectangle(cornerRadius: 12))
                         }
                         .buttonStyle(.plain)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, CollectionLayout.margin)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("library.empty.createList")
                     }
                     // The empty state stands alone; reading lists stay reachable from the Lists view.
                     if !showsEmptyLibrary {
-                    LazyVGrid(columns: gridColumns, spacing: cols >= 4 ? 14 : 18) {
+                    LazyVGrid(columns: gridColumns, spacing: compact ? 14 : 16) {
                         ForEach(items) { item in
                             Group {
                             switch item {
@@ -1003,21 +1017,14 @@ struct LibraryView: View {
                             .libraryScrollAnchor(browse.view.rawValue + ":" + item.id)
                         }
 
-                        // Comics are added from the bottom action; lists keep their in-grid tile.
-                        if !isEditMode && !showsEmptyLists && searchQuery.isEmpty && selectedFilter == .readingLists {
-                            AddTile(importing: false, columns: cols, title: "CREATE LIST") {
-                                newListNameInput = ""
-                                showCreateListSheet = true
-                            }
-                        }
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 10)
-                    .padding(.bottom, isEditMode ? 96 : 16)
+                    .padding(.horizontal, CollectionLayout.margin)
+                    .padding(.top, isEditMode ? 10 : 16)
+                    .padding(.bottom, isEditMode ? 96 : 0)
                     }
                     }
                 }
-                .padding(.bottom, isEditMode ? 0 : max(100, primaryActionHeight + 32))
+                .padding(.bottom, isEditMode ? 0 : FloatingBarLayout.clearance)
             }
             .coordinateSpace(name: "library.scroll")
             .onPreferenceChange(LibraryScrollPositions.self) { positions in
@@ -1088,22 +1095,18 @@ struct LibraryView: View {
                     Text("Continue reading").textCase(.uppercase)
                         .leafControlFont(11, weight: 700).tracking(0.8).foregroundColor(Leaf.goldText)
                         .accessibilityAddTraits(.isHeader)
-                        .padding(.horizontal, 18)
-                    if entries.count == 1, let entry = entries.first {
-                        continueCard(entry, wide: true, compact: true).padding(.horizontal, 18)
-                    } else {
+                        .padding(.horizontal, CollectionLayout.margin)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: 12) {
                             ForEach(entries) { entry in continueCard(entry, wide: true).frame(width: 340) }
-                        }.padding(.horizontal, 18)
-                    }
+                        }.padding(.horizontal, CollectionLayout.margin)
                     }
                 } else {
-                    ForEach(entries) { entry in continueCard(entry, wide: false).padding(.horizontal, 18) }
+                    ForEach(entries) { entry in continueCard(entry, wide: false).padding(.horizontal, CollectionLayout.margin) }
                 }
             }
         }
-        .padding(.top, entries.isEmpty ? 0 : 12)
+        .padding(.top, entries.isEmpty ? 0 : (browse.unreadOnly ? 4 : 16))
         .task(id: "\(limit):\(covers.revisions(for: library.comics)):\(localContinue.map { "\($0.url.lastPathComponent):\($0.openedAt):\($0.progress)" })") {
             let revisions = covers.revisions(for: library.comics)
             let sorted = LibraryContinueItem.ranked(local: localContinue, remote: [], downloadedIDs: [], remoteAvailable: false)
@@ -1121,57 +1124,10 @@ struct LibraryView: View {
         }
     }
 
-    private func continueCard(_ item: LibraryContinueItem, wide: Bool, compact: Bool = false) -> some View {
+    private func continueCard(_ item: LibraryContinueItem, wide: Bool) -> some View {
         ContinueReadingCard(item: item, client: jellyfin.client, profileID: jellyfin.connection?.id,
-            wide: wide, compact: compact, linkedCover: item.linked.flatMap { linkedFiles.cover(for: $0) },
+            wide: wide, linkedCover: item.linked.flatMap { linkedFiles.cover(for: $0) },
             open: { resume(item) })
-    }
-
-    @ViewBuilder
-    private var libraryPrimaryAction: some View {
-        if !isEditMode && !showsEmptyLibrary && !showsEmptyLists
-            // The focused empty search shows CLEAR SEARCH where this button floats; restore on clear or focus exit.
-            && !(searchFieldFocused && rendersNoResultsClearSearch) {
-            HStack {
-                Spacer()
-                Button {
-                    guard selectedFilter == .readingLists || !library.importing else { return }
-                    if selectedFilter == .readingLists {
-                        newListNameInput = ""
-                        showCreateListSheet = true
-                    } else { showImportSource = true }
-                } label: {
-                    HStack(spacing: 8) {
-                        if library.importing && selectedFilter != .readingLists {
-                            ProgressView().tint(Leaf.ink)
-                        } else {
-                            Image(systemName: "plus")
-                                .font(.system(size: primaryActionTextSize, weight: .bold))
-                        }
-                        Text(selectedFilter == .readingLists ? "Create Reading List" : "Add comics")
-                            .font(.leafText(primaryActionTextSize, weight: 700))
-                    }
-                    .foregroundColor(Leaf.ink)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .frame(minHeight: 44)
-                    .background(Leaf.ochre)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .comicShadow(offset: 3, color: .black.opacity(0.75), corner: 12)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(selectedFilter == .readingLists ? Text("Create Reading List") : Text("Add comics"))
-                .disabled(library.importing && selectedFilter != .readingLists)
-                .background {
-                    GeometryReader { geometry in
-                        Color.clear.preference(key: LibraryPrimaryActionHeight.self, value: geometry.size.height)
-                            .allowsHitTesting(false)
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
-        }
     }
 
     private var emptyMessage: String {
@@ -1181,9 +1137,9 @@ struct LibraryView: View {
         if browse.unreadOnly { return String(localized: "No unread comics match this view.") }
         if browse.recentlyAdded { return String(localized: "No local comics to sort by date added.") }
         switch selectedFilter {
-        case .all: return String(localized: "No comics yet. Tap LOAD COMIC to add a CBZ, CBR, or PDF.")
+        case .all: return String(localized: "No comics yet. Tap + to add a CBZ, CBR, or PDF.")
         case .series: return String(localized: "No series stacks yet. Group comics by setting a Series Name.")
-        case .readingLists: return String(localized: "No reading lists yet. Tap CREATE LIST to make one.")
+        case .readingLists: return String(localized: "No reading lists yet.")
         case .unread: return String(localized: "No unread comics in your library.")
         }
     }
@@ -1731,7 +1687,9 @@ struct ComicStackCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(seriesName)
-        .accessibilityValue(Text("\(issueCountLabel), \(currentReadingState.label)"))
+        .accessibilityValue(count > 1
+            ? Text("\(currentIssueNum) / \(issueCountLabel), \(currentReadingState.label)")
+            : Text("\(issueCountLabel), \(currentReadingState.label)"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction { onOpenSeries() }
@@ -2229,49 +2187,9 @@ struct GeneratedCover: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Leaf.inkSoft
-            Halftone(color: Leaf.leafPrimary, alpha: 0.18)
             Text(title).font(.leafDisplay(fontSize)).foregroundColor(Leaf.cream).padding(columns >= 4 ? 8 : 12)
                 .padding(.bottom, 30) // Leave room for the reading-status badge on generated covers.
         }
-    }
-}
-
-/// The in-grid "LOAD COMIC" / "CREATE LIST" tile
-struct AddTile: View {
-    let importing: Bool
-    var columns: Int = 2
-    var title: LocalizedStringKey = "LOAD COMIC"
-    let onTap: () -> Void
-
-    private var leafSize: CGFloat { columns >= 4 ? 48 : 64 }
-    private var iconSize: CGFloat { columns >= 4 ? 18 : 22 }
-    private var titleSize: CGFloat { columns >= 4 ? 12 : 14 }
-    private var strokeWidth: CGFloat { columns >= 4 ? 2 : 3 }
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(spacing: columns >= 4 ? 8 : 12) {
-                ZStack {
-                    LeafShape().fill(Leaf.ochre).frame(width: leafSize, height: leafSize)
-                    if importing {
-                        ProgressView().tint(Leaf.ink)
-                    } else {
-                        Image(systemName: "plus").font(.system(size: iconSize, weight: .bold)).foregroundColor(Leaf.ink)
-                    }
-                }
-                Text(title).font(.leafDisplay(titleSize)).foregroundColor(Leaf.text)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .aspectRatio(0.7, contentMode: .fit)
-            .halftone(color: Leaf.ochre, alpha: 0.10)
-            .overlay(
-                RoundedCornerShape(cornerRadius: 4)
-                    .stroke(Leaf.secondaryText, style: StrokeStyle(lineWidth: strokeWidth, dash: [14, 10]))
-            )
-            .clipShape(RoundedCornerShape(cornerRadius: 4))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 

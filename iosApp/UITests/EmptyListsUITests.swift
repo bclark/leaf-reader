@@ -18,9 +18,9 @@ final class EmptyListsUITests: XCTestCase {
                 "-AppleLocale", "en_US", "-leaf.appTheme", large ? "dark" : "light"]
             if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
             app.launch()
-            let selector = app.segmentedControls["library.views"]
-            if selector.waitForExistence(timeout: 10) { selector.buttons["Lists"].tap() }
-            else { app.buttons["library.views"].tap(); app.buttons["Lists"].tap() }
+            let selector = app.libraryViews
+            XCTAssertTrue(selector.waitForExistence(timeout: 10))
+            selector.buttons["Lists"].tap()
             for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
                 XCUIDevice.shared.orientation = orientation
                 let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -29,7 +29,7 @@ final class EmptyListsUITests: XCTestCase {
                 }, object: app)
                 XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 8), .completed,
                                "Accept rotation only after the app viewport changes orientation")
-                let actions = app.buttons.matching(identifier: "Create Reading List")
+                let actions = app.buttons.matching(identifier: "library.empty.createList")
                 XCTAssertTrue(actions.firstMatch.waitForExistence(timeout: 5))
                 XCTAssertEqual(actions.count, 1)
                 let action = actions.firstMatch
@@ -40,7 +40,6 @@ final class EmptyListsUITests: XCTestCase {
                 else { XCTAssertGreaterThan(action.frame.height, regularHeight, "The action must respond to Dynamic Type") }
                 XCTAssertGreaterThanOrEqual(action.frame.height, 44)
                 XCTAssertLessThan(action.frame.height, app.frame.height / 3, "The action must not occupy a cover-sized tile")
-                XCTAssertFalse(app.buttons["CREATE LIST"].exists)
                 let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 screenshot.name = "empty-lists-\(large)-\(orientation.rawValue)"
                 screenshot.lifetime = .keepAlways; add(screenshot)

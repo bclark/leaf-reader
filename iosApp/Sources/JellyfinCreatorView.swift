@@ -152,6 +152,7 @@ struct JellyfinCreatorView: View {
         .tint(Leaf.goldText)
         .navigationTitle(String(localized: "Comics by \(person.name)"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .task(id: [browser.connection?.id ?? "", libraryID ?? "", String(retry)]) {
             await results.load(person: person,
                 libraryID: browser.connection == sourceConnection ? libraryID : nil,

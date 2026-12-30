@@ -24,7 +24,7 @@ struct JellyfinCatalogueStatus: View {
                 .frame(minHeight: 44)
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, CollectionLayout.margin)
     }
 }
 
@@ -102,7 +102,7 @@ struct JellyfinMainGrid: View {
                 }
             }
         }
-        .padding(18)
+        .padding(CollectionLayout.margin)
         .task(id: [query, catalogue.libraryID ?? "", browser.connection?.id ?? ""]) {
             if !downloadedOnly { await catalogue.search(query, browser: browser) }
         }
@@ -115,12 +115,27 @@ struct JellyfinComicCard: View {
     @ObservedObject var browser: JellyfinBrowserModel
     var columns = 2
     var readingRevision = 0
+    /// Saved series cards show the issue number and page like local series cards do.
+    var showsIssue = false
     @State private var loadedIdentity = ""
     @State private var coverPixels = 0
     @State private var cover: UIImage?
     private var readingState: LibraryReadingState {
         if let copy = browser.downloaded[book.id] { return .local(ReadingProgress.get(copy)) }
         return .remote(book.userData)
+    }
+    private var isStarted: Bool { readingState != .unread && readingState != .unknown }
+    private var issueCaption: String {
+        if let copy = browser.downloaded[book.id], let progress = ReadingProgress.get(copy), progress.total > 0 {
+            let page = min(progress.total, max(1, progress.page + 1))
+            let share = progress.isCompleted ? 1 : Double(page) / Double(progress.total)
+            return String(localized: "\(share.formatted(.percent.precision(.fractionLength(0)))) · page \(page) of \(progress.total)")
+        }
+        switch readingState {
+        case .progress(let fraction): return fraction.formatted(.percent.precision(.fractionLength(0)))
+        case .unread: return String(localized: "Unread")
+        default: return readingState.label
+        }
     }
 
     var body: some View {
@@ -131,7 +146,11 @@ struct JellyfinComicCard: View {
                 } else {
                     GeneratedCover(title: book.name, columns: columns)
                 }
-                LibraryReadingIndicator(state: readingState)
+                if showsIssue {
+                    JellyfinIssueOverlay(number: book.indexNumber, state: readingState, columns: columns)
+                } else {
+                    LibraryReadingIndicator(state: readingState)
+                }
                 if browser.downloaded[book.id] != nil {
                     Image(systemName: "arrow.down.circle.fill")
                         .foregroundStyle(Leaf.paperWhite).padding(6)
@@ -143,12 +162,16 @@ struct JellyfinComicCard: View {
             .clipShape(RoundedCornerShape(cornerRadius: 4))
             .shadow(color: .black.opacity(0.24), radius: columns >= 4 ? 3 : 5, y: 3)
             .accessibilityHidden(true)
-            if settings.libraryShowTitles {
+            if settings.libraryShowTitles || showsIssue {
             Text(book.name)
                 .leafControlFont(columns >= 4 ? 10 : 12, weight: 800)
                 .foregroundStyle(Leaf.text).lineLimit(2)
             }
-            if settings.libraryShowDetails {
+            if showsIssue {
+                Text(verbatim: issueCaption)
+                    .leafControlFont(columns >= 4 ? 8.5 : 9.5, weight: 500)
+                    .foregroundStyle(isStarted ? Leaf.goldText : Leaf.secondaryText).lineLimit(1)
+            } else if settings.libraryShowDetails {
             HStack(spacing: 4) {
                 Text("Jellyfin")
                 if browser.downloaded[book.id] != nil { Image(systemName: "arrow.down.circle.fill") }
@@ -212,7 +235,6 @@ struct JellyfinGroupView: View {
 
     var body: some View {
         ScrollView {
-            UnreadFilterChip(isOn: $unreadOnly).padding(.horizontal)
             Toggle("Downloaded only", isOn: $downloadedOnly).padding()
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))], spacing: 18) {
                 ForEach(currentBooks.filter {
@@ -249,17 +271,63 @@ struct JellyfinGroupView: View {
     }
 }
 
+/// Issue number and progress bar over a saved series cover, matching `SeriesIssueCard`.
+private struct JellyfinIssueOverlay: View {
+    let number: Double?
+    let state: LibraryReadingState
+    let columns: Int
+
+    private var badge: String? {
+        guard let number, number.isFinite else { return nil }
+        return String(localized: "ISSUE #\(Float(number).cleanNumber)")
+    }
+    private var fraction: Double {
+        switch state {
+        case .completed: return 1
+        case .progress(let value): return value
+        default: return 0
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Color.clear
+            if let badge {
+                Text(verbatim: badge)
+                    .font(.leafText(columns >= 4 ? 8 : 9.5, weight: 700))
+                    .foregroundStyle(Leaf.cream)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Leaf.ink.opacity(0.88))
+                    .clipShape(RoundedCornerShape(cornerRadius: 3))
+                    .overlay(RoundedCornerShape(cornerRadius: 3).stroke(Leaf.ochre, lineWidth: 1))
+                    .padding(.leading, 6).padding(.bottom, columns >= 4 ? 10 : 12)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Leaf.ink
+                    Leaf.ochre.frame(width: geo.size.width * CGFloat(fraction))
+                }
+            }
+            .frame(height: columns >= 4 ? 5 : 7)
+        }
+    }
+}
+
 /// Native shelf actions never delete an archive or change reading progress.
 struct JellyfinShelfToggle: View {
     @EnvironmentObject private var settings: LeafSettings
     let entry: JellyfinShelfEntry
     @ObservedObject var browser: JellyfinBrowserModel
     let connection: JellyfinConnection?
+    /// In menus, removing is red and sits last.
+    var inMenu = false
+    /// Replaces the plain toggle, for a screen that offers Undo.
+    var onRemove: (() -> Void)? = nil
     private var inShelf: Bool { settings.jellyfinShelf(connection).contains { $0.id == entry.id } }
     var body: some View {
-        Button {
+        Button(role: inMenu && inShelf ? .destructive : nil) {
             guard let connection, browser.connection == connection else { return }
-            settings.toggleJellyfinShelf(entry, connection: connection)
+            if inShelf, let onRemove { onRemove() } else { settings.toggleJellyfinShelf(entry, connection: connection) }
         } label: {
             if inShelf { Label("Remove from Bracken", systemImage: "minus.circle") }
             else { Label("Add to Bracken", systemImage: "plus.circle") }
@@ -354,7 +422,7 @@ struct JellyfinSavedShelfSection: View {
                     .font(.subheadline).foregroundStyle(Leaf.secondaryText)
             }
         }
-        .padding(18)
+        .padding(CollectionLayout.margin)
         .navigationDestination(isPresented: Binding(get: { openedGroupID != nil },
             set: { if !$0 { openedGroupID = nil } })) {
             if let id = openedGroupID {
@@ -382,169 +450,384 @@ private struct JellyfinSavedSeriesView: View {
     let connection: JellyfinConnection?
     @ObservedObject var browser: JellyfinBrowserModel
     @State var unreadOnly: Bool
-    @State private var confirmRemoval = false
+    @State private var offlineOnly = false
     @State private var group: JellyfinCatalogueModel.Group?
+    /// Survives removing every comic, so Add can still find the series.
+    @State private var lastGroup: JellyfinCatalogueModel.Group?
     @State private var entriesByID: [String: JellyfinShelfEntry] = [:]
     @State private var loaded = false
-    @State private var seriesTitle = String(localized: "Series")
-    @State private var width: CGFloat = 0
     @State private var readingRevision = 0
     @State private var detail: JellyfinBook?
     @State private var openComic: OpenComic?
     @State private var readTask: Task<Void, Never>?
+    /// The comic play is downloading. Cleared on leaving, so nothing opens over another screen.
+    @State private var playID: String?
+    /// A download started here, so its error belongs here too.
+    @State private var showsMessage = false
+    @State private var showAdd = false
+    @State private var showRemove = false
+    @State private var downloadToRemove: JellyfinBook?
+    @State private var undo: MarkAllUndo?
     @Namespace private var readerNamespace
 
     private var books: [JellyfinBook] { group?.books ?? [] }
+    private var isCurrent: Bool { browser.connection == connection }
+    private var seriesTitle: String { lastGroup?.name ?? String(localized: "Series") }
+    private func isOffline(_ book: JellyfinBook) -> Bool { browser.downloaded[book.id] != nil }
     private func state(_ book: JellyfinBook) -> LibraryReadingState {
         if let url = browser.downloaded[book.id] { return .local(ReadingProgress.get(url)) }
         return .remote(book.userData)
     }
     private var visibleBooks: [JellyfinBook] {
-        books.filter { !unreadOnly || state($0) != .completed && state($0) != .unknown }
+        books.filter { (book: JellyfinBook) -> Bool in
+            if offlineOnly && !isOffline(book) { return false }
+            guard unreadOnly else { return true }
+            let value = state(book)
+            return value != .completed && value != .unknown
+        }
     }
     private var target: JellyfinBook? { books.first { state($0) != .completed && $0.supported } ?? books.first { $0.supported } }
+    private var downloading: JellyfinBook? { books.first { $0.id == browser.activeItemID } }
     // Counts are computed outside `body` so the view builder stays cheap to type-check (LEAF-45).
     private var completedCount: Int { books.filter { (book: JellyfinBook) -> Bool in state(book) == LibraryReadingState.completed }.count }
-    private var offlineCount: Int { books.filter { (book: JellyfinBook) -> Bool in browser.downloaded[book.id] != nil }.count }
-    private var unknownCount: Int { books.filter { (book: JellyfinBook) -> Bool in state(book) == LibraryReadingState.unknown }.count }
-    private var columns: Int {
-        if typeSize.isAccessibilitySize { return 1 }
-        return max(2, min(settings.libraryColumns, width >= 600 ? 6 : (width >= 380 ? 4 : 3)))
+    private var offlineCount: Int { books.filter { (book: JellyfinBook) -> Bool in isOffline(book) }.count }
+
+    private var summaryText: String {
+        if let downloading { return String(localized: "Downloading \(downloading.name)…") }
+        guard !books.isEmpty else { return String(localized: "\(0) comics") }
+        let read = String(localized: "\(completedCount) of \(books.count) read")
+        let offline = String(localized: "\(offlineCount) offline")
+        return read + " · " + offline
     }
-    private var columnChoices: [Int] { [2, 3, 4, 6].filter { $0 <= (width >= 600 ? 6 : (width >= 380 ? 4 : 3)) } }
+    private var filterText: String {
+        let count = visibleBooks.count
+        if unreadOnly && offlineOnly { return String(localized: "Showing \(count) unread and offline") }
+        return unreadOnly ? String(localized: "Showing \(count) unread") : String(localized: "Showing \(count) offline")
+    }
+    private var playName: String {
+        if downloading != nil { return String(localized: "Cancel download") }
+        guard let target else { return String(localized: "Read") }
+        let title = target.name
+        guard isOffline(target) else { return String(localized: "Download and read \(title)") }
+        switch state(target) {
+        case .completed: return String(localized: "Read \(title) again")
+        case .started, .progress: return String(localized: "Continue \(title)")
+        case .unread, .unknown: return String(localized: "Start \(title)")
+        }
+    }
+    private var canPlay: Bool {
+        if downloading != nil { return true }
+        guard let target else { return false }
+        return isOffline(target) || !browser.busy
+    }
+
     private func reloadShelf() {
         let entries = settings.jellyfinShelf(connection)
         entriesByID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         group = settings.jellyfinShelfGroups(connection, entries: entries).first { $0.id == groupID }
-        if let name = group?.name { seriesTitle = name }
+        if let group { lastGroup = group }
         loaded = true
     }
-    private func openTarget(_ book: JellyfinBook) {
-        guard browser.connection == connection else { return }
-        if browser.downloaded[book.id] != nil && state(book) != .completed {
+
+    private func playOrCancel() {
+        if downloading != nil { playID = nil; browser.cancel() }
+        else if let target { play(target) }
+    }
+
+    /// Opens the next unread comic, downloading it first when it isn't on this device.
+    private func play(_ book: JellyfinBook) {
+        guard isCurrent else { return }
+        if isOffline(book) {
             readTask?.cancel()
             readTask = Task {
                 await browser.restoreDownloads(library: library)
-                guard !Task.isCancelled, browser.connection == connection else { return }
+                guard !Task.isCancelled, isCurrent else { return }
                 if let url = browser.downloaded[book.id] { openComic = OpenComic(url: url) }
                 else { detail = book }
             }
-        } else { detail = book }
-    }
-    private func actionTitle(_ book: JellyfinBook) -> String {
-        if state(book) == .completed { return String(localized: "View first issue: \(book.name)") }
-        if browser.downloaded[book.id] != nil {
-            return state(book) == .unread ? String(localized: "Read next issue: \(book.name)") : String(localized: "Continue: \(book.name)")
+        } else if browser.needsSignIn || browser.client == nil {
+            detail = book // Its page explains the expired sign-in.
+        } else {
+            playID = book.id
+            showsMessage = true
+            browser.importBook(book, library: library) { url in
+                guard playID == book.id else { return }
+                playID = nil
+                openComic = OpenComic(url: url)
+            }
         }
-        return String(localized: "View next issue: \(book.name)")
     }
 
-    /// Summary, continue action and filter above the issue grid; split out of `body` so the
-    /// view builder stays within Swift's type-check budget (LEAF-45).
-    @ViewBuilder private var seriesHeader: some View {
-        if !books.isEmpty {
-            Text("\(books.count) saved · \(completedCount) read · \(offlineCount) offline")
-                .leafControlFont(14, weight: 600).foregroundStyle(Leaf.secondaryText)
-                .accessibilityIdentifier("series.summary")
-            let unknown: Int = unknownCount
-            if unknown > 0 { Text("\(unknown) with unknown reading status").leafControlFont(12).foregroundStyle(Leaf.secondaryText) }
-            if let target {
-                Button { openTarget(target) } label: {
-                    Label(actionTitle(target), systemImage: "book")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(JellyfinDetailReadStyle())
-                .accessibilityIdentifier("series.continue")
+    private func remove(_ ids: Set<String>) {
+        guard let connection, isCurrent else { return }
+        let removed = settings.jellyfinShelf(connection).filter { ids.contains($0.id) }
+        guard !removed.isEmpty else { return }
+        settings.removeJellyfinShelf(ids, connection: connection)
+        let message = removed.count == 1 ? String(localized: "Removed 1 comic") : String(localized: "Removed \(removed.count) comics")
+        let store = settings
+        undo = MarkAllUndo(message: message) {
+            let saved = Set(store.jellyfinShelf(connection).map(\.id))
+            for entry in removed where !saved.contains(entry.id) {
+                store.toggleJellyfinShelf(entry, connection: connection)
             }
-            Toggle("Unread only", isOn: $unreadOnly)
         }
     }
 
     var body: some View {
-        GeometryReader { geo in
-            ScrollView {
-                if browser.connection != connection {
-                    Text("This comic belongs to another Jellyfin session. Return to your library.").padding(18)
-                } else if !loaded {
-                    ProgressView().frame(maxWidth: .infinity).padding(24)
-                } else {
-                    VStack(alignment: .leading, spacing: 16) {
-                        seriesHeader
-                        if visibleBooks.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text(books.isEmpty ? "No issues are saved in this series. Return to your library to add it again." : "No unread issues in this series. Clear the filter to see all saved issues.")
-                                    .leafControlFont(16).foregroundStyle(Leaf.text)
-                                if !books.isEmpty {
-                                    Button("Clear unread filter") { unreadOnly = false }.frame(minHeight: 44)
-                                        .accessibilityIdentifier("series.clearFilter")
-                                } else {
-                                    Button("Back to library") { dismiss() }.frame(minHeight: 44)
-                                }
-                            }
-                            .foregroundStyle(Leaf.goldText).padding(.vertical, 24)
-                        } else {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: columns), spacing: 18) {
-                                ForEach(visibleBooks) { book in
-                                    if let entry = entriesByID[book.id] {
-                                        NavigationLink { JellyfinDetailView(item: book, model: browser, shelfEntry: entry) } label: {
-                                            JellyfinComicCard(book: book, browser: browser, columns: columns, readingRevision: readingRevision)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityIdentifier("series.issue." + book.id)
-                                        .overlay(alignment: .topTrailing) {
-                                            Menu { JellyfinShelfToggle(entry: entry, browser: browser, connection: connection) } label: {
-                                                Image(systemName: "ellipsis").foregroundStyle(Leaf.text)
-                                                    .frame(width: 28, height: 28).background(Leaf.raisedSurface, in: Circle())
-                                                    .frame(width: 44, height: 44).contentShape(Rectangle())
-                                            }.accessibilityLabel(Text("Shelf actions for \(book.name)"))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }.padding(18)
+        screen
+            .toolbar(.hidden, for: .navigationBar)
+            .keepsSwipeBack()
+            .task(id: (connection?.id ?? "") + ":" + String(settings.jellyfinShelfRevision)) { reloadShelf() }
+            .comicReaderPresentation(item: $openComic, namespace: readerNamespace) { library.refresh(); readingRevision &+= 1 }
+            .navigationDestination(isPresented: Binding(get: { detail != nil }, set: { if !$0 { detail = nil } })) {
+                if let book = detail {
+                    JellyfinDetailView(item: book, model: browser, shelfEntry: entriesByID[book.id], brandHeader: true)
                 }
             }
-            .onAppear { width = geo.size.width; readingRevision &+= 1 }
-            .onChange(of: geo.size.width) { width = $0 }
+            .sheet(isPresented: $showAdd) {
+                BrowseJellyfinView(browser: browser, series: lastGroup)
+                    .environmentObject(library)
+                    .leafAppearance(settings.theme)
+            }
+            .sheet(isPresented: $showRemove) {
+                JellyfinRemoveComicsSheet(books: books, browser: browser,
+                    onCancel: { showRemove = false },
+                    onRemove: { showRemove = false; remove($0) })
+                    .leafAppearance(settings.theme)
+            }
+            .alert("Remove download?", isPresented: Binding(
+                get: { downloadToRemove != nil }, set: { if !$0 { downloadToRemove = nil } }
+            ), presenting: downloadToRemove) { book in
+                Button("Cancel", role: .cancel) {}
+                Button("Remove", role: .destructive) { deleteDownload(book) }
+            } message: { _ in
+                Text("This removes the imported copy. The original file is untouched.")
+            }
+            .onAppear { showsMessage = false; readingRevision &+= 1 }
+            .onDisappear {
+                readTask?.cancel()
+                playID = nil
+                // The details page of the comic being downloaded shows it and can cancel it.
+                if let downloading, detail?.id != downloading.id { browser.cancel() }
+            }
+    }
+
+    private func deleteDownload(_ book: JellyfinBook) {
+        guard let url = browser.downloaded[book.id] else { return }
+        Task {
+            await library.deletePreservingJellyfinProgress([url])
+            await browser.restoreDownloads(library: library)
         }
-        .navigationTitle(seriesTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbar {
-            ToolbarItemGroup(placement: .navigationBarTrailing) {
-                if width >= 600 {
-                    Menu {
-                        ForEach(columnChoices, id: \.self) { count in
-                            Button { settings.libraryColumns = count } label: {
-                                if count == columns { Label("\(count) columns", systemImage: "checkmark") }
-                                else { Text("\(count) columns") }
-                            }
-                        }
-                    } label: { Label(columns.formatted(), systemImage: "rectangle.split.3x1").frame(minHeight: 44) }
-                    .disabled(typeSize.isAccessibilitySize)
-                    .accessibilityLabel("Grid Columns").accessibilityValue(Text(columns.formatted())).accessibilityIdentifier("series.columns")
+    }
+
+    private var screen: some View {
+        VStack(spacing: 0) {
+            CollectionHeader(title: seriesTitle, subtitle: loaded ? summaryText : nil, onBack: { dismiss() })
+            if !isCurrent {
+                Text("This comic belongs to another Jellyfin session. Return to your library.")
+                    .foregroundStyle(Leaf.text)
+                    .padding(CollectionLayout.margin)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else if !loaded {
+                ProgressView().padding(24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                GeometryReader { geo in content(for: geo.size.width) }
+            }
+        }
+        .background(settings.ground.ignoresSafeArea())
+        .floatingBar(isPresented: loaded && isCurrent) { dock }
+        .markAllUndoToast($undo) {}
+    }
+
+    private var dock: some View {
+        HStack(spacing: 0) {
+            if !books.isEmpty {
+                FloatingBarButton(title: "Unread", name: "Unread only", systemImage: "book.closed",
+                    selected: unreadOnly) { unreadOnly.toggle() }
+                    .accessibilityIdentifier("collection.unread")
+                FloatingBarButton(title: "Offline", name: "Offline only", systemImage: "square.and.arrow.down",
+                    selected: offlineOnly) { offlineOnly.toggle() }
+                    .accessibilityIdentifier("collection.offline")
+                FloatingBarPlayButton(name: playName, isEnabled: canPlay, isBusy: downloading != nil,
+                    action: playOrCancel)
+            }
+            FloatingBarButton(title: "Add", name: "Add comics", systemImage: "plus") { showAdd = true }
+                .accessibilityIdentifier("collection.add")
+            if !books.isEmpty {
+                FloatingBarButton(title: "Remove", name: "Remove comics", systemImage: "minus.circle") { showRemove = true }
+                    .accessibilityIdentifier("collection.remove")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("collection.actions")
+    }
+
+    private func content(for width: CGFloat) -> some View {
+        let columns = typeSize.isAccessibilitySize ? 1 : CollectionLayout.columns(settings.libraryColumns, width: width)
+        let grid = Array(repeating: GridItem(.flexible(), spacing: CollectionLayout.gutter, alignment: .top), count: columns)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: CollectionLayout.sectionSpacing) {
+                notices
+                LazyVGrid(columns: grid, spacing: CollectionLayout.sectionSpacing) {
+                    ForEach(visibleBooks) { book in issue(book, columns: columns) }
                 }
-                Menu {
-                    Button("Remove series from Bracken", role: .destructive) { confirmRemoval = true }.disabled(group == nil)
-                } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                .accessibilityLabel("Series options").accessibilityIdentifier("series.options")
+            }
+            .padding(.horizontal, CollectionLayout.margin)
+            .padding(.top, 16)
+            .padding(.bottom, FloatingBarLayout.clearance)
+        }
+    }
+
+    @ViewBuilder private var notices: some View {
+        if showsMessage, !browser.busy, let message = browser.message {
+            Text(message).leafControlFont(14, weight: 500).foregroundStyle(Leaf.text)
+                .accessibilityIdentifier("series.message")
+        }
+        if books.isEmpty {
+            VStack(spacing: 8) {
+                Text("No saved comics in this series").leafControlFont(16, weight: 800).foregroundStyle(Leaf.text)
+                Text("Tap Add to choose some from Jellyfin.").leafControlFont(14, weight: 500).foregroundStyle(Leaf.secondaryText)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 40)
+        } else if unreadOnly || offlineOnly {
+            CollectionFilterRow(text: filterText) { unreadOnly = false; offlineOnly = false }
+        }
+    }
+
+    @ViewBuilder private func issue(_ book: JellyfinBook, columns: Int) -> some View {
+        if let entry = entriesByID[book.id] {
+            Button { detail = book } label: {
+                JellyfinComicCard(book: book, browser: browser, columns: columns,
+                    readingRevision: readingRevision, showsIssue: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("series.issue." + book.id)
+            .contextMenu { issueMenu(entry) }
+        }
+    }
+
+    @ViewBuilder private func issueMenu(_ entry: JellyfinShelfEntry) -> some View {
+        let book = entry.book
+        Button { detail = book } label: { Label("Comic details", systemImage: "book") }
+        if let connection {
+            JellyfinAddToListMenu(book: book, connection: connection, library: library)
+        }
+        if isOffline(book) {
+            Button { downloadToRemove = book } label: { Label("Remove download", systemImage: "trash") }
+                .disabled(browser.busy)
+        } else if book.supported {
+            Button {
+                showsMessage = true
+                browser.importBook(book, library: library)
+            } label: { Label("Download", systemImage: "arrow.down.circle") }
+                .disabled(browser.busy || browser.needsSignIn)
+        }
+        JellyfinShelfToggle(entry: entry, browser: browser, connection: connection, inMenu: true,
+            onRemove: { remove([entry.id]) })
+    }
+}
+
+/// Pick saved comics to take out of the series. Jellyfin, downloads and progress stay as they are.
+private struct JellyfinRemoveComicsSheet: View {
+    @EnvironmentObject private var settings: LeafSettings
+    let books: [JellyfinBook]
+    @ObservedObject var browser: JellyfinBrowserModel
+    let onCancel: () -> Void
+    let onRemove: (Set<String>) -> Void
+    @State private var selected: Set<String> = []
+
+    private var allSelected: Bool { selected.count == books.count }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(books) { book in row(book) }
+                } header: {
+                    Button { selected = allSelected ? [] : Set(books.map(\.id)) } label: {
+                        Text(allSelected ? "Clear all" : "Select all")
+                            .leafControlFont(14, weight: 700)
+                            .foregroundStyle(Leaf.goldText)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .textCase(nil)
+                } footer: {
+                    Text("Jellyfin, downloads, and reading progress won’t change.")
+                }
+                .listRowBackground(settings.groundSoft)
+            }
+            .scrollContentBackground(.hidden)
+            .background(settings.ground)
+            .navigationTitle("Remove comics")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", action: onCancel).foregroundColor(Leaf.goldText)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Remove (\(selected.count))", role: .destructive) { onRemove(selected) }
+                        .disabled(selected.isEmpty)
+                }
             }
         }
-        .background(settings.ground)
-        .task(id: (connection?.id ?? "") + ":" + String(settings.jellyfinShelfRevision)) { reloadShelf() }
-        .comicReaderPresentation(item: $openComic, namespace: readerNamespace) { library.refresh(); readingRevision &+= 1 }
-        .navigationDestination(isPresented: Binding(get: { detail != nil }, set: { if !$0 { detail = nil } })) {
-            if let book = detail { JellyfinDetailView(item: book, model: browser, shelfEntry: entriesByID[book.id]) }
-        }
-        .onDisappear { readTask?.cancel() }
-        .alert("Remove series from Bracken?", isPresented: $confirmRemoval) {
-            Button("Cancel", role: .cancel) {}
-            Button("Remove from Bracken", role: .destructive) {
-                guard let connection, browser.connection == connection, let group else { return }
-                settings.removeJellyfinShelf(Set(group.books.map(\.id)), connection: connection)
+    }
+
+    private func row(_ book: JellyfinBook) -> some View {
+        let isSelected = selected.contains(book.id)
+        return Button {
+            if isSelected { selected.remove(book.id) } else { selected.insert(book.id) }
+        } label: {
+            HStack(spacing: 12) {
+                JellyfinRemoveThumb(book: book, browser: browser)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(book.name).leafControlFont(14, weight: 700).foregroundStyle(Leaf.text).fixedSize(horizontal: false, vertical: true)
+                    if browser.downloaded[book.id] != nil {
+                        Text("Offline").leafControlFont(12, weight: 500).foregroundStyle(Leaf.secondaryText)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 18))
+                    .foregroundStyle(isSelected ? Leaf.goldText : Leaf.secondaryText)
             }
-        } message: { Text("Jellyfin, downloads, and reading progress won’t change.") }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isSelected ? Text("Selected") : Text("Not selected"))
+        .accessibilityIdentifier("series.remove." + book.id)
+    }
+}
+
+private struct JellyfinRemoveThumb: View {
+    let book: JellyfinBook
+    @ObservedObject var browser: JellyfinBrowserModel
+    @State private var cover: UIImage?
+
+    var body: some View {
+        Group {
+            if let url = browser.downloaded[book.id] {
+                SmallCoverThumb(url: url)
+            } else {
+                Group {
+                    if let cover { LibraryCoverArtwork(image: cover) }
+                    else { GeneratedCover(title: book.name, columns: 4) }
+                }
+                .frame(width: 36, height: 50)
+                .clipShape(RoundedCornerShape(cornerRadius: 3))
+            }
+        }
+        .accessibilityHidden(true)
+        .task(id: book.id) {
+            guard browser.downloaded[book.id] == nil, let client = browser.client,
+                  let data = try? await client.cover(book) else { return }
+            let image = await Task.detached(priority: .utility) { JellyfinBookRow.thumbnail(data) }.value
+            if !Task.isCancelled { cover = image }
+        }
     }
 }
 
@@ -554,8 +837,12 @@ struct BrowseJellyfinView: View {
     @ObservedObject var browser: JellyfinBrowserModel
     @StateObject private var catalogue = JellyfinCatalogueModel()
     @State var query = ""
+    /// Add on a saved series puts that series first, already open.
+    var series: JellyfinCatalogueModel.Group? = nil
     @State private var unreadOnly = false
     @State private var showSettings = false
+    /// Groups the user opened or closed, against their starting state.
+    @State private var toggledGroups: Set<String> = []
     var body: some View {
         NavigationStack {
             List {
@@ -573,10 +860,10 @@ struct BrowseJellyfinView: View {
                 if catalogue.isCurrent(for: browser.connection) {
                     let entries = (query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? catalogue.books : catalogue.searchBooks)
                         .filter { LibraryBrowseState.includes(completed: $0.userData?.Played, unreadOnly: unreadOnly) }
-                    ForEach(catalogue.groups(entries)) { group in
+                    ForEach(seriesFirst(catalogue.groups(entries))) { group in
                         Section {
                             if query.isEmpty {
-                                DisclosureGroup {
+                                DisclosureGroup(isExpanded: expansion(of: group)) {
                                     browseRows(group.books)
                                 } label: { groupLabel(group) }
                             } else {
@@ -606,6 +893,20 @@ struct BrowseJellyfinView: View {
             .sheet(isPresented: $showSettings) { JellyfinBrowserView(model: browser, catalogue: catalogue) }
         }
         .tint(Leaf.goldText)
+    }
+    private func isRequested(_ group: JellyfinCatalogueModel.Group) -> Bool {
+        guard let series else { return false }
+        return group.id == series.id || group.name == series.name
+    }
+    private func seriesFirst(_ groups: [JellyfinCatalogueModel.Group]) -> [JellyfinCatalogueModel.Group] {
+        guard series != nil else { return groups }
+        return groups.filter { isRequested($0) } + groups.filter { !isRequested($0) }
+    }
+    private func expansion(of group: JellyfinCatalogueModel.Group) -> Binding<Bool> {
+        let startsOpen = isRequested(group)
+        return Binding(get: { toggledGroups.contains(group.id) != startsOpen }, set: { open in
+            if open == startsOpen { toggledGroups.remove(group.id) } else { toggledGroups.insert(group.id) }
+        })
     }
     private func groupLabel(_ group: JellyfinCatalogueModel.Group) -> some View {
         let saved = Set(settings.jellyfinShelf(browser.connection).map(\.id))

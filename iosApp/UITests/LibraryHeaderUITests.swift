@@ -12,7 +12,7 @@ final class LibraryHeaderUITests: XCTestCase {
         app.launch()
         // Arrangement/grid regressions explicitly choose All; production cold launch remains Series.
         if selectAll && !largeText && !spanish {
-            let views = app.segmentedControls["library.views"]
+            let views = app.libraryViews
             XCTAssertTrue(views.waitForExistence(timeout: 15))
             views.buttons["All"].tap()
         }
@@ -22,7 +22,7 @@ final class LibraryHeaderUITests: XCTestCase {
     func testSeriesColdDefaultOrderAndInSessionSelection() {
         continueAfterFailure = false
         let app = launch(selectAll: false)
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         XCTAssertTrue(views.buttons["Series"].isSelected)
         let order = ["Series", "Lists", "All", "Offline"]
@@ -46,38 +46,29 @@ final class LibraryHeaderUITests: XCTestCase {
         add(attachment)
     }
 
-    func testLibraryPrimaryActionOverlaysCoversAndKeepsFinalListReachable() {
+    func testHeaderAddStaysAboveCoversAndFinalListClearsTheTabBar() {
         continueAfterFailure = false
         for (theme, largeText) in [("light", false), ("dark", true)] {
             let app = launch(theme: theme, largeText: largeText)
-            if largeText {
-                let picker = app.buttons["library.views"]
-                XCTAssertTrue(picker.waitForExistence(timeout: 15))
-                picker.tap()
-                app.buttons["Lists"].tap()
-            } else {
-                let views = app.segmentedControls["library.views"]
-                XCTAssertTrue(views.waitForExistence(timeout: 15))
-                views.buttons["Lists"].tap()
-            }
-            let action = app.buttons["Create Reading List"]
+            let views = app.libraryViews
+            XCTAssertTrue(views.waitForExistence(timeout: 15))
+            views.buttons["Lists"].tap()
+            let action = app.buttons["library.add"]
             XCTAssertTrue(action.waitForExistence(timeout: 5))
-            capture("library-primary-action-" + theme, app: app)
+            XCTAssertEqual(action.label, "Create Reading List")
+            capture("library-header-add-" + theme, app: app)
             XCTAssertGreaterThanOrEqual(action.frame.height, 44)
             let content = app.scrollViews.firstMatch
-            XCTAssertLessThan(action.frame.maxY, content.frame.maxY + 1)
-            XCTAssertLessThan(action.frame.minY, content.frame.maxY - 44,
-                "Covers must continue behind the floating primary action")
-            let addTile = app.buttons["CREATE LIST"]
-            for _ in 0..<12 {
-                if addTile.exists && addTile.isHittable && addTile.frame.maxY <= action.frame.minY { break }
-                // The trailing overlay can occupy the old drag start at accessibility sizes.
-                scrollUp(app, column: 0.02)
-            }
-            XCTAssertTrue(addTile.exists && addTile.isHittable)
-            XCTAssertLessThanOrEqual(addTile.frame.maxY, action.frame.minY,
-                "The final item must scroll clear of the floating action")
-            capture("library-primary-action-final-item-" + theme, app: app)
+            XCTAssertLessThanOrEqual(action.frame.maxY, content.frame.minY + 1,
+                "Adding belongs to the top bar, never over the covers")
+            XCTAssertLessThan(views.frame.minY, content.frame.maxY - 44,
+                "Covers must continue behind the floating tab bar")
+            let list = app.buttons["QA Reading Order"]
+            for _ in 0..<4 { scrollUp(app, column: 0.02) }
+            XCTAssertTrue(list.exists)
+            XCTAssertLessThanOrEqual(list.frame.maxY, views.frame.minY,
+                "The final item must scroll clear of the tab bar")
+            capture("library-final-list-" + theme, app: app)
             action.tap()
             let name = app.textFields["library.newListName"]
             XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -91,10 +82,10 @@ final class LibraryHeaderUITests: XCTestCase {
         }
         // Verify the existing Create & Add Comics route, then remove only this test's list.
         let app = launch()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         views.buttons["Lists"].tap()
-        app.buttons["Create Reading List"].tap()
+        app.buttons["library.add"].tap()
         let name = app.textFields["library.newListName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap(); name.typeText("QA Created List")
@@ -116,7 +107,7 @@ final class LibraryHeaderUITests: XCTestCase {
     func testMixedTitleCardsKeepIntrinsicHeightsAndAlignTopEdges() {
         continueAfterFailure = false
         let app = launch()
-        XCTAssertTrue(app.segmentedControls["library.views"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.libraryViews.waitForExistence(timeout: 15))
         let single = app.buttons.containing(.staticText, identifier: "QA Completed").firstMatch
         let series = app.buttons["QA Series"]
         XCTAssertTrue(single.exists && single.isHittable && series.exists && series.isHittable)
@@ -143,18 +134,14 @@ final class LibraryHeaderUITests: XCTestCase {
     func testOfflineUnreadSeriesListsSearchAndReaderReturn() throws {
         continueAfterFailure = false
         let app = launch()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         capture("library-all", app: app)
         for title in ["All", "Series", "Lists", "Offline"] {
             XCTAssertGreaterThanOrEqual(views.buttons[title].frame.height, 44)
             XCTAssertGreaterThanOrEqual(views.buttons[title].frame.width, 44)
         }
-        let unread = app.buttons["library.unread"]
-        XCTAssertTrue(unread.exists)
-        XCTAssertGreaterThanOrEqual(unread.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(unread.frame.height, 44)
-        unread.tap()
+        app.toggleUnreadOnly()
         let clear = app.buttons["library.clearUnread"]
         XCTAssertTrue(clear.waitForExistence(timeout: 3))
         for name in ["Series", "Lists", "Offline", "All"] {
@@ -167,7 +154,7 @@ final class LibraryHeaderUITests: XCTestCase {
         XCTAssertTrue(series.waitForExistence(timeout: 5))
         series.tap()
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["library.clearUnread"].exists)
+        XCTAssertTrue(app.buttons["collection.showAll"].exists)
         capture("series-unread", app: app)
         app.buttons["Back"].tap()
         XCTAssertTrue(views.buttons["Series"].waitForExistence(timeout: 5))
@@ -177,7 +164,7 @@ final class LibraryHeaderUITests: XCTestCase {
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         list.tap()
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["library.clearUnread"].exists)
+        XCTAssertTrue(app.buttons["collection.showAll"].exists)
         capture("list-unread", app: app)
         app.buttons["Back"].tap()
         views.buttons["Offline"].tap()
@@ -192,7 +179,7 @@ final class LibraryHeaderUITests: XCTestCase {
         app.swipeDown()
         let comic = app.staticTexts["QA Standalone"]
         XCTAssertTrue(comic.waitForExistence(timeout: 5))
-        app.buttons["library.unread"].tap()
+        app.toggleUnreadOnly()
         XCTAssertTrue(app.buttons["library.clearUnread"].exists)
         comic.tap()
         let canvas = app.otherElements["ReaderCanvas"]
@@ -224,18 +211,23 @@ final class LibraryHeaderUITests: XCTestCase {
     func testUpwardSwipeOnSeriesCardScrollsLibrary() {
         continueAfterFailure = false
         let app = launch()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         let series = app.buttons["QA Series"]
         XCTAssertTrue(series.exists && series.isHittable)
         // A prior reader return can add Continue and move this card to the next row.
         // Arrange enough visible cover before measuring the original upward gesture.
+        // The scroll view extends under the floating tabs. Start on exposed artwork.
+        func exposedCover() -> CGRect {
+            var viewport = app.scrollViews.firstMatch.frame
+            viewport.size.height = views.frame.minY - viewport.minY
+            return series.frame.intersection(viewport)
+        }
         for _ in 0..<4 {
-            if series.frame.intersection(app.scrollViews.firstMatch.frame).height > 120 { break }
+            if exposedCover().height > 120 { break }
             scrollUp(app, column: 0.75)
         }
-        let viewport = app.scrollViews.firstMatch.frame
-        let frame = series.frame.intersection(viewport)
+        let frame = exposedCover()
         XCTAssertGreaterThan(frame.height, 120)
         let start = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.7))
@@ -252,7 +244,7 @@ final class LibraryHeaderUITests: XCTestCase {
     func testDownwardPeelCyclesSeriesAndListCovers() {
         continueAfterFailure = false
         let app = launch()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         for (view, title, count) in [("Series", "QA Series", 2), ("Lists", "QA Reading Order", 3)] {
             views.buttons[view].tap()
@@ -287,7 +279,7 @@ final class LibraryHeaderUITests: XCTestCase {
     func testScrollRestorationAndExistingSourceActions() {
         continueAfterFailure = false
         let app = launch()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         let target = app.staticTexts["QA Shelf 12"]
         for _ in 0..<16 {
@@ -305,10 +297,10 @@ final class LibraryHeaderUITests: XCTestCase {
         XCTAssertEqual(target.frame.minY, savedShelfY, accuracy: 3,
             "Returning to All must preserve the shelf's partial scroll offset")
         capture("library-scrolled-return", app: app)
-        let add = app.buttons["Add comics"]
+        let add = app.buttons["library.add"]
         XCTAssertTrue(add.exists && add.isHittable)
-        XCTAssertLessThan(add.frame.minY, app.scrollViews.firstMatch.frame.maxY - 44,
-            "The floating Add comics action must overlay the scrollable grid")
+        XCTAssertLessThanOrEqual(add.frame.maxY, app.scrollViews.firstMatch.frame.minY + 1,
+            "Add comics must stay in the top bar, clear of the grid")
         add.tap()
         XCTAssertTrue(app.buttons["Copy from Files"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Link from Files"].exists)
@@ -328,7 +320,8 @@ final class LibraryHeaderUITests: XCTestCase {
             scrollUp(app)
         }
         XCTAssertTrue(direction.exists && direction.isHittable)
-        XCTAssertTrue(app.staticTexts["Grid Columns"].exists)
+        app.expandLibraryDisplay()
+        XCTAssertTrue(app.staticTexts["Grid Columns"].waitForExistence(timeout: 5))
         capture("menu-reading-and-grid-preferences", app: app)
         app.buttons["Back"].tap()
         XCTAssertTrue(views.waitForExistence(timeout: 5))
@@ -337,7 +330,7 @@ final class LibraryHeaderUITests: XCTestCase {
     func testSelectedComicCanCreateReadingListFromAddSheet() {
         continueAfterFailure = false
         let app = launch()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         app.buttons["MENU"].tap()
         XCTAssertTrue(app.buttons["Select comics"].waitForExistence(timeout: 5))
@@ -373,10 +366,10 @@ final class LibraryHeaderUITests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Tablet-only rotation coverage")
         continueAfterFailure = false
         let app = launch()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         views.buttons["Offline"].tap()
-        app.buttons["library.unread"].tap()
+        app.toggleUnreadOnly()
         defer { XCUIDevice.shared.orientation = .portrait }
         func captureDisplay(_ name: String) {
             let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -423,7 +416,7 @@ final class LibraryHeaderUITests: XCTestCase {
             "Fixture removal is limited to task-owned Header QA simulators")
         continueAfterFailure = false
         let app = launch()
-        let views = app.segmentedControls["library.views"]
+        let views = app.libraryViews
         XCTAssertTrue(views.waitForExistence(timeout: 15))
         views.buttons["Offline"].tap()
         app.buttons["MENU"].tap()
@@ -440,7 +433,7 @@ final class LibraryHeaderUITests: XCTestCase {
         confirm.tap()
         let message = app.staticTexts["Connect your Jellyfin library, or read files stored on this device. You can connect later from Add Comics."]
         XCTAssertTrue(message.waitForExistence(timeout: 15))
-        app.buttons["library.unread"].tap()
+        app.toggleUnreadOnly()
         XCTAssertTrue(app.buttons["library.clearUnread"].exists)
         XCTAssertTrue(message.exists)
         capture("offline-empty-unread", app: app)
@@ -458,20 +451,19 @@ final class LibraryHeaderUITests: XCTestCase {
     func testDarkAccessibilityHeaderAndSpanishLabels() {
         continueAfterFailure = false
         let app = launch(theme: "dark", largeText: true)
-        XCTAssertTrue(app.buttons["library.unread"].waitForExistence(timeout: 15))
-        // At accessibility sizes the same four choices use a native menu picker.
-        let picker = app.buttons["library.views"]
-        XCTAssertTrue(picker.exists)
-        picker.tap()
-        app.buttons["Offline"].tap()
-        app.buttons["library.unread"].tap()
+        // The same four tabs stay on screen at accessibility sizes.
+        let views = app.libraryViews
+        XCTAssertTrue(views.waitForExistence(timeout: 15))
+        XCTAssertLessThanOrEqual(views.frame.maxX, app.frame.maxX + 1)
+        views.buttons["Offline"].tap()
+        app.toggleUnreadOnly()
         XCTAssertTrue(app.buttons["library.clearUnread"].exists)
         capture("offline-dark-accessibility", app: app)
         app.terminate()
         let spanish = launch(spanish: true)
-        XCTAssertTrue(spanish.segmentedControls["library.views"].waitForExistence(timeout: 15))
-        XCTAssertTrue(spanish.segmentedControls["library.views"].buttons["Sin conexión"].exists)
-        spanish.buttons["library.unread"].tap()
+        XCTAssertTrue(spanish.libraryViews.waitForExistence(timeout: 15))
+        XCTAssertTrue(spanish.libraryViews.buttons["Sin conexión"].exists)
+        spanish.toggleUnreadOnly(menu: "MENÚ", item: "Solo sin leer")
         XCTAssertTrue(spanish.buttons["library.clearUnread"].exists)
         capture("library-es-MX", app: spanish)
     }

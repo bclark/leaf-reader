@@ -27,9 +27,10 @@ final class FrenchLibraryUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "french-dark-largest-appearance"; shot.lifetime = .keepAlways; add(shot)
         app.buttons["Terminé"].tap()
-        app.buttons["library.views"].tap(); app.buttons["Listes"].tap()
-        let create = app.buttons["Créer une liste de lecture"]
+        app.libraryViews.buttons["Listes"].tap()
+        let create = app.buttons["library.add"]
         XCTAssertTrue(create.waitForExistence(timeout: 5) && create.isHittable)
+        XCTAssertEqual(create.label, "Créer une liste de lecture")
         create.tap()
         let field = app.textFields["library.newListName"]
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("Été — à lire")

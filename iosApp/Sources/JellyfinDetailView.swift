@@ -34,6 +34,11 @@ struct JellyfinDetailView: View {
     var creatorLibraryID: String? = nil
     var creatorCachedBooks: [JellyfinBook] = []
     var shelfEntry: JellyfinShelfEntry? = nil
+    /// The app's green header, for screens pushed over the library. Sheets keep the system bar.
+    var brandHeader = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .footnote) private var roleWidth: CGFloat = 80
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var settings: LeafSettings
     @State private var book: JellyfinBook?
@@ -42,7 +47,6 @@ struct JellyfinDetailView: View {
     @State private var loading = true
     @State private var retry = 0
     @State private var confirmRemoval = false
-    @State private var managementExpanded = false
     @State private var coverArtistsExpanded = false
     @State private var openComic: OpenComic?
     @State private var readTask: Task<Void, Never>?
@@ -50,73 +54,90 @@ struct JellyfinDetailView: View {
     @State private var sourceConnection: JellyfinConnection?
 
     init(item: JellyfinBook, model: JellyfinBrowserModel, creatorLibraryID: String? = nil,
-         creatorCachedBooks: [JellyfinBook] = [], shelfEntry: JellyfinShelfEntry? = nil) {
+         creatorCachedBooks: [JellyfinBook] = [], shelfEntry: JellyfinShelfEntry? = nil,
+         brandHeader: Bool = false) {
         self.item = item
         self.model = model
         self.creatorLibraryID = creatorLibraryID
         self.creatorCachedBooks = creatorCachedBooks
         self.shelfEntry = shelfEntry
+        self.brandHeader = brandHeader
         self._sourceConnection = State(initialValue: model.connection)
     }
 
+    private var isCurrent: Bool { model.connection == sourceConnection }
+
     var body: some View {
-        if model.connection != sourceConnection {
-            Text("This comic belongs to another Jellyfin session. Return to your library.")
+        if brandHeader {
+            VStack(spacing: 0) {
+                CollectionHeader(title: String(localized: "Comic details"), subtitle: nil, onBack: { dismiss() }) {
+                    if isCurrent { manageMenu }
+                }
+                currentContent
+            }
+            .background(settings.ground.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .keepsSwipeBack()
         } else {
-            detailContent
+            currentContent
+                .navigationTitle("Comic details")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.visible, for: .navigationBar)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        if isCurrent { manageMenu }
+                    }
+                }
         }
+    }
+
+    @ViewBuilder private var currentContent: some View {
+        if isCurrent {
+            detailContent
+        } else {
+            Text("This comic belongs to another Jellyfin session. Return to your library.")
+                .foregroundStyle(Leaf.text)
+                .padding(CollectionLayout.margin)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private var manageMenu: some View {
+        Menu { managementControls } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(brandHeader ? Leaf.paperWhite : Leaf.goldText)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Manage comic")
+        .accessibilityIdentifier("detail.manage")
     }
 
     private var detailContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 20) {
                 JellyfinDetailHero(item: book ?? item, details: details, client: model.client,
                     profileID: model.connection?.id ?? "", localURL: model.downloaded[item.id]) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        readingControls
-                        shelfControls
-                    }
+                    readingStatus
+                } actions: {
+                    readingControls
                 }
-                VStack(alignment: .leading, spacing: 24) {
-                    operationStatus
-                    DisclosureGroup(isExpanded: $managementExpanded) {
-                        managementControls.padding(.top, 12)
-                    } label: {
-                        Label("Manage comic", systemImage: "ellipsis.circle")
-                            .leafControlFont(16, weight: 700)
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("detail.manage")
-                    }
-                    if let details {
-                        if let overview = details.overview, !overview.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Synopsis").leafControlFont(20, weight: 800)
-                                    .accessibilityAddTraits(.isHeader)
-                                Text(overview).leafControlFont(16, weight: 400)
-                                    .textSelection(.enabled)
-                            }
-                        }
-                        if !details.genres.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Genres").leafControlFont(16, weight: 700)
-                                    .accessibilityAddTraits(.isHeader)
-                                Text(details.genres.formatted(.list(type: .and)))
-                                    .leafControlFont(14).foregroundStyle(Leaf.secondaryText)
-                            }
-                        }
-                        if !details.people.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Creators").leafControlFont(20, weight: 800)
-                                    .accessibilityAddTraits(.isHeader)
-                                credits
-                            }
+                operationStatus
+                if let details {
+                    about(details)
+                    if !details.people.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            sectionTitle("Creators")
+                            credits
                         }
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 28)
             }
-            .frame(maxWidth: 960, alignment: .leading)
+            .padding(.horizontal, CollectionLayout.margin)
+            .padding(.top, 16)
+            .padding(.bottom, 40)
+            .frame(maxWidth: 840, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .foregroundStyle(Leaf.text)
@@ -135,8 +156,6 @@ struct JellyfinDetailView: View {
         }
         .background(settings.ground)
         .tint(Leaf.goldText)
-        .navigationTitle(item.name)
-        .navigationBarTitleDisplayMode(.inline)
         .task(id: [String(retry), model.connection?.id ?? ""]) {
             model.clearSyncStatus()
             loading = true
@@ -166,36 +185,36 @@ struct JellyfinDetailView: View {
         .comicReaderPresentation(item: $openComic, namespace: readerNamespace) { library.refresh() }
     }
 
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title).leafControlFont(17, weight: 800).accessibilityAddTraits(.isHeader)
+    }
 
-    @ViewBuilder private var shelfControls: some View {
-        if let connection = sourceConnection {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) {
-                    shelfStatus(connection)
-                    Spacer(minLength: 0)
-                    shelfToggle(connection)
+    @ViewBuilder private func about(_ details: JellyfinItemDetails) -> some View {
+        let overview = details.overview ?? ""
+        if !overview.isEmpty || !details.genres.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                if !overview.isEmpty {
+                    sectionTitle("Synopsis")
+                    Text(overview).leafControlFont(15, weight: 400).textSelection(.enabled)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    shelfStatus(connection)
-                    shelfToggle(connection)
+                if !details.genres.isEmpty {
+                    Text(verbatim: details.genres.joined(separator: " · "))
+                        .leafControlFont(13, weight: 500).foregroundStyle(Leaf.secondaryText)
+                        .accessibilityLabel(Text("Genres"))
+                        .accessibilityValue(Text(verbatim: details.genres.formatted(.list(type: .and))))
                 }
             }
         }
     }
 
-    @ViewBuilder private func shelfStatus(_ connection: JellyfinConnection) -> some View {
-        if settings.jellyfinShelf(connection).contains(where: { $0.id == item.id }) {
-            Label("In Bracken", systemImage: "checkmark.circle")
-                .leafControlFont(13).foregroundStyle(Leaf.secondaryText)
-                .fixedSize(horizontal: true, vertical: false)
-        }
+    private var inShelf: Bool {
+        settings.jellyfinShelf(sourceConnection).contains { $0.id == item.id }
     }
 
-    private func shelfToggle(_ connection: JellyfinConnection) -> some View {
+    private func shelfToggle(_ connection: JellyfinConnection, inMenu: Bool = false) -> some View {
         JellyfinShelfToggle(entry: shelfEntry ?? settings.jellyfinShelf(connection).first(where: { $0.id == item.id })
             ?? JellyfinShelfEntry(book: item.withoutServerPath, libraryID: creatorLibraryID ?? "", folderName: nil),
-            browser: model, connection: connection)
-            .buttonStyle(.borderless).frame(minHeight: 44)
+            browser: model, connection: connection, inMenu: inMenu)
     }
 
     @ViewBuilder private var operationStatus: some View {
@@ -223,109 +242,193 @@ struct JellyfinDetailView: View {
         if let details, !details.people.isEmpty {
             let storyCreators = details.people.filter { !$0.isCoverArtistCredit }
             let coverArtists = details.people.filter { $0.isCoverArtistCredit }
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
                 creditRows(storyCreators)
                 if !coverArtists.isEmpty {
                     DisclosureGroup(isExpanded: $coverArtistsExpanded) {
-                        creditRows(coverArtists).padding(.top, 8)
+                        coverArtistNames(coverArtists).padding(.top, 4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     } label: {
                         Text("Cover artists (\(coverArtists.count))")
-                            .leafControlFont(16, weight: 700)
-                            .frame(minHeight: 44)
+                            .leafControlFont(15, weight: 700)
+                            .frame(minHeight: 48)
                             .accessibilityIdentifier("detail.coverArtists")
                     }
+                    .overlay(alignment: .top) { creditDivider }
                 }
             }
         }
     }
 
+    /// One line per credit, in two columns where they fit.
     private func creditRows(_ people: [JellyfinPerson]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 600 : 300), spacing: 24, alignment: .top)],
+                  alignment: .leading, spacing: 0) {
             ForEach(Array(people.enumerated()), id: \.offset) { _, person in
-                let role = [person.type, person.role].compactMap { $0 }
-                    .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                    .map(localizedJellyfinCreditRole)
-                    .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-                    .joined(separator: " · ")
-                NavigationLink {
-                    JellyfinCreatorView(person: person,
-                        libraryID: creatorLibraryID ?? model.folders.first?.id,
-                        cachedBooks: creatorCachedBooks, sourceConnection: sourceConnection, browser: model)
-                } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(role.isEmpty ? String(localized: "Creator") : role)
-                            .leafControlFont(12).foregroundStyle(Leaf.secondaryText)
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(person.name).underline().leafControlFont(17, weight: 700)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Image(systemName: "chevron.right").font(.caption)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Find comics by \(person.name), \(role.isEmpty ? String(localized: "Creator") : role)"))
+                creatorLink(person) { creditRow(person) }
             }
         }
+    }
+
+    private func creditRow(_ person: JellyfinPerson) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
+        return HStack(spacing: 12) {
+            layout {
+                Text(verbatim: creditRole(person))
+                    .leafControlFont(13, weight: 500).foregroundStyle(Leaf.secondaryText)
+                    .frame(width: typeSize.isAccessibilitySize ? nil : roleWidth, alignment: .leading)
+                Text(verbatim: person.name).leafControlFont(15, weight: 700)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Leaf.secondaryText)
+        }
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .overlay(alignment: .top) { creditDivider }
+    }
+
+    private var creditDivider: some View { Leaf.secondaryText.opacity(0.25).frame(height: 1) }
+
+    private func coverArtistNames(_ people: [JellyfinPerson]) -> some View {
+        JellyfinFlowLayout(spacing: 8) {
+            ForEach(Array(people.enumerated()), id: \.offset) { _, person in
+                creatorLink(person) {
+                    Text(verbatim: person.name).leafControlFont(14, weight: 600)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .frame(minHeight: 44)
+                        .background(settings.groundSoft, in: RoundedRectangle(cornerRadius: 22))
+                }
+            }
+        }
+    }
+
+    private func creditRole(_ person: JellyfinPerson) -> String {
+        let role = [person.type, person.role].compactMap { $0 }
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map(localizedJellyfinCreditRole)
+            .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            .joined(separator: " · ")
+        return role.isEmpty ? String(localized: "Creator") : role
+    }
+
+    private func creatorLink<Content: View>(_ person: JellyfinPerson, @ViewBuilder label: () -> Content) -> some View {
+        NavigationLink {
+            JellyfinCreatorView(person: person,
+                libraryID: creatorLibraryID ?? model.folders.first?.id,
+                cachedBooks: creatorCachedBooks, sourceConnection: sourceConnection, browser: model)
+        } label: { label().contentShape(Rectangle()) }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Find comics by \(person.name), \(creditRole(person))"))
+    }
+
+    private var localProgress: Progress? { model.downloaded[item.id].flatMap { ReadingProgress.get($0) } }
+
+    private var readingState: LibraryReadingState {
+        model.downloaded[item.id] == nil ? .remote((book ?? item).userData) : .local(localProgress)
+    }
+
+    /// Where the reader is up to, under the title.
+    @ViewBuilder private var readingStatus: some View {
+        if model.activeItemID != item.id {
+            if readingState == .completed {
+                Label("Finished", systemImage: "checkmark")
+                    .leafControlFont(13, weight: 600).foregroundStyle(Leaf.goldText)
+            } else if let progress = localProgress, progress.total > 0 {
+                let page = min(progress.total, max(1, progress.page + 1))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Page \(page) of \(progress.total)")
+                        .leafControlFont(13, weight: 500).foregroundStyle(Leaf.secondaryText)
+                    progressBar(Double(page) / Double(progress.total))
+                }
+            } else if case .progress(let fraction) = readingState {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: readingState.label)
+                        .leafControlFont(13, weight: 500).foregroundStyle(Leaf.secondaryText)
+                    progressBar(fraction)
+                }
+            } else if readingState == .started {
+                Text(verbatim: readingState.label)
+                    .leafControlFont(13, weight: 500).foregroundStyle(Leaf.secondaryText)
+            }
+        }
+    }
+
+    private func progressBar(_ fraction: Double) -> some View {
+        ProgressView(value: min(1, max(0, fraction))).tint(Leaf.ochre).accessibilityHidden(true)
+    }
+
+    private var readTitle: String {
+        guard model.downloaded[item.id] != nil, let progress = localProgress else { return String(localized: "Read") }
+        if progress.isCompleted { return String(localized: "Read again") }
+        return progress.page > 0 ? String(localized: "Continue") : String(localized: "Read")
+    }
+
+    private var storageNote: String {
+        let saved = model.downloaded[item.id] != nil
+            ? String(localized: "Saved on this device.") : String(localized: "Downloads first, then stays on this device.")
+        return inShelf ? saved + " " + String(localized: "In your library.") : saved
     }
 
     @ViewBuilder private var readingControls: some View {
         if model.activeItemID == item.id {
             JellyfinActivityView(activity: model.activity, transferred: model.transferred,
                 total: model.total, cancel: { readTask?.cancel(); model.cancel() })
-        } else if let local = model.downloaded[item.id] {
-            Button(action: read) {
-                Label(ReadingProgress.get(local).map { $0.page > 0 && !$0.isCompleted } == true
-                    ? String(localized: "Continue") : String(localized: "Read"), systemImage: "book")
-                    .frame(maxWidth: .infinity, minHeight: 44)
+        } else if model.downloaded[item.id] != nil || (book ?? item).supported {
+            VStack(alignment: .leading, spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { primaryButtons }
+                    VStack(spacing: 8) { primaryButtons }
+                }
+                Text(verbatim: storageNote)
+                    .leafControlFont(13, weight: 500).foregroundStyle(Leaf.secondaryText)
             }
-            .buttonStyle(JellyfinDetailReadStyle())
-            Text("Read offline").leafControlFont(13).foregroundStyle(Leaf.secondaryText)
-            if let progress = ReadingProgress.get(local), progress.total > 0 {
-                Text("Page \(min(progress.total, max(1, progress.page + 1))) of \(progress.total)")
-                    .leafControlFont(14)
-                ProgressView(value: min(1, max(0, Double(progress.page + 1) / Double(progress.total))))
-                    .tint(Leaf.goldText)
-            }
-        } else if (book ?? item).supported {
-            Button {
-                model.importBook(book ?? item, library: library) { openComic = OpenComic(url: $0) }
-            } label: {
-                Label("Read", systemImage: "book").frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(JellyfinDetailReadStyle())
-            .disabled(model.busy || model.needsSignIn)
-            Text("Downloads the complete comic and keeps it available offline.")
-                .leafControlFont(13).foregroundStyle(Leaf.secondaryText)
         } else {
             Text("Unsupported format").foregroundStyle(Leaf.secondaryText)
         }
     }
 
-    @ViewBuilder private var managementControls: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if let connection = model.connection {
-                JellyfinAddToListMenu(book: book ?? item, connection: connection, library: library)
-                    .frame(minHeight: 44)
-            }
-            if model.downloaded[item.id] != nil {
-                Button("Remove download", role: .destructive) { confirmRemoval = true }
-                    .frame(minHeight: 44).disabled(model.busy)
-                Button("Sync reading position") { model.syncProgress(book ?? item, library: library) }
-                    .frame(minHeight: 44).disabled(model.busy || model.needsSignIn)
-                Text("Sync exchanges this comic’s reading position with your Jellyfin account.")
-                    .font(.footnote).foregroundStyle(Leaf.secondaryText)
-            } else if (book ?? item).supported {
-                Button("Download") { model.importBook(book ?? item, library: library) }
-                    .frame(minHeight: 44).disabled(model.busy || model.needsSignIn)
-            }
+    @ViewBuilder private var primaryButtons: some View {
+        Button(action: read) {
+            Label(readTitle, systemImage: "book").lineLimit(1).frame(maxWidth: .infinity, minHeight: 36)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(JellyfinDetailReadStyle())
+        .disabled(model.downloaded[item.id] == nil && (model.busy || model.needsSignIn))
+        if let connection = sourceConnection, !inShelf {
+            shelfToggle(connection)
+                .buttonStyle(JellyfinDetailSecondaryStyle())
+        }
+    }
+
+    @ViewBuilder private var managementControls: some View {
+        if let connection = model.connection {
+            JellyfinAddToListMenu(book: book ?? item, connection: connection, library: library)
+        }
+        if model.downloaded[item.id] != nil {
+            Button { confirmRemoval = true } label: { Label("Remove download", systemImage: "trash") }
+                .disabled(model.busy)
+            Button { model.syncProgress(book ?? item, library: library) } label: {
+                Label("Sync reading position", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .disabled(model.busy || model.needsSignIn)
+        } else if (book ?? item).supported {
+            Button { model.importBook(book ?? item, library: library) } label: {
+                Label("Download", systemImage: "arrow.down.circle")
+            }
+            .disabled(model.busy || model.needsSignIn)
+        }
+        if let connection = sourceConnection {
+            shelfToggle(connection, inMenu: true)
+        }
     }
 
     private func read() {
+        guard model.downloaded[item.id] != nil else {
+            model.importBook(book ?? item, library: library) { openComic = OpenComic(url: $0) }
+            return
+        }
         model.clearSyncStatus()
         readTask?.cancel()
         readTask = Task {
@@ -341,28 +444,45 @@ struct JellyfinDetailReadStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .leafControlFont(18, weight: 800)
+            .leafControlFont(16, weight: 800)
             .foregroundStyle(Leaf.ink)
             .padding(.horizontal, 16).padding(.vertical, 6)
             .background(Leaf.ochre.opacity(configuration.isPressed ? 0.8 : 1),
-                        in: RoundedRectangle(cornerRadius: 8))
+                        in: RoundedRectangle(cornerRadius: 12))
             .opacity(isEnabled ? 1 : 0.5)
     }
 }
 
-/// One bounded cover decode supplies both the artwork and the static hero atmosphere.
-struct JellyfinDetailHero<Actions: View>: View {
+struct JellyfinDetailSecondaryStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .leafControlFont(16, weight: 700)
+            .lineLimit(1)
+            .foregroundStyle(Leaf.goldText)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Leaf.secondaryText.opacity(0.5), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.5)
+    }
+}
+
+/// Loads the cover once, at the largest size the layout shows it.
+struct JellyfinDetailHero<Status: View, Actions: View>: View {
     @Environment(\.displayScale) private var displayScale
-    private var coverPixels: Int { CoverResolution.pixels(width: 220, scale: displayScale) }
+    private var coverPixels: Int { CoverResolution.pixels(width: JellyfinDetailSummaryLayout.wideCover, scale: displayScale) }
     let item: JellyfinBook
     let details: JellyfinItemDetails?
     let client: JellyfinClient?
     let profileID: String
     let localURL: URL?
+    @ViewBuilder let status: Status
     @ViewBuilder let actions: Actions
     @State private var cover: UIImage?
     var body: some View {
-        JellyfinCinematicHero(item: item, details: details, cover: cover) { actions }
+        JellyfinDetailSummary(item: item, details: details, cover: cover) { status } actions: { actions }
         .task(id: [profileID, item.id, item.imageTags?["Primary"] ?? "", localURL?.path ?? "", String(coverPixels)]) {
             cover = nil
             var image: UIImage?
@@ -378,51 +498,67 @@ struct JellyfinDetailHero<Actions: View>: View {
     }
 }
 
-struct JellyfinCinematicHero<Actions: View>: View {
+enum JellyfinDetailSummaryLayout {
+    static let compactCover: CGFloat = 128
+    static let wideCover: CGFloat = 200
+}
+
+/// Cover, title and progress side by side. Where there is room, Read joins them beside the cover;
+/// otherwise it runs full width below.
+struct JellyfinDetailSummary<Status: View, Actions: View>: View {
     let item: JellyfinBook
     let details: JellyfinItemDetails?
     let cover: UIImage?
+    @ViewBuilder let status: Status
     @ViewBuilder let actions: Actions
-    @EnvironmentObject private var settings: LeafSettings
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 24) { artwork; information }
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 32) {
-                        artwork.frame(width: 220)
-                        information.frame(width: 360)
-                        Spacer(minLength: 0)
-                    }
-                    VStack(alignment: .leading, spacing: 24) { artwork; information }
-                }
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 16) {
+                artwork(JellyfinDetailSummaryLayout.wideCover)
+                heading(size: 24)
+                status
+                actions
             }
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            GeometryReader { geometry in
-                ZStack {
-                    settings.ground
-                    if let cover, !reduceTransparency {
-                        Image(uiImage: cover).resizable().scaledToFill()
-                            .frame(width: geometry.size.width, height: geometry.size.height)
-                            .blur(radius: 24)
-                            .opacity(0.18)
-                        LinearGradient(colors: [settings.ground.opacity(0.65), settings.ground],
-                            startPoint: .topTrailing, endPoint: .bottomLeading)
-                    }
-                }
-                .clipped()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                wide
+                compact
             }
         }
     }
 
-    private var artwork: some View {
+    private var wide: some View {
+        HStack(spacing: 24) {
+            artwork(JellyfinDetailSummaryLayout.wideCover)
+            VStack(alignment: .leading, spacing: 12) {
+                heading(size: 30)
+                status
+                actions.frame(maxWidth: 420, alignment: .leading)
+            }
+            // A fixed ideal width, so a long title wraps instead of forcing the compact layout.
+            .frame(minWidth: 340, idealWidth: 340, maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var compact: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                artwork(JellyfinDetailSummaryLayout.compactCover)
+                VStack(alignment: .leading, spacing: 12) {
+                    heading(size: 24)
+                    status
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            actions
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func artwork(_ width: CGFloat) -> some View {
         Group {
             if let cover {
                 Image(uiImage: cover).resizable().scaledToFit()
@@ -430,44 +566,66 @@ struct JellyfinCinematicHero<Actions: View>: View {
                 GeneratedCover(title: item.name, columns: 2).aspectRatio(0.7, contentMode: .fit)
             }
         }
-        .frame(maxWidth: cover == nil ? 140 : 220, maxHeight: cover == nil ? 200 : 330)
+        .frame(width: width)
         .clipShape(RoundedRectangle(cornerRadius: 4))
-        .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
+        .shadow(color: .black.opacity(0.25), radius: 4, y: 3)
         .accessibilityHidden(true)
     }
 
-    private var information: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(item.name).font(.custom("SchibstedGrotesk-ExtraBold", size: 30, relativeTo: .title))
-                .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                if let series = details?.item.seriesName ?? item.seriesName, !series.isEmpty {
-                    GridRow(alignment: .firstTextBaseline) {
-                        Text("Series").foregroundStyle(Leaf.secondaryText)
-                        Text(series).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                if let number = item.indexNumber, number.isFinite {
-                    GridRow(alignment: .firstTextBaseline) {
-                        Text("Issue").foregroundStyle(Leaf.secondaryText)
-                        Text(number.formatted())
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                if let year = details?.item.productionYear {
-                    GridRow(alignment: .firstTextBaseline) {
-                        Text("Year").foregroundStyle(Leaf.secondaryText)
-                        Text(String(year.intValue))
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+    private var facts: String {
+        var parts: [String] = []
+        if let series = details?.item.seriesName ?? item.seriesName, !series.isEmpty { parts.append(series) }
+        if let number = item.indexNumber, number.isFinite { parts.append(String(localized: "Issue \(number.formatted())")) }
+        if let year = details?.item.productionYear { parts.append(String(year.intValue)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func heading(size: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: item.name)
+                .font(.custom("SchibstedGrotesk-ExtraBold", size: size, relativeTo: .title))
+                .accessibilityAddTraits(.isHeader)
+            if !facts.isEmpty {
+                Text(verbatim: facts).leafControlFont(14, weight: 500).foregroundStyle(Leaf.secondaryText)
             }
-            .leafControlFont(14)
-            actions
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Names side by side, wrapping onto new lines.
+private struct JellyfinFlowLayout: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(subviews, width: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let frames = arrange(subviews, width: bounds.width).frames
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> (size: CGSize, frames: [CGRect]) {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
+        for subview in subviews {
+            let proposed: CGFloat? = width.isFinite ? width : nil
+            let size = subview.sizeThatFits(ProposedViewSize(width: proposed, height: nil))
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            widest = max(widest, x + size.width)
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return (CGSize(width: widest, height: y + rowHeight), frames)
     }
 }
 

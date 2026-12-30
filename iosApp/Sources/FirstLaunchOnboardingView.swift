@@ -37,6 +37,20 @@ struct FirstLaunchOnboardingView: View {
         focusedAction = onboarding.step == .jellyfin ? .connect : .file
     }
 
+    @ViewBuilder private func artwork(jellyfin: Bool) -> some View {
+        if jellyfin {
+            Image("OnboardingJellyfin")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 65, height: 65)
+                .frame(maxWidth: .infinity, minHeight: 125)
+                .background(LinearGradient(colors: [Leaf.leafSecondary.opacity(0.16), settings.ground],
+                    startPoint: .topLeading, endPoint: .bottomTrailing))
+        } else {
+            OnboardingCoverFan()
+        }
+    }
+
     private func card(jellyfin: Bool) -> some View {
         GeometryReader { geometry in
         ScrollView {
@@ -48,13 +62,7 @@ struct FirstLaunchOnboardingView: View {
                 .padding(16)
                 .background(Leaf.leafPrimary)
 
-                Image(jellyfin ? "OnboardingJellyfin" : "OnboardingLeafDew")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: jellyfin ? 65 : 126, height: jellyfin ? 65 : 119)
-                    .frame(maxWidth: .infinity, minHeight: 125)
-                    .background(LinearGradient(colors: [Leaf.leafSecondary.opacity(0.16), settings.ground],
-                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                artwork(jellyfin: jellyfin)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 12) {
@@ -122,12 +130,40 @@ struct FirstLaunchOnboardingView: View {
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Leaf.secondaryText.opacity(0.25)))
             .shadow(color: Leaf.leafPrimary.opacity(0.12), radius: 16, y: 8)
-            .frame(maxWidth: 460)
+            .frame(maxWidth: 440)
             .padding(24)
             .frame(maxWidth: .infinity)
             .frame(minHeight: geometry.size.height)
         }
         .background(settings.ground.ignoresSafeArea())
         }
+    }
+}
+
+/// Three comic covers fanned out like a hand of cards, cut off by the bottom of the band.
+/// Art: Pepper&Carrot by David Revoy, CC BY 4.0 (cropped). See THIRD_PARTY_NOTICES.md.
+private struct OnboardingCoverFan: View {
+    private static let coverWidth: CGFloat = 104
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            cover("OnboardingCoverLeft", degrees: -17, top: 14)
+            cover("OnboardingCoverRight", degrees: 17, top: 14)
+            cover("OnboardingCoverCenter", degrees: 0, top: 10)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 125, alignment: .top)
+        .background(Leaf.leafSecondary.opacity(0.14))
+        .clipped()
+    }
+
+    private func cover(_ name: String, degrees: Double, top: CGFloat) -> some View {
+        Image(name)
+            .resizable()
+            .frame(width: Self.coverWidth, height: Self.coverWidth / 0.7)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .shadow(color: .black.opacity(0.3), radius: 6, y: 4)
+            .rotationEffect(.degrees(degrees), anchor: UnitPoint(x: 0.5, y: 1.3))
+            .padding(.top, top)
     }
 }
