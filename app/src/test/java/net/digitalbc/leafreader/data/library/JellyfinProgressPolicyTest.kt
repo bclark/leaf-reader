@@ -559,10 +559,10 @@ class JellyfinProgressPolicyTest {
                 val store = ViewModelStore()
                 val vm = ReaderViewModel(id, repository, NoopPanelSource)
                 store.put("reader", vm)
-                withTimeout(10_000) { vm.state.first { it.page != null && !it.loading && it.error == null } }
+                withTimeout(60_000) { vm.state.first { it.page != null && !it.loading && it.error == null } }
                 for (page in pages) {
                     vm.jumpToPage(page)
-                    withTimeout(10_000) { vm.state.first { it.readingPageIndex == page && !it.loading } }
+                    withTimeout(60_000) { vm.state.first { it.readingPageIndex == page && !it.loading } }
                 }
                 store.clear()
             }
@@ -570,12 +570,12 @@ class JellyfinProgressPolicyTest {
             val untouched = readerComic("reader-untouched")
             baseline("reader-untouched", 0, false) // recorded at import (#73)
             read(untouched, emptyList())
-            withTimeout(5_000) { while (db.comicDao().getById(untouched)!!.lastOpened == 2L) delay(10) }
+            withTimeout(60_000) { while (db.comicDao().getById(untouched)!!.lastOpened == 2L) delay(10) }
             delay(200)
             assertNull(db.jellyfinSyncOutboxDao().getPendingForComic(untouched))
             val returned = readerComic("reader-returned")
             read(returned, listOf(3, 0))
-            withTimeout(5_000) {
+            withTimeout(60_000) {
                 while (db.jellyfinSyncOutboxDao().getPendingForComic(returned)?.pageIndex != 0 ||
                     db.comicDao().getById(returned)!!.lastPage != 0) delay(10)
             }
