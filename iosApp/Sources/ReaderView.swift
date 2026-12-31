@@ -35,6 +35,9 @@ struct ReaderView: View {
     var onLocateLinkedFile: ((URL) async throws -> LinkedComic)? = nil
     var onLinkedFileOpened: ((LinkedComic) -> Void)? = nil
 
+    #if LEAF_GUIDED_PREVIEW
+    @State private var guidedPreviewOpen = false
+    #endif
     @State private var replacementLink: LinkedComic?
     @State private var coverRequestedFor: LinkedComic?
     @State private var showingLocate = false
@@ -191,6 +194,15 @@ struct ReaderView: View {
         }
         .overlay(alignment: .topTrailing) {
             if !showChrome && isReady {
+                HStack(spacing: 8) {
+                #if LEAF_GUIDED_PREVIEW
+                if UIDevice.current.userInterfaceIdiom == .pad, !isSpread,
+                   let image = currentSpread?.firstImage, image.size.width <= image.size.height {
+                    Button("Guided View") { guidedPreviewOpen = true }
+                        .font(.headline).padding(.horizontal, 14).frame(minHeight: 44)
+                        .foregroundColor(Leaf.cream).background(Leaf.leafPrimary).clipShape(Capsule())
+                }
+                #endif
                 Button { setChromeVisible(true) } label: {
                     Label("Controls", systemImage: "slider.horizontal.3")
                         .leafControlFont(14, weight: 700)
@@ -204,8 +216,26 @@ struct ReaderView: View {
                 .accessibilityAction(named: Text("Next page")) { turnPage(forward: true) }
                 .accessibilityAction(named: Text("Previous page")) { turnPage(forward: false) }
                 .accessibilityAction(named: Text("Close comic")) { dismiss() }
+                }
             }
         }
+        #if LEAF_GUIDED_PREVIEW
+        .accessibilityHidden(guidedPreviewOpen)
+        .overlay {
+            if guidedPreviewOpen {
+                if let spread = currentSpread, spread.firstPage == page, !spread.isSpread, let image = spread.firstImage {
+                    GuidedIPadPreview(image: image, page: page + 1, pageCount: pageCount, rtl: rightToLeft,
+                                      turn: { turnPage(forward: $0) }, close: { guidedPreviewOpen = false })
+                        .id(page)
+                } else {
+                    ZStack {
+                        Color.black.ignoresSafeArea()
+                        Button("Back to reader") { guidedPreviewOpen = false }.foregroundStyle(.white)
+                    }
+                }
+            }
+        }
+        #endif
         .overlay(alignment: .top) {
             if showChrome && isReady {
                 topBar.transition(.move(edge: .top).combined(with: .opacity))
@@ -219,7 +249,15 @@ struct ReaderView: View {
         .allowsHitTesting(!dismissal.committed)
         .preferredColorScheme(.dark)
         .navigationBarHidden(true)
-        .accessibilityAction(.escape) { dismiss() }
+        .accessibilityAction(.escape) {
+            #if LEAF_GUIDED_PREVIEW
+            if guidedPreviewOpen {
+                guidedPreviewOpen = false
+                return
+            }
+            #endif
+            dismiss()
+        }
         .onAppear { dismissal.reduceMotion = reduceMotion }
         .onChange(of: reduceMotion) { value in
             dismissal.reduceMotion = value

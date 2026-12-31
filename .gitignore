@@ -76,3 +76,6 @@ iosApp/Local.xcconfig
 
 # Local assistant asset drafts, provenance and review notes (never commit)
 /docs/local/
+
+# Local iPad Guided View model and runtime
+/iosApp/PreviewRuntime/

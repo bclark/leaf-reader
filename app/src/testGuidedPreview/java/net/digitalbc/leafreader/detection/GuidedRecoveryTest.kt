@@ -17,7 +17,7 @@ class GuidedRecoveryTest {
 
     @Test fun godzillaReplayRecoversEightButStillRequiresOptionalPreview() {
         val trace = GuidedTrace(100, 160)
-        val page = RfDetrPanelDetector.decodePage(boxes.reversedArray(), scores.reversedArray(), trace)
+        val page = GuidedPreviewDecoder.decodePage(boxes.reversedArray(), scores.reversedArray(), trace)
         assertEquals("candidate_gap_recovery", trace.reason)
         assertEquals(8, page.panels.size)
         assertTrue(page.partial)
@@ -26,7 +26,7 @@ class GuidedRecoveryTest {
     @Test fun weakWholePageAndDuplicateCannotBePromoted() {
         for (bad in listOf(box(0f,0f,1f,1f), boxes.first())) {
             val trace = GuidedTrace(100, 160)
-            val page = RfDetrPanelDetector.decodePage(
+            val page = GuidedPreviewDecoder.decodePage(
                 arrayOf(*boxes, bad), arrayOf(*scores, floatArrayOf(0f, 1f)), trace,
             )
             assertEquals("candidate_confidence", trace.reason)

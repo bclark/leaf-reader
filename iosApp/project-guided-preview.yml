@@ -1,0 +1,32 @@
+# Local iPad development only. Generate the ordinary project with project.yml.
+include:
+  - project.yml
+
+targets:
+  Leaf:
+    sources:
+      - path: GuidedPreview
+      - path: PreviewRuntime/ONNX-Runtime-LICENSE.txt
+        buildPhase: resources
+      - path: PreviewRuntime/ONNX-Runtime-Notices.txt
+        buildPhase: resources
+      - path: PreviewRuntime/guided-model.onnx
+        buildPhase: resources
+      - path: PreviewRuntime/RF-DETR-LICENSE.txt
+        buildPhase: resources
+      - path: PreviewRuntime/RF-DETR-NOTICE.txt
+        buildPhase: resources
+    dependencies:
+      - framework: PreviewRuntime/onnxruntime.xcframework
+        embed: false
+    info:
+      properties:
+        CFBundleDisplayName: Bracken Guided Preview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.digitalbc.leafreader.guidedipad
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LEAF_GUIDED_PREVIEW"
+        SWIFT_OBJC_BRIDGING_HEADER: GuidedPreview/GuidedIPadORT.h
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        ENABLE_DEBUG_DYLIB: NO
+        TARGETED_DEVICE_FAMILY: "2"
