@@ -53,6 +53,12 @@ struct LibraryBrowseState {
         }
     }
 
+    /// Opens the newest comics, where a finished delivery is on top.
+    mutating func showDelivered() {
+        unreadOnly = false
+        if !recentlyAdded { toggleRecentlyAdded() }
+    }
+
     mutating func handleUnreachableLaunch() {
         guard !handledLaunchFailure else { return }
         handledLaunchFailure = true

@@ -188,12 +188,14 @@ struct JellyfinActivityView: View {
     let transferred: Int64
     let total: Int64
     let cancel: () -> Void
+    /// Set by the first bytes, so the wren stays while the finished download is checked and added.
+    @State private var carrying = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(activity).font(.subheadline)
-            if total > 0 {
-                ProgressView(value: min(1, Double(transferred) / Double(total)))
+            if carrying || total > 0 {
+                WrenDownload(fraction: total > 0 ? min(1, Double(transferred) / Double(total)) : nil)
             } else {
                 ProgressView()
             }
@@ -205,6 +207,7 @@ struct JellyfinActivityView: View {
                 .buttonStyle(.borderless)
                 .frame(minHeight: 44)
         }
+        .onChange(of: transferred) { _, bytes in if bytes > 0 { carrying = true } }
     }
 }
 

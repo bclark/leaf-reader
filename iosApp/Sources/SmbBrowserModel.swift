@@ -8,10 +8,11 @@ final class SmbBrowserModel: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var cancelling = false
     @Published private(set) var message: String?
-    @Published private(set) var fraction: Double?
-    @Published private(set) var activity = ""
-    @Published private(set) var progressDetail = ""
     @Published private(set) var summary: SmbBatchSummary?
+    /// The import the wren is carrying. It stays, landed, until it is dismissed.
+    @Published private(set) var delivery: Delivery?
+    private var failedEntries: [SmbEntry] = []
+    private var collision = ComicImportCollision.keepBoth
     private var task: Task<Void, Never>?
     private let transport: SmbTransport
     private var profile: SmbProfile?
@@ -27,6 +28,7 @@ final class SmbBrowserModel: ObservableObject {
             state = SmbBrowserLogic.shared.reset(state: state)
             self.profile = profile
             summary = nil
+            delivery = nil
             message = nil
         }
         if profile != nil { navigate("") }
@@ -86,6 +88,7 @@ final class SmbBrowserModel: ObservableObject {
         state = SmbBrowserLogic.shared.cancel(state: state)
         guard busy else { return }
         cancelling = true
+        delivery?.detail = String(localized: "Cancelling and cleaning up…")
         task?.cancel()
         // The task remains owned until actual IO and local publication have finished.
     }
@@ -93,10 +96,27 @@ final class SmbBrowserModel: ObservableObject {
     func waitForIdle() async { await task?.value }
 
     func importSelected(library: LibraryStore, collision: ComicImportCollision) {
-        guard !busy, let profile else { return }
-        let entries = state.entries.filter { state.selectedPaths.contains($0.path) }
-        guard !entries.isEmpty else { return }
+        run(state.entries.filter { state.selectedPaths.contains($0.path) }, library: library, collision: collision)
+    }
+
+    /// Imports only the comics that failed, with the same choice for existing comics.
+    func retryFailed(library: LibraryStore) {
+        guard delivery?.lost == true else { return }
+        run(failedEntries, library: library, collision: collision)
+    }
+
+    func dismissDelivery() {
+        guard delivery?.landed == true else { return }
+        delivery = nil
+        summary = nil
+    }
+
+    private func run(_ entries: [SmbEntry], library: LibraryStore, collision: ComicImportCollision) {
+        guard !busy, let profile, !entries.isEmpty else { return }
         busy = true
+        self.collision = collision
+        failedEntries = []
+        delivery = Delivery(total: entries.count)
         summary = nil
         message = nil
         let operationID = UUID()
@@ -110,35 +130,39 @@ final class SmbBrowserModel: ObservableObject {
                 let batchTransport = try await transport.snapshot(for: connection)
                 for (index, entry) in entries.enumerated() {
                     try Task.checkCancellation()
-                    activity = String(localized: "\(index + 1) of \(entries.count): \(entry.name)")
-                    fraction = nil
+                    let title = (entry.name as NSString).deletingPathExtension
+                    delivery?.start(title, number: index + 1)
                     let fileID = UUID()
                     transferID = fileID
                     transferStarted = Date()
                     do {
                         let remote = try SmbPaths.shared.join(base: config.basePath, relative: entry.path)
-                        let completed = result.imported
                         _ = try await SmbComicImport.run(transport: batchTransport, connection: connection,
                             remotePath: remote, originalName: entry.name,
                             expectedBytes: entry.sizeBytes > 0 ? entry.sizeBytes : nil,
                             library: library, collision: collision) { progress in
                                 Task { @MainActor in
                                     guard self.batchID == operationID, self.transferID == fileID, !self.cancelling else { return }
-                                    self.updateProgress(progress, completed: completed, count: entries.count)
+                                    self.updateProgress(progress)
                                 }
                             }
                         result.imported += 1
+                        delivery?.delivered = result.imported
                     } catch is CancellationError { throw CancellationError() }
                     catch {
                         // Native exception text may include addresses or account information.
                         let detail = (error as? ComicImportError)?.localizedDescription
                             ?? String(localized: "Could not download or prepare this comic.")
                         result.failures.append(SmbBatchSummary.Failure(name: entry.name, message: detail))
+                        failedEntries.append(entry)
+                        delivery?.fail(title, reason: detail)
                     }
                 }
             } catch is CancellationError { }
             catch { message = String(localized: "Check the saved SMB connection and try again.") }
             summary = result
+            // A stopped batch keeps the plain summary, which counts what was left.
+            if result.unprocessed == 0 { delivery?.land() } else { delivery = nil }
             state = SmbBrowserLogic.shared.clearSelection(state: state)
         }
     }
@@ -147,7 +171,7 @@ final class SmbBrowserModel: ObservableObject {
     private var transferID: UUID?
     private var transferStarted = Date()
 
-    private func updateProgress(_ progress: SmbImportProgress, completed: Int, count: Int) {
+    private func updateProgress(_ progress: SmbImportProgress) {
         let phase: SmbImportPhase
         let transfer: SmbTransferProgress
         switch progress {
@@ -156,30 +180,28 @@ final class SmbBrowserModel: ObservableObject {
             let rate = Int64(Double(bytes) / elapsed)
             let downloaded = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
             let speed = ByteCountFormatter.string(fromByteCount: rate, countStyle: .file)
-            progressDetail = String(localized: "Downloading \(downloaded) · \(speed)/s")
+            delivery?.detail = String(localized: "Downloading \(downloaded) · \(speed)/s")
             phase = .downloading
             transfer = SmbTransferProgress(bytesTransferred: bytes, totalBytes: total ?? 0, bytesPerSec: rate)
         case .preparing:
-            progressDetail = String(localized: "Preparing comic…")
+            delivery?.detail = String(localized: "Preparing comic…")
             phase = .preparing
             transfer = SmbTransferProgress(bytesTransferred: 1, totalBytes: 1, bytesPerSec: 0)
         case .publishing:
-            progressDetail = String(localized: "Adding to library…")
+            delivery?.detail = String(localized: "Adding to library…")
             phase = .importing
             transfer = SmbTransferProgress(bytesTransferred: 1, totalBytes: 1, bytesPerSec: 0)
         }
-        fraction = LeafShared.SmbImportProgress.shared.fraction(completed: Int32(completed), count: Int32(count),
-                                                              transfer: transfer, phase: phase)?.doubleValue
+        // The wren crosses once per comic, so this is the current comic's share alone.
+        delivery?.fraction = LeafShared.SmbImportProgress.shared.fraction(completed: 0, count: 1,
+                                                                        transfer: transfer, phase: phase)?.doubleValue
     }
 
     private func finish() {
         busy = false
         cancelling = false
         task = nil
-        activity = ""
-        progressDetail = ""
         transferID = nil
-        fraction = nil
     }
 }
 

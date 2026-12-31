@@ -6,6 +6,8 @@ struct SmbBrowserView: View {
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    /// Opens the newest comics in the library once this sheet closes.
+    var onShow: () -> Void = {}
     @StateObject private var model = SmbBrowserModel()
     @State private var showingSettings = false
     @State private var collisionChoice = 0
@@ -49,12 +51,19 @@ struct SmbBrowserView: View {
                         }
                     }
                 }
-                if model.busy {
+                if let delivery = model.delivery {
                     Section {
-                        if let fraction = model.fraction { ProgressView(value: fraction) }
-                        else { ProgressView() }
-                        Text(model.cancelling ? String(localized: "Cancelling and cleaning up…") : (model.activity.isEmpty ? String(localized: "Loading folder…") : model.activity))
-                        if !model.progressDetail.isEmpty { Text(model.progressDetail).font(.caption) }
+                        DeliveryCard(delivery: delivery, canCancel: !model.cancelling, closesItself: false,
+                            onCancel: { model.cancel() }, onShow: { onShow(); dismiss() },
+                            onRetry: { model.retryFailed(library: library) }, onDismiss: { model.dismissDelivery() })
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                if model.busy && model.delivery?.landed != false {
+                    Section {
+                        ProgressView()
+                        Text(model.cancelling ? String(localized: "Cancelling and cleaning up…") : String(localized: "Loading folder…"))
                         Button("Cancel", role: .cancel) { model.cancel() }.disabled(model.cancelling)
                     }
                 }
@@ -79,7 +88,7 @@ struct SmbBrowserView: View {
                         Text("No supported comics or folders to display.").foregroundStyle(.secondary)
                     }
                 }
-                if let summary = model.summary {
+                if let summary = model.summary, model.delivery == nil || !summary.failures.isEmpty {
                     Section("Import Summary") {
                         Text("\(summary.imported) imported · \(summary.failures.count) failed · \(summary.unprocessed) unprocessed")
                         ForEach(summary.failures) { failure in

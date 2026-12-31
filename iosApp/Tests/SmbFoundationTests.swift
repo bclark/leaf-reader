@@ -151,7 +151,7 @@ struct SmbFoundationTests {
         valid.listing = [SmbWireEntry(name: "1.cbz", path: "1.cbz", kind: .file, size: nil),
                          SmbWireEntry(name: "2.cbz", path: "2.cbz", kind: .file, size: nil)]
         let invalid = FakeSmbSession(data: Data("not a comic".utf8))
-        let factory = SessionSequence([valid, invalid, valid])
+        let factory = SessionSequence([valid, invalid, valid, valid])
         let model = SmbBrowserModel(transport: SmbTransport(credentials: MemoryCredentials(), factory: { _, _ in factory.next() }))
         model.configure(SmbProfile(host: "server", share: "Comics", username: ""))
         await model.waitForIdle()
@@ -163,6 +163,15 @@ struct SmbFoundationTests {
         #expect(model.summary?.failures.count == 1)
         #expect(model.summary?.unprocessed == 0)
         #expect(store.comics.count == 1)
+        #expect(model.delivery?.landed == true)
+        #expect(model.delivery?.failed.count == 1)
+
+        // Only the failed comic goes again.
+        model.retryFailed(library: store)
+        await model.waitForIdle()
+        #expect(model.delivery?.total == 1)
+        #expect(model.delivery?.lost == false)
+        #expect(store.comics.count == 2)
     }
 
     @Test func batchCancellationWaitsForCleanupAndCountsUnprocessed() async throws {
@@ -184,6 +193,7 @@ struct SmbFoundationTests {
         await model.waitForIdle()
         #expect(!model.busy)
         #expect(model.summary?.unprocessed == 1)
+        #expect(model.delivery == nil)
         #expect(model.summary?.imported == 0)
         #expect(store.comics.isEmpty)
     }
