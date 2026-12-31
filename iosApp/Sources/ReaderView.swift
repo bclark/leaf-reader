@@ -249,7 +249,15 @@ struct ReaderView: View {
         .allowsHitTesting(!dismissal.committed)
         .preferredColorScheme(.dark)
         .navigationBarHidden(true)
-        .accessibilityAction(.escape) { dismiss() }
+        .accessibilityAction(.escape) {
+            #if LEAF_GUIDED_PREVIEW
+            if guidedPreviewOpen {
+                guidedPreviewOpen = false
+                return
+            }
+            #endif
+            dismiss()
+        }
         .onAppear { dismissal.reduceMotion = reduceMotion }
         .onChange(of: reduceMotion) { value in
             dismissal.reduceMotion = value
