@@ -155,6 +155,25 @@ fun ReaderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var chromeVisible by rememberSaveable { mutableStateOf(false) }
+    var guidedOpen by remember(viewModel) { mutableStateOf(false) }
+    val guidedPage = state.page
+    val supportsGuidedPage = GUIDED_PREVIEW_ENABLED && state.error == null && !state.isSpread
+    val canPreviewGuided = supportsGuidedPage && guidedPage != null && guidedPage.width <= guidedPage.height
+    LaunchedEffect(supportsGuidedPage) {
+        if (!supportsGuidedPage) guidedOpen = false
+    }
+    if (guidedOpen && supportsGuidedPage && guidedPage != null) {
+        GuidedPrototype(
+            page = guidedPage,
+            pageNumber = state.pageIndex + 1,
+            pageCount = state.pageCount,
+            rtl = state.rightToLeft,
+            turningPage = state.loading || state.preparingSpread,
+            onPreviousPage = viewModel::previousPage,
+            onNextPage = viewModel::nextPage,
+            onClose = { guidedOpen = false },
+        )
+    }
 
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -310,6 +329,13 @@ fun ReaderScreen(
             Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), color = MaterialTheme.colorScheme.surface) {
                 Text(if (state.preparingSpread) "Preparing two-page layout…" else "Opening page…", modifier = Modifier.padding(12.dp))
             }
+        }
+
+        if (canPreviewGuided && !state.loading && !state.preparingSpread) {
+            androidx.compose.material3.TextButton(
+                onClick = { guidedOpen = true },
+                modifier = Modifier.align(Alignment.CenterEnd).background(MaterialTheme.colorScheme.surface),
+            ) { Text("Guided View") }
         }
 
         // Faint reticle brackets framing the viewport (comic identity), under the chrome.
