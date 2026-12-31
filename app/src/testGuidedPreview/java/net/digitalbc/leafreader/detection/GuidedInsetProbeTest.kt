@@ -14,24 +14,24 @@ class GuidedInsetProbeTest {
     private val confidence = scores(.979f,.962f,.949f,.866f)
 
     @Test fun confirmsOneInteriorInsetAndLeavesTheBackgroundOut() {
-        val probe = RfDetrPanelDetector.planInsetProbe(full, confidence)!!
+        val probe = GuidedPreviewDecoder.planInsetProbe(full, confidence)!!
         assertEquals(3, probe.anchors.size)
         val candidate = box(.19f,.21f,.95f,.80f)
         val clipped = box(0f,0f,.99f,.99f)
-        val inset = RfDetrPanelDetector.findInset(probe, arrayOf(candidate, clipped), scores(.988f,.995f))!!
+        val inset = GuidedPreviewDecoder.findInset(probe, arrayOf(candidate, clipped), scores(.988f,.995f))!!
         assertEquals(.495f, inset.left, .01f)
         assertEquals(.307f, inset.top, .01f)
         assertEquals(.612f, inset.bottom, .01f)
     }
 
     @Test fun declinesSplashNormalPagesAndAnAmbiguousCrop() {
-        assertNull(RfDetrPanelDetector.planInsetProbe(arrayOf(background), scores(.995f)))
-        assertNull(RfDetrPanelDetector.planInsetProbe(anchors, scores(.979f,.962f,.949f)))
-        val probe = RfDetrPanelDetector.planInsetProbe(full, confidence)!!
+        assertNull(GuidedPreviewDecoder.planInsetProbe(arrayOf(background), scores(.995f)))
+        assertNull(GuidedPreviewDecoder.planInsetProbe(anchors, scores(.979f,.962f,.949f)))
+        val probe = GuidedPreviewDecoder.planInsetProbe(full, confidence)!!
         val candidate = box(.19f,.21f,.95f,.80f)
         val second = box(.17f,.24f,.75f,.77f)
-        assertNull(RfDetrPanelDetector.findInset(probe, arrayOf(candidate, second), scores(.988f,.966f)))
-        assertNull(RfDetrPanelDetector.findInset(probe, arrayOf(candidate), scores(.635f)))
+        assertNull(GuidedPreviewDecoder.findInset(probe, arrayOf(candidate, second), scores(.988f,.966f)))
+        assertNull(GuidedPreviewDecoder.findInset(probe, arrayOf(candidate), scores(.635f)))
     }
 
     private fun scores(vararg probabilities: Float) =

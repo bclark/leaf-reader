@@ -13,7 +13,7 @@ class GuidedSplashInsetTest {
         for (boxes in listOf(arrayOf(splash, inset), arrayOf(inset, splash))) {
             val scores = arrayOf(strong, strong)
             val trace = GuidedTrace(100, 160)
-            val result = RfDetrPanelDetector.decodePage(boxes, scores, trace)
+            val result = GuidedPreviewDecoder.decodePage(boxes, scores, trace)
             assertTrue(result.splashInset)
             assertTrue(result.partial)
             val panel = result.panels.single()
@@ -23,7 +23,7 @@ class GuidedSplashInsetTest {
             assertEquals(.47f, panel.bottom, .0001f)
             assertEquals("dominating_box", trace.reason)
             assertEquals(1, trace.partialCandidates)
-            assertTrue(RfDetrPanelDetector.decode(boxes, scores).isEmpty())
+            assertTrue(GuidedPreviewDecoder.decode(boxes, scores).isEmpty())
         }
     }
 
@@ -39,7 +39,7 @@ class GuidedSplashInsetTest {
             arrayOf(splash, outside) to arrayOf(strong, strong),
             arrayOf(splash, tooLarge) to arrayOf(strong, strong),
             arrayOf(splash, invalid) to arrayOf(strong, strong),
-        )) assertEquals(GuidedPage(), RfDetrPanelDetector.decodePage(boxes, scores))
+        )) assertEquals(GuidedPage(), GuidedPreviewDecoder.decodePage(boxes, scores))
     }
 
     @Test fun clippedInsetSideMustStillMeetMinimumSize() {
@@ -47,13 +47,13 @@ class GuidedSplashInsetTest {
         // Raw width .08 and clipped area .036 pass the earlier geometry gates,
         // but clipping to the actual page leaves only .045 width.
         val clipped = floatArrayOf(.005f, .5f, .08f, .80f)
-        assertEquals(GuidedPage(), RfDetrPanelDetector.decodePage(arrayOf(full, clipped), arrayOf(strong, strong)))
+        assertEquals(GuidedPage(), GuidedPreviewDecoder.decodePage(arrayOf(full, clipped), arrayOf(strong, strong)))
     }
 
     @Test fun thirdProposalIsAmbiguousEvenIfItsConfidenceWouldBeFilteredByPartialRetry() {
         val third = floatArrayOf(.28f, .38f, .26f, .28f)
         for (score in listOf(weak, strong)) {
-            val result = RfDetrPanelDetector.decodePage(
+            val result = GuidedPreviewDecoder.decodePage(
                 arrayOf(splash, inset, third),
                 arrayOf(strong, strong, score),
             )
@@ -65,7 +65,7 @@ class GuidedSplashInsetTest {
         val boxes = arrayOf(splash, inset, floatArrayOf(.48f, .28f, .24f, .32f),
             floatArrayOf(.20f, .30f, .24f, .34f))
         val trace = GuidedTrace(100, 160)
-        val rejected = RfDetrPanelDetector.decodePage(boxes, Array(4) { strong }, trace)
+        val rejected = GuidedPreviewDecoder.decodePage(boxes, Array(4) { strong }, trace)
         assertTrue(rejected.panels.isEmpty())
         assertEquals("dominating_box", trace.reason)
         assertEquals(4, trace.overlay.size)
@@ -76,7 +76,7 @@ class GuidedSplashInsetTest {
 
     @Test fun overlayShowsWeakCandidatesWithoutPromotingThem() {
         val trace = GuidedTrace(100, 160)
-        val rejected = RfDetrPanelDetector.decodePage(arrayOf(splash, inset), arrayOf(strong, weak), trace)
+        val rejected = GuidedPreviewDecoder.decodePage(arrayOf(splash, inset), arrayOf(strong, weak), trace)
         assertTrue(rejected.panels.isEmpty())
         assertEquals("candidate_confidence", trace.reason)
         assertEquals(2, trace.overlay.size)
@@ -86,10 +86,10 @@ class GuidedSplashInsetTest {
     @Test fun cleanFivePanelControlKeepsAllOrdinaryPanelsAndTheirOrder() {
         val grid = Array(5) { i -> floatArrayOf(.5f, .1f + i * .2f, .98f, .195f) }
         val scores = Array(5) { strong }
-        val result = RfDetrPanelDetector.decodePage(grid, scores)
+        val result = GuidedPreviewDecoder.decodePage(grid, scores)
         assertFalse(result.partial)
         assertFalse(result.splashInset)
         assertEquals(5, result.panels.size)
-        assertEquals(RfDetrPanelDetector.decode(grid, scores), result.panels)
+        assertEquals(GuidedPreviewDecoder.decode(grid, scores), result.panels)
     }
 }

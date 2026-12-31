@@ -1,9 +1,9 @@
 package net.digitalbc.leafreader.detection
 
-internal data class GuidedCandidate(val bounds: Panel, val confidence: Float)
+data class GuidedCandidate(val bounds: Panel, val confidence: Float)
 
 /** One detector run: raw model outputs for [region] of the page, which was scaled from [width]x[height]. */
-internal class GuidedPass(
+class GuidedPass(
     val kind: String,
     val region: Panel,
     val width: Int,
@@ -15,7 +15,7 @@ internal class GuidedPass(
 )
 
 // Boxes are in memory only. The log has no coordinates, titles or art.
-internal class GuidedTrace(private val width: Int, private val height: Int) {
+class GuidedTrace(private val width: Int, private val height: Int) {
     var overlay: List<GuidedCandidate> = emptyList()
     // Replay diagnostics only; never logged and never read by selection.
     val passes = mutableListOf<GuidedPass>()

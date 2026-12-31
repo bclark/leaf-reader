@@ -15,7 +15,7 @@ class GuidedPartialTest {
 
     @Test fun borderlessSplashUsesOnlyStrongInsetsAfterConfidenceReject() {
         val trace = GuidedTrace(1666, 2560)
-        val result = RfDetrPanelDetector.decodePage(arrayOf(splash, *insets), arrayOf(weak, strong, strong, strong), trace)
+        val result = GuidedPreviewDecoder.decodePage(arrayOf(splash, *insets), arrayOf(weak, strong, strong, strong), trace)
         assertTrue(result.partial)
         assertEquals(3, result.panels.size)
         assertTrue(result.panels.all { it.top > .30f })
@@ -25,7 +25,7 @@ class GuidedPartialTest {
 
     @Test fun strongInsetsAloneAreStillPartialAfterCoverageReject() {
         val trace = GuidedTrace(1666, 2560)
-        val result = RfDetrPanelDetector.decodePage(insets, arrayOf(strong, strong, strong), trace)
+        val result = GuidedPreviewDecoder.decodePage(insets, arrayOf(strong, strong, strong), trace)
         assertTrue(result.partial)
         assertEquals(3, result.panels.size)
         assertEquals("coverage", trace.reason)
@@ -34,16 +34,16 @@ class GuidedPartialTest {
     @Test fun completePageUsesExistingPanelSequence() {
         val grid = arrayOf(floatArrayOf(.5f, .25f, .96f, .48f), floatArrayOf(.5f, .75f, .96f, .48f))
         val scores = arrayOf(strong, strong)
-        val result = RfDetrPanelDetector.decodePage(grid, scores)
+        val result = GuidedPreviewDecoder.decodePage(grid, scores)
         assertFalse(result.partial)
-        assertEquals(RfDetrPanelDetector.decode(grid, scores), result.panels)
+        assertEquals(GuidedPreviewDecoder.decode(grid, scores), result.panels)
         assertEquals(2, result.panels.size)
     }
 
     @Test fun noWeakDuplicateOrUnusableBoxIsShown() {
-        val weakOnly = RfDetrPanelDetector.decodePage(insets, arrayOf(weak, weak, weak))
-        val duplicates = RfDetrPanelDetector.decodePage(arrayOf(splash, insets[0], insets[0]), arrayOf(weak, strong, strong))
-        val malformed = RfDetrPanelDetector.decodePage(arrayOf(splash, insets[0], floatArrayOf(1f)), arrayOf(weak, strong, strong))
+        val weakOnly = GuidedPreviewDecoder.decodePage(insets, arrayOf(weak, weak, weak))
+        val duplicates = GuidedPreviewDecoder.decodePage(arrayOf(splash, insets[0], insets[0]), arrayOf(weak, strong, strong))
+        val malformed = GuidedPreviewDecoder.decodePage(arrayOf(splash, insets[0], floatArrayOf(1f)), arrayOf(weak, strong, strong))
         for (result in listOf(weakOnly, duplicates, malformed)) {
             assertTrue(result.panels.isEmpty())
             assertFalse(result.partial)
