@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val guidedPreview = providers.gradleProperty("leafGuidedPreview").orNull == "true"
+
 android {
     namespace = "net.digitalbc.leafreader"
     testOptions { unitTests.isIncludeAndroidResources = true }
@@ -17,7 +19,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionName = "0.3.8"
-        versionCode = 30800
+        versionCode = if (guidedPreview) 30912 else 30800
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -51,10 +53,20 @@ android {
         }
     }
 
+    sourceSets.getByName("main").java.srcDir(if (guidedPreview) "src/guidedPreview/java" else "src/wholePage/java")
+    if (guidedPreview) {
+        sourceSets.getByName("main").assets.srcDir("src/guidedPreview/assets")
+        sourceSets.getByName("test").java.srcDir("src/testGuidedPreview/java")
+    }
+
     buildTypes {
         // Isolated Fold preview. Without the flag normal debug/release IDs are unchanged.
         getByName("debug") {
-            if (providers.gradleProperty("leafShelfPreview").orNull == "true") {
+            if (guidedPreview) {
+                applicationIdSuffix = ".guidedmain"
+                versionNameSuffix = "-guided-main-preview"
+                resValue("string", "app_name", "Leaf Guided Main Preview")
+            } else if (providers.gradleProperty("leafShelfPreview").orNull == "true") {
                 applicationIdSuffix = ".shelfpreview"
                 versionNameSuffix = "-shelf-preview"
                 resValue("string", "app_name", "Leaf Shelf Preview")
@@ -108,6 +120,7 @@ android {
 
     buildFeatures {
         compose = true
+        if (guidedPreview) buildConfig = true
     }
 
     // Robolectric Compose tests need the merged debug manifest and string resources.
@@ -134,6 +147,7 @@ android {
 
 dependencies {
     implementation(project(":shared"))
+    if (guidedPreview) implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0@aar")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("androidx.compose.ui:ui-test-junit4")
@@ -173,6 +187,14 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+androidComponents {
+    beforeVariants { variant ->
+        if (guidedPreview && (variant.buildType != "debug" || ("distribution" to "full") !in variant.productFlavors)) {
+            variant.enable = false
+        }
+    }
 }
 
 // Generate explicitly on a dedicated QA device; normal assemblies never start device tests.

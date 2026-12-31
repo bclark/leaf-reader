@@ -18,6 +18,9 @@ data class Panel(
     val centerX: Float get() = (left + right) / 2f
     val centerY: Float get() = (top + bottom) / 2f
 
+    /** Optional neighbor-aware display crop rectangle; excluded from data-class equality/box serialization. */
+    var cropBounds: Panel? = null
+
     /** A panel covering the whole page, used as the per-page "zoomed-out" view and as a fallback. */
     companion object {
         val FULL_PAGE = Panel(0f, 0f, 1f, 1f)
