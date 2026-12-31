@@ -56,6 +56,7 @@ android {
     sourceSets.getByName("main").java.srcDir(if (guidedPreview) "src/guidedPreview/java" else "src/wholePage/java")
     if (guidedPreview) {
         sourceSets.getByName("main").assets.srcDir("src/guidedPreview/assets")
+        sourceSets.getByName("debug").manifest.srcFile("src/guidedPreview/AndroidManifest.xml")
         sourceSets.getByName("test").java.srcDir("src/testGuidedPreview/java")
     }
 

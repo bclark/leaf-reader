@@ -79,31 +79,6 @@ internal fun GuidedPrototype(
         topInsets = result.topInsets
         busy = false
     }
-    fun wholePage() {
-        selected = -1
-        showLowerPage = false
-    }
-    fun forward() {
-        if (busy || turningPage) return
-        when {
-            showLowerPage -> wholePage()
-            selected in 0 until panels.lastIndex -> selected++
-            selected >= 0 -> { wholePage(); finished = true }
-            !finished && panels.isNotEmpty() -> selected = 0
-            pageNumber < pageCount -> onNextPage()
-        }
-    }
-    fun backward() {
-        if (busy || turningPage) return
-        when {
-            showLowerPage -> wholePage()
-            selected >= 0 -> selected--
-            finished && panels.isNotEmpty() -> { selected = panels.lastIndex; finished = false }
-            pageNumber > 1 -> onPreviousPage()
-        }
-    }
-    val onForward by rememberUpdatedState(::forward)
-    val onBackward by rememberUpdatedState(::backward)
     val activePanel = if (showLowerPage) lowerPage else panels.getOrNull(selected)
     val target = activePanel?.cropBounds ?: activePanel ?: Panel.FULL_PAGE
     val camera = key(page, pageNumber, rtl) {
@@ -119,6 +94,32 @@ internal fun GuidedPrototype(
         animationSpec = tween(300),
         label = "Guided View surroundings",
     )
+    fun wholePage() {
+        selected = -1
+        showLowerPage = false
+    }
+    fun forward() {
+        if (busy || turningPage) return
+        when {
+            showLowerPage -> wholePage()
+            selected in 0 until panels.lastIndex -> selected++
+            selected >= 0 -> { wholePage(); finished = true }
+            !finished && panels.isNotEmpty() -> selected = 0
+            finished && camera.value != Panel.FULL_PAGE -> Unit
+            pageNumber < pageCount -> onNextPage()
+        }
+    }
+    fun backward() {
+        if (busy || turningPage) return
+        when {
+            showLowerPage -> wholePage()
+            selected >= 0 -> selected--
+            finished && panels.isNotEmpty() -> { selected = panels.lastIndex; finished = false }
+            pageNumber > 1 -> onPreviousPage()
+        }
+    }
+    val onForward by rememberUpdatedState(::forward)
+    val onBackward by rememberUpdatedState(::backward)
     val status = when {
         turningPage -> "Opening page…"
         busy -> "Checking this page locally…"

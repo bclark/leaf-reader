@@ -7,3 +7,5 @@ On a test device, provision the locally verified 576 px RF-DETR ONNX model into 
 Tap the forward edge to glide through candidate panels. After the last stop, the camera pulls back to the current whole page. A separate tap turns the page. The menu includes whole page, inspection, report and exit. Guidance remains experimental and may miss dialogue. The preview threshold is 0.90.
 
 Run the shared JVM and Android preview tests before review. Verify an ordinary build omits the runtime, and use native tests for shared ordering on iOS and motion on Fold and tablet. Store distribution and a consumer model setup are separate decisions.
+
+The opt-in APK includes the [ONNX Runtime v1.28.0 license](https://github.com/microsoft/onnxruntime/blob/v1.28.0/LICENSE) and [third-party notices](https://github.com/microsoft/onnxruntime/blob/v1.28.0/ThirdPartyNotices.txt) under `assets/onnxruntime/`.
