@@ -220,15 +220,18 @@ struct ReaderView: View {
             }
         }
         #if LEAF_GUIDED_PREVIEW
-        .fullScreenCover(isPresented: $guidedPreviewOpen) {
-            if let spread = currentSpread, spread.firstPage == page, !spread.isSpread, let image = spread.firstImage {
-                GuidedIPadPreview(image: image, page: page + 1, pageCount: pageCount, rtl: rightToLeft,
-                                  turn: { turnPage(forward: $0) }, close: { guidedPreviewOpen = false })
-                    .id(page)
-            } else {
-                ZStack {
-                    Color.black.ignoresSafeArea()
-                    Button("Back to reader") { guidedPreviewOpen = false }.foregroundStyle(.white)
+        .accessibilityHidden(guidedPreviewOpen)
+        .overlay {
+            if guidedPreviewOpen {
+                if let spread = currentSpread, spread.firstPage == page, !spread.isSpread, let image = spread.firstImage {
+                    GuidedIPadPreview(image: image, page: page + 1, pageCount: pageCount, rtl: rightToLeft,
+                                      turn: { turnPage(forward: $0) }, close: { guidedPreviewOpen = false })
+                        .id(page)
+                } else {
+                    ZStack {
+                        Color.black.ignoresSafeArea()
+                        Button("Back to reader") { guidedPreviewOpen = false }.foregroundStyle(.white)
+                    }
                 }
             }
         }
